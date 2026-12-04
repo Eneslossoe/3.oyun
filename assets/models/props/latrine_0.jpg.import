@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://usjcoopdqdq5"
-path="res://.godot/imported/latrine_0.jpg-a303e6e91ebd1e4f59843b03f5e015fc.ctex"
+path.s3tc="res://.godot/imported/latrine_0.jpg-a303e6e91ebd1e4f59843b03f5e015fc.s3tc.ctex"
+path.etc2="res://.godot/imported/latrine_0.jpg-a303e6e91ebd1e4f59843b03f5e015fc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fb6c27480596b35b4dafdd9c9709b18f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/latrine_0.jpg"
-dest_files=["res://.godot/imported/latrine_0.jpg-a303e6e91ebd1e4f59843b03f5e015fc.ctex"]
+dest_files=["res://.godot/imported/latrine_0.jpg-a303e6e91ebd1e4f59843b03f5e015fc.s3tc.ctex", "res://.godot/imported/latrine_0.jpg-a303e6e91ebd1e4f59843b03f5e015fc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=1

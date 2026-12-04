@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://damquljbr1n3y"
-path="res://.godot/imported/table_0.jpg-d7e58a08e0bb0362e9511cb1a54f9738.ctex"
+path.s3tc="res://.godot/imported/table_0.jpg-d7e58a08e0bb0362e9511cb1a54f9738.s3tc.ctex"
+path.etc2="res://.godot/imported/table_0.jpg-d7e58a08e0bb0362e9511cb1a54f9738.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "26bbaa18d573da0d974dc199f90a26eb"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/table_0.jpg"
-dest_files=["res://.godot/imported/table_0.jpg-d7e58a08e0bb0362e9511cb1a54f9738.ctex"]
+dest_files=["res://.godot/imported/table_0.jpg-d7e58a08e0bb0362e9511cb1a54f9738.s3tc.ctex", "res://.godot/imported/table_0.jpg-d7e58a08e0bb0362e9511cb1a54f9738.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=1

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cv7he3yudisxd"
-path="res://.godot/imported/crowd_male_0.jpg-7acf90210930cd415c1d22a65497cb84.ctex"
+path.s3tc="res://.godot/imported/crowd_male_0.jpg-7acf90210930cd415c1d22a65497cb84.s3tc.ctex"
+path.etc2="res://.godot/imported/crowd_male_0.jpg-7acf90210930cd415c1d22a65497cb84.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0d99619b3644cec37b1d238211294e20"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props/crowd_male_0.jpg"
-dest_files=["res://.godot/imported/crowd_male_0.jpg-7acf90210930cd415c1d22a65497cb84.ctex"]
+dest_files=["res://.godot/imported/crowd_male_0.jpg-7acf90210930cd415c1d22a65497cb84.s3tc.ctex", "res://.godot/imported/crowd_male_0.jpg-7acf90210930cd415c1d22a65497cb84.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=1024
 detect_3d/compress_to=1
