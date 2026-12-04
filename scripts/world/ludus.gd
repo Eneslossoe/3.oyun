@@ -120,7 +120,8 @@ func build() -> void:
 		points["cell_door%d" % i] = Vector3(cx, 0, -19.6)
 	for i in n_cells + 1:
 		B.box(self, Vector3(0.4, 3.4, 9), Vector3(x0 + cell_w * i, 1.7, -25.5), plaster)
-	var rc := B.box(self, Vector3(cell_w * n_cells + 0.6, 0.3, 10), Vector3(x0 + cell_w * n_cells * 0.5, 3.6, -25.5), roof, false)
+	# eğik çatı duvar başlarına otursun (arkada ışık sızan boşluk kalmasın)
+	var rc := B.box(self, Vector3(cell_w * n_cells + 0.6, 0.8, 10), Vector3(x0 + cell_w * n_cells * 0.5, 3.45, -25.5), roof, false)
 	rc.rotation.x = deg_to_rad(4)
 	B.sign(self, "CELLAE", "Koğuşlar", Vector3(x0 + cell_w * 3.0, 2.0, -20.76), 0.0, "wall")
 	B.sign(self, "TVVS LECTVS", "Senin Hücren", Vector3(x0 + cell_w * (n_cells - 0.5), 2.98, -20.76), 0.0, "wall", 0.7)
@@ -202,7 +203,7 @@ func build() -> void:
 	B.prop(self, "statue", Vector3(-10, 0.5, 27), PI)
 	for sx in [-11.6, -8.4]:
 		B.prop(self, "brazier", Vector3(sx, 0.5, 25.6), 0.0, 0.8)
-		B.fire(self, Vector3(sx, 1.25, 25.6), 0.6)
+		B.fire(self, Vector3(sx, 1.02, 25.6), 0.6)
 	Interactable.make(self, Vector3(-10, 1.0, 25), "Nemesis'e dua et", _use_shrine, 2.4)
 
 	# --- taş kaldırma alanı (güneybatı)

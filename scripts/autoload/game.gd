@@ -348,13 +348,38 @@ func _process(delta: float) -> void:
 		p["hunger"] = clampf(p["hunger"] - gm * 0.12, 0, 100) # ~14 saatte biter
 		p["bladder"] = clampf(p["bladder"] + gm * 0.11, 0, 100)
 		p["energy"] = clampf(p["energy"] - gm * 0.06, 0, 100)
-		if p["hunger"] <= 0.0:
-			p["hp"] = maxf(1.0, p["hp"] - 1.0)
+		# açlık: yavaşça can kaybı, ama açlık tek başına bayıltmaz (canın dörtte birinde durur)
+		if p["hunger"] <= 0.0 and float(p["hp"]) > max_hp() * 0.25:
+			p["hp"] = maxf(max_hp() * 0.25, float(p["hp"]) - 0.25)
+		_need_warnings()
 		if p["bladder"] >= 100.0:
 			p["bladder"] = 20.0
 			notify.emit("Kendini tutamadın... Herkes sana gülüyor. (Güven -5)", Color(1, 0.5, 0.3))
 			add_trust(-5)
 		stats_changed.emit()
+
+## İhtiyaç uyarıları: eşik aşılınca bir kez söylenir; ihtiyaç giderilince yeniden kurulur.
+var _warned := {}
+const NEED_WARN := [
+	["hunger", 25.0, -1, "Karnın guruldıyor. Yemek vaktinde mutfağa git ya da agoradan yiyecek al.", Color(1, 0.8, 0.45)],
+	["hunger", 8.0, -1, "Açlıktan dizlerin titriyor! Hemen bir şeyler ye; yoksa canın azalacak.", Color(1, 0.45, 0.35)],
+	["bladder", 75.0, 1, "Tuvalete gitmen gerek (Ludus'ta avlunun doğusunda, ahırın yanında).", Color(0.6, 0.9, 1)],
+	["bladder", 92.0, 1, "Daha fazla tutamayacaksın! Hemen tuvalete koş!", Color(1, 0.45, 0.35)],
+	["energy", 15.0, -1, "Gözlerin kapanıyor. Yatağında dinlen ya da uyu.", Color(0.7, 0.8, 1)],
+]
+
+func _need_warnings() -> void:
+	for w in NEED_WARN:
+		var key: String = "%s_%d" % [w[0], int(w[1])]
+		var v := float(p[w[0]])
+		var crossed: bool = (v <= w[1]) if int(w[2]) < 0 else (v >= w[1])
+		var cleared: bool = (v > w[1] + 8.0) if int(w[2]) < 0 else (v < w[1] - 8.0)
+		if crossed and not _warned.get(key, false):
+			_warned[key] = true
+			notify.emit(w[3], w[4])
+			Sfx.play("ui_click", -4.0)
+		elif cleared:
+			_warned[key] = false
 
 func sleep_until_morning() -> void:
 	var slept_hours := fmod(24.0 + 6.0 - hour(), 24.0)

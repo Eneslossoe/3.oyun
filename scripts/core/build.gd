@@ -287,9 +287,10 @@ static func fire(parent: Node, pos: Vector3, size: float = 1.0) -> Node3D:
 	curve.add_point(Vector2(1, 0.0))
 	p.scale_amount_curve = curve
 	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.85, 0.3, 1))
-	grad.set_color(1, Color(0.9, 0.2, 0.05, 0))
-	grad.add_point(0.4, Color(1.0, 0.45, 0.1, 0.9))
+	# toplamalı karışımda üst üste binen parçacıklar beyaza doymasın: düşük alfa, turuncu-kızıl
+	grad.set_color(0, Color(1.0, 0.62, 0.2, 0.5))
+	grad.set_color(1, Color(0.55, 0.08, 0.02, 0))
+	grad.add_point(0.35, Color(0.95, 0.38, 0.08, 0.42))
 	p.color_ramp = grad
 	var qm := QuadMesh.new()
 	qm.size = Vector2(0.5, 0.5)

@@ -70,8 +70,9 @@ func _draw() -> void:
 		var dir := Vector2.ZERO
 		if not inside:
 			# kenara yapıştır: dokunmatik düğmelerin olduğu alt bölgeye inme
-			var lo := Vector2(EDGE, TOP_EDGE)
-			var hi := Vector2(vs.x - EDGE, vs.y * (0.46 if touch_on else 0.85))
+			var sm := TouchControls.safe
+			var lo := Vector2(EDGE + sm.x, TOP_EDGE + sm.y)
+			var hi := Vector2(vs.x - EDGE - sm.z, vs.y * (0.46 if touch_on else 0.85))
 			var cc := (lo + hi) * 0.5
 			if behind:
 				# arkadaki hedef: hangi yandaysa o kenar; ne kadar arkadaysa o kadar aşağıda

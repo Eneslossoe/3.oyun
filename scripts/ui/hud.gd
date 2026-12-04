@@ -38,6 +38,9 @@ var _modal: Control
 var _modal_kind := ""
 var _players_lbl: Label
 var _wp: Waypoints
+var _safe: Control
+## Testler için: boş değilse cihazın güvenli alanı yerine bu kenar boşlukları (sol, üst, sağ, alt) kullanılır.
+static var debug_safe := Vector4.ZERO
 
 func _ready() -> void:
 	layer = 10
@@ -52,10 +55,16 @@ func _ready() -> void:
 	_wp = Waypoints.new()
 	_wp.hud = self
 	root.add_child(_wp)
-	_build_status(root)
-	_build_clock(root)
-	_build_center(root)
-	_build_bottom(root)
+	# çentik/kamera deliği olan telefonlarda paneller güvenli alanın içinde kalsın
+	_safe = Control.new()
+	_safe.name = "Safe"
+	_safe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_safe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_safe)
+	_build_status(_safe)
+	_build_clock(_safe)
+	_build_center(_safe)
+	_build_bottom(_safe)
 	touch = TouchControls.new()
 	touch.hud = self
 	root.add_child(touch)
@@ -67,8 +76,40 @@ func _ready() -> void:
 	Net.chat.connect(func(from, text): subtitle(from, text, 4.0))
 	refresh()
 	_refresh_players()
+	get_viewport().size_changed.connect(_apply_safe_area)
+	_apply_safe_area()
 
 # ------------------------------------------------------------------ yapı
+## Cihazın güvenli alanı (çentik, yuvarlak köşe) -> tuval birimlerinde kenar boşlukları.
+func safe_margins() -> Vector4:
+	if debug_safe != Vector4.ZERO:
+		return debug_safe
+	if not Game.is_mobile():
+		return Vector4.ZERO
+	var win := DisplayServer.window_get_size()
+	if win.x <= 0 or win.y <= 0:
+		return Vector4.ZERO
+	var sa := DisplayServer.get_display_safe_area()
+	if sa.size.x <= 0 or sa.size.y <= 0:
+		return Vector4.ZERO
+	var k := get_viewport().get_visible_rect().size / Vector2(win)
+	var cap := 90.0
+	return Vector4(
+		clampf(sa.position.x * k.x, 0.0, cap),
+		clampf(sa.position.y * k.y, 0.0, cap),
+		clampf((win.x - sa.end.x) * k.x, 0.0, cap),
+		clampf((win.y - sa.end.y) * k.y, 0.0, cap))
+
+func _apply_safe_area() -> void:
+	var m := safe_margins()
+	_safe.offset_left = m.x
+	_safe.offset_top = m.y
+	_safe.offset_right = -m.z
+	_safe.offset_bottom = -m.w
+	TouchControls.safe = m
+	if touch:
+		touch.apply_layout()
+
 func _build_effects(root: Control) -> void:
 	_vignette = TextureRect.new()
 	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -305,9 +346,14 @@ func _process(delta: float) -> void:
 		var a := clampf(_big_t, 0.0, 1.0)
 		_big.modulate.a = a
 		_big_sub.modulate.a = a
-	(_need_bars["hunger"] as ProgressBar).modulate = Color(1, 0.4, 0.4) if p["hunger"] < 20 else Color.WHITE
-	(_need_bars["energy"] as ProgressBar).modulate = Color(1, 0.4, 0.4) if p["energy"] < 20 else Color.WHITE
-	(_need_bars["bladder"] as ProgressBar).modulate = Color(1, 0.4, 0.4) if p["bladder"] > 80 else Color.WHITE
+	# kritik ihtiyaç: çubuk kırmızı yanıp söner (simgesiyle birlikte)
+	var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
+	for k in ["hunger", "energy", "bladder"]:
+		var bad: bool = (float(p[k]) > 80.0) if k == "bladder" else (float(p[k]) < 20.0)
+		var bar := _need_bars[k] as ProgressBar
+		var col := Color(1, 0.35 * blink + 0.1, 0.3 * blink + 0.1) if bad else Color.WHITE
+		bar.modulate = col
+		bar.get_parent().get_child(0).modulate = col
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):

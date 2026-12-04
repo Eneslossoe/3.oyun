@@ -15,6 +15,8 @@ const DEFAULTS := [
 const NAMES := {"attack": "Saldırı", "block": "Kalkan", "dodge": "Kaçınma", "jump": "Zıpla", "sprint": "Koşma", "interact": "Etkileşim", "joy": "Joystick"}
 const JOY_HOME := Vector2(170, 170) # sol-alt köşeden
 const JOY_R0 := 100.0
+## Güvenli alan kenar boşlukları (sol, üst, sağ, alt): varsayılan yerleşim çentikten uzak durur.
+static var safe := Vector4.ZERO
 
 var hud: Hud
 var move := Vector2.ZERO # x: sağ, y: ileri(-)/geri(+)
@@ -66,10 +68,10 @@ static func _entry(id: String) -> Dictionary:
 
 static func default_center(id: String, sz: Vector2) -> Vector2:
 	if id == "joy":
-		return Vector2(JOY_HOME.x, sz.y - JOY_HOME.y)
+		return Vector2(JOY_HOME.x + safe.x, sz.y - JOY_HOME.y - safe.w)
 	for d in DEFAULTS:
 		if d[0] == id:
-			return sz - (d[3] as Vector2)
+			return sz - (d[3] as Vector2) - Vector2(safe.z, safe.w)
 	return sz * 0.5
 
 ## Düğmenin ekrandaki merkezi: ayarlarda özelleştirildiyse o, yoksa varsayılan.
