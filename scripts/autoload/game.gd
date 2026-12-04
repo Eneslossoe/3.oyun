@@ -13,7 +13,7 @@ const SETTINGS_PATH := "user://ludus_settings.json"
 const GAME_MINUTES_PER_SEC := 2.0 # 1 oyun günü = 12 gerçek dakika
 
 var p: Dictionary = {} # oyuncu profili
-var settings := {"sens": 1.0, "quality": 1, "music": 0.7, "sfx": 0.9, "invert_y": false}
+var settings := {"sens": 1.0, "quality": 1, "music": 0.7, "sfx": 0.9, "voice": 1.0, "invert_y": false}
 var time_min := 6.0 * 60.0 # günün dakikası
 var paused_time := false
 var current_phase := ""
@@ -401,6 +401,9 @@ func apply_settings() -> void:
 		AudioServer.set_bus_volume_db(mi, linear_to_db(maxf(0.001, float(settings["music"]))))
 	if si >= 0:
 		AudioServer.set_bus_volume_db(si, linear_to_db(maxf(0.001, float(settings["sfx"]))))
+	var vi := AudioServer.get_bus_index("Voice")
+	if vi >= 0:
+		AudioServer.set_bus_volume_db(vi, linear_to_db(maxf(0.001, float(settings.get("voice", 1.0)))))
 
 func quality() -> int:
 	return int(settings.get("quality", 1))
@@ -421,8 +424,11 @@ func goto_scene(path: String, tag: String = "") -> void:
 	tw2.tween_property(_fade, "color:a", 0.0, 0.6)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func say(speaker: String, text: String, t: float = 4.0) -> void:
+## Altyazı göster; `voiced` ise konuşmacının sesiyle de seslendir (arayüz sesi).
+func say(speaker: String, text: String, t: float = 4.0, voiced: bool = true) -> void:
 	subtitle.emit(speaker, text, t)
+	if voiced:
+		Voice.speak(Voice.voice_for_name(speaker), text)
 
 func toast(text: String, c: Color = Color.WHITE) -> void:
 	notify.emit(text, c)

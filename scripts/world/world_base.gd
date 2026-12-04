@@ -183,7 +183,7 @@ func _npc_say(key: String, text: String, t: float) -> void:
 	if a:
 		a.show_bubble(text, t)
 		if player and player.global_position.distance_to(a.global_position) < 9.0:
-			Game.say(a.display_name, text, t)
+			Game.say(a.display_name, text, t, false)
 
 # ------------------------------------------------------------------ uzak oyuncular
 func _sync_remotes() -> void:

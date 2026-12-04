@@ -190,16 +190,19 @@ func _spawn_people() -> void:
 		if r.randf() < 0.5:
 			t.set_meta("casual", true)
 		var line: String = Lines.TOWNSFOLK_LINES[i % Lines.TOWNSFOLK_LINES.size()]
+		t.voice = ("woman1" if i % 2 == 0 else "woman2") if female else ("man1" if i % 2 == 0 else "man2")
 		t.add_talk("Konuş", func(_b):
 			t.face(player.global_position)
 			t.act("talk", 3.0)
-			Game.say("Efesli", line, 5.0))
+			Voice.speak(t.voice, line, t)
+			Game.say("Efesli", line, 5.0, false))
 		folk.append(t)
 	# çocuklar
 	for i in 2:
 		var c: Townsfolk = spawn_actor(self, Townsfolk, "townsman" if i == 0 else "townswoman", "", walk_points[i + 20], 0.0, Color(1, 0.95, 0.9), "kid%d" % i)
 		c.body.scale = Vector3.ONE * 0.62
 		c.kind = "child"
+		c.voice = "kid"
 		c.world = self
 		c.run_speed = 3.2
 	# nöbetçiler

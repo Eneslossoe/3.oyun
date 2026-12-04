@@ -388,6 +388,7 @@ func _open_modal(kind: String, title: String, w: float = 820, h: float = 600) ->
 	return m["box"]
 
 func close_modal() -> void:
+	Voice.stop("ui")
 	if _modal:
 		_modal.queue_free()
 		_modal = null
@@ -399,6 +400,7 @@ func close_modal() -> void:
 ## Diyalog: options = [[etiket, Callable], ...]
 func dialog(speaker: String, text: String, options: Array = []) -> void:
 	var box := _open_modal("dialog", "", 860, 0)
+	Voice.speak(Voice.voice_for_name(speaker), text)
 	var nm := UIK.label(speaker, 30, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
 	box.add_child(nm)
 	var tl := UIK.label(text, 24, UIK.C_TEXT)
@@ -417,6 +419,7 @@ func dialog(speaker: String, text: String, options: Array = []) -> void:
 
 func shop(title: String, greet: String, ids: Array) -> void:
 	var box := _open_modal("shop", title, 900, 620)
+	Voice.speak(Voice.voice_for_name(title), greet)
 	var g := UIK.label(greet, 19, UIK.C_DIM)
 	g.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	g.custom_minimum_size.x = 860

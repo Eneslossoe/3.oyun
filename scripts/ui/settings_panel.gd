@@ -15,6 +15,9 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 	box.add_child(_slider_row("Efektler", 0.0, 1.0, float(s["sfx"]), func(v):
 		s["sfx"] = v
 		Game.apply_settings()))
+	box.add_child(_slider_row("Konuşmalar", 0.0, 1.0, float(s.get("voice", 1.0)), func(v):
+		s["voice"] = v
+		Game.apply_settings()))
 
 	var q := UIK.hbox(10)
 	q.add_child(UIK.label("Grafik", 22, UIK.C_TEXT))

@@ -435,7 +435,7 @@ func _intro2() -> void:
 	])
 
 func _intro3() -> void:
-	hud.dialog("Doktore", "Arena mı? Ha! Önce 3. seviyeye ulaş. Turnuvalar her üç günde bir. Lanista'yla konuşursun. Ve unutma: kimse bir günde Spartalı olmaz. Şimdi git, palus seni bekliyor.", [
+	hud.dialog("Doktore", "Arena mı? Ha! Önce üçüncü seviyeye ulaş. Turnuvalar her üç günde bir. Lanista'yla konuşursun. Ve unutma: kimse bir günde Spartalı olmaz. Şimdi git, palus seni bekliyor.", [
 		["(Saldırı: dokun/tıkla · Ağır saldırı: basılı tut · Kalkan: basılı tut · C: karakter)", Callable()],
 	])
 
@@ -627,7 +627,7 @@ func _talk_doctore(_by: Node) -> void:
 		var lv := int(p["level"])
 		var txt := ""
 		if lv < 3:
-			txt = "Sen mi? Daha seviye %d bir tirosun. 3. seviyeye ulaş, sonra Lanista seni Taşra Oyunları'na yazdırır. Turnuvalar her üç günde bir." % lv
+			txt = "Sen mi? Daha seviye %d bir tirosun. Üçüncü seviyeye ulaş, sonra Lanista seni Taşra Oyunları'na yazdırır. Turnuvalar her üç günde bir." % lv
 		else:
 			txt = "Lanista Kallistratos turnuvaları ayarlar. Villanın önünde bulursun. Bugün %s." % ("turnuva günü" if Game.is_tournament_day() else "oyun yok, ama gösteri dövüşleri olabilir")
 		hud.dialog("Doktore", txt, [])])
@@ -635,7 +635,7 @@ func _talk_doctore(_by: Node) -> void:
 		if int(p["level"]) >= 3:
 			hud.dialog("Doktore", "Agora'ya git, ama gece olmadan dön. Kaçmaya kalkarsan seni kendi ellerimle çarmıha gererim.", [])
 		else:
-			hud.dialog("Doktore", "Sen daha okulun kapısından çıkacak adam değilsin. Önce 3. seviyeye ulaş.", [])])
+			hud.dialog("Doktore", "Sen daha okulun kapısından çıkacak adam değilsin. Önce üçüncü seviyeye ulaş.", [])])
 	opts.append(["Hiçbir şey, Doktore.", Callable()])
 	hud.dialog("Doktore", greet, opts)
 

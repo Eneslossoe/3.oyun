@@ -21,6 +21,7 @@ var run_speed := 4.2
 var idle_anim := "idle"
 var talk_point: Interactable
 var sleeping := false
+var voice := ""
 var _body_shape: CollisionShape3D
 
 var _goal := Vector3.ZERO
@@ -51,6 +52,7 @@ var _anim_seq := 0
 
 func setup_actor(model_id: String, dname: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> void:
 	display_name = dname
+	voice = Voice.voice_for_name(dname)
 	collision_layer = 2
 	collision_mask = 1 | 2
 	var cs := CollisionShape3D.new()
@@ -203,18 +205,21 @@ func say(text: String, t: float = 4.0, subtitle_range: float = 9.0) -> void:
 	_bubble.text = text
 	_bubble.visible = true
 	_bubble_t = t
+	Voice.speak(voice, text, self, 1.0 if subtitle_range > 15.0 else 0.0)
 	var pl := _local_player()
 	if pl and pl.global_position.distance_to(global_position) < subtitle_range:
-		Game.say(display_name, text, t)
+		Game.say(display_name, text, t, false)
 	if Net.online and Net.is_host() and not puppet:
 		var w := get_tree().current_scene
 		if w and w.has_method("npc_said"):
 			w.npc_said(self, text, t)
 
-func show_bubble(text: String, t: float) -> void:
+func show_bubble(text: String, t: float, voiced: bool = true) -> void:
 	_bubble.text = text
 	_bubble.visible = true
 	_bubble_t = t
+	if voiced:
+		Voice.speak(voice, text, self)
 
 func _local_player() -> Node3D:
 	var arr := get_tree().get_nodes_in_group("local_player")

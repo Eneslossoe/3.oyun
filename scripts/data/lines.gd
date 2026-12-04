@@ -39,7 +39,7 @@ const COMRADE_LINES := [
 	"Geçen ay Spiculus'u arenada gördüm. Tanrılar şahidim olsun, yenilmez bir adam.",
 	"Dönen direkten korkma. Eğil, zıpla, nefes al. Hepsi bu.",
 	"Medicus'a git, yaraların kokmaya başlamadan.",
-	"Lanista seni Taşra Oyunları'na yazdırmayı düşünüyormuş. Önce 3. seviyeye ulaş.",
+	"Lanista seni Taşra Oyunları'na yazdırmayı düşünüyormuş. Önce üçüncü seviyeye ulaş.",
 	"Değirmende çalışmak bacaklarını taş gibi yapar. Doktore boşuna yollamıyor.",
 	"İdman dövüşü ister misin? Sana bir iki numara öğretirim.",
 	"Kalabalık cesur olanı sever. Ama aptal cesaret seni mezara sokar.",
@@ -78,7 +78,7 @@ const MERCHANT_GREET := {
 	"food": "Taze ekmek, incir, balık! Bir gladyatör aç dövüşmez!",
 	"healer": "Yaralarına bakayım. Asklepios'un lütfu ucuz değildir ama.",
 }
-const GUARD_BLOCK := "Dur! Doktore'nin izni olmadan okuldan çıkamazsın, köle. (3. seviyeye ulaş)"
+const GUARD_BLOCK := "Dur! Doktore'nin izni olmadan okuldan çıkamazsın, köle. (Sv.3'e ulaş)"
 const GUARD_PASS := "Doktore izin verdi. Git ama gün batmadan dön."
 
 const COOK_LINES := ["Puls hazır. Arpa lapası, bakla, biraz da kül içeceği. Ye ve güçlen.", "Yemek saati değil ama... al şu ekmeği, kimseye söyleme."]
