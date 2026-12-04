@@ -27,6 +27,18 @@ const POSES := {
 ## Kabzanın el içindeki ekseni (Y boyunca) ve merkezi — silah buraya bağlanır.
 const GRIP_CENTER := Vector3(-0.024, 0.0, -0.073)
 
+## Organik (tek parça) el ağları: tools/gen_hands.py + tools/bake_hands.gd ile üretilir.
+## Varsa kapsül parçaları gizlenir, her pozda ilgili ağ gösterilir; eklem düğümleri (kabza noktası) aynı kalır.
+const ORGANIC_DIR := "res://assets/models/hands/"
+static var _mesh_cache := {}
+var _organic: MeshInstance3D
+
+static func organic_mesh(name: String) -> Mesh:
+	if not _mesh_cache.has(name):
+		var p := ORGANIC_DIR + name + ".res"
+		_mesh_cache[name] = load(p) if ResourceLoader.exists(p) else null
+	return _mesh_cache[name]
+
 var mirror := false
 var skin: Material
 var nail: Material
@@ -34,7 +46,7 @@ var _fingers: Array = [] # her biri [j0, j1, j2]
 var _thumb: Array = [] # [taban, j1, j2]
 var grip: Node3D
 
-func build(is_left: bool, skin_mat: Material) -> FPHand:
+func build(is_left: bool, skin_mat: Material, organic_mat: Material = null) -> FPHand:
 	mirror = is_left
 	skin = skin_mat
 	var nm := StandardMaterial3D.new()
@@ -121,6 +133,14 @@ func build(is_left: bool, skin_mat: Material) -> FPHand:
 	tn.position = Vector3(0.0105 * s, 0.0, -0.018)
 	t2.add_child(tn)
 	_thumb = [tb, t1, t2]
+	if organic_mat and organic_mesh("hand_open_r") != null:
+		for c in find_children("*", "MeshInstance3D", true, false):
+			(c as MeshInstance3D).visible = false
+		_organic = MeshInstance3D.new()
+		_organic.name = "Organic"
+		_organic.material_override = organic_mat
+		_organic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_organic)
 	grip = Node3D.new()
 	grip.name = "Grip"
 	grip.position = Vector3(GRIP_CENTER.x * s, GRIP_CENTER.y, GRIP_CENTER.z)
@@ -156,6 +176,8 @@ func _sphere(r: float) -> MeshInstance3D:
 func set_pose(name: String) -> void:
 	var p: Dictionary = POSES.get(name, POSES["open"])
 	var s := -1.0 if mirror else 1.0
+	if _organic:
+		_organic.mesh = organic_mesh("hand_%s_%s" % [name if POSES.has(name) else "open", "l" if mirror else "r"])
 	var fa: Array = p["f"]
 	for i in _fingers.size():
 		var ch: Array = _fingers[i]

@@ -45,6 +45,17 @@ static func mat(name: String, uv: float = 0.25, tint: Color = Color.WHITE, rough
 	_mats[key] = m
 	return m
 
+## Kent zemini: merkezde toprak sokaklar, dışa doğru kuru çayır.
+static func ground_mix(center: Vector2, r0: float, r1: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/ground_mix.gdshader")
+	m.set_shader_parameter("grass", tex("dry_grass"))
+	m.set_shader_parameter("dirt", tex("dirt"))
+	m.set_shader_parameter("center", center)
+	m.set_shader_parameter("r0", r0)
+	m.set_shader_parameter("r1", r1)
+	return m
+
 static func color_mat(c: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
 	var key := "c|%s|%s|%s" % [c, rough, metal]
 	if _mats.has(key):
@@ -415,9 +426,10 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	env.tonemap_exposure = 0.95
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.82, 0.76, 0.66)
-	env.fog_density = 0.0035
-	env.fog_sky_affect = 0.12
+	env.fog_light_color = Color(0.76, 0.78, 0.8)
+	env.fog_density = 0.0024
+	env.fog_sky_affect = 0.1
+	env.fog_aerial_perspective = 0.55
 	if Game.quality() >= 2:
 		env.glow_enabled = true
 		env.glow_intensity = 0.5
@@ -491,6 +503,6 @@ static func apply_time(e: Dictionary, h: float, day_n: int = 1) -> float:
 	# ortam ışığı: gece mavimsi ama okunur
 	env.ambient_light_energy = lerpf(0.5, 0.55, day)
 	env.ambient_light_color = Color(0.4, 0.48, 0.74).lerp(Color(0.72, 0.68, 0.62), day)
-	env.fog_light_color = Color(0.1, 0.12, 0.2).lerp(Color(0.82, 0.76, 0.66), day).lerp(Color(0.9, 0.6, 0.45), dusk * 0.5)
+	env.fog_light_color = Color(0.1, 0.12, 0.2).lerp(Color(0.76, 0.78, 0.8), day).lerp(Color(0.9, 0.6, 0.45), dusk * 0.5)
 	env.tonemap_exposure = lerpf(1.15, 0.95, day)
 	return day

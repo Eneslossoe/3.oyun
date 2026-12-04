@@ -20,8 +20,11 @@ func _ready() -> void:
 	var skin := StandardMaterial3D.new()
 	skin.albedo_color = Color(0.62, 0.43, 0.31)
 	skin.roughness = 0.6
+	var org := ShaderMaterial.new()
+	org.shader = load("res://assets/shaders/skin.gdshader")
+	org.set_shader_parameter("tone", Color(0.6, 0.44, 0.34))
 	for i in poses.size():
-		var h := FPHand.new().build(false, skin)
+		var h := FPHand.new().build(false, skin, org)
 		h.set_pose(poses[i])
 		h.position = Vector3((i - (poses.size() - 1) * 0.5) * 0.25, 0, 0)
 		add_child(h)

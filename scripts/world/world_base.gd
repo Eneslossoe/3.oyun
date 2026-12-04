@@ -19,9 +19,16 @@ var _flicker: Array = []
 var _light_t := 0.0
 var nav_region: NavigationRegion3D
 var nav_ready := false
+## Ortam bölgeleri: ağaçların arasında orman sesi (kuş + yaprak), çarşı merkezinde kalabalık.
+var forest_pts := PackedVector2Array()
+var market_center := Vector2.INF
+var market_r := Vector2(24.0, 80.0) # tam ses / sessizlik yarıçapı
+var _zone_t := 0.0
 
 func _ready() -> void:
 	set_meta("gameplay", true)
+	# önceki sahnenin ortam sesleri söner; bu sahne after_spawn'da kendi seslerini açar
+	Sfx.stop_amb("", 1.2)
 	rng.seed = 7151 # tüm eşlerde aynı yerleşim için sabit tohum
 	env = B.environment(self)
 	build()
@@ -86,6 +93,35 @@ func _process(delta: float) -> void:
 	if _light_t <= 0.0:
 		_light_t = 0.5
 		_update_lighting(false)
+	_zone_t -= delta
+	if _zone_t <= 0.0:
+		_zone_t = 0.4
+		_update_zones()
+
+func _update_zones() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var p := Vector2(player.global_position.x, player.global_position.z)
+	var night := Game.phase() == "night"
+	if not forest_pts.is_empty():
+		# 20 m içindeki ağaçlar (yakındakiler daha ağır basar)
+		var cnt := 0.0
+		for q in forest_pts:
+			var d2 := p.distance_squared_to(q)
+			if d2 < 400.0:
+				cnt += 1.0 - d2 / 400.0
+		var f := clampf(cnt / 3.0, 0.0, 1.0)
+		if night:
+			Sfx.amb_volume("forest", -60.0, 1.0)
+			Sfx.amb("wind", lerpf(-22.0, -11.0, f), 0.8)
+		else:
+			Sfx.amb("forest", lerpf(-40.0, -5.0, f), 0.8)
+			Sfx.amb("wind", lerpf(-22.0, -15.0, f), 0.8)
+	if market_center != Vector2.INF:
+		var k := smoothstep(market_r.x, market_r.y, p.distance_to(market_center))
+		var h := Game.hour()
+		var open := h >= 6.5 and h < 20.5
+		Sfx.amb("market", lerpf(-2.0, -26.0, k) - (0.0 if open else 16.0), 0.8)
 
 # ------------------------------------------------------------------ gün / gece
 func _update_lighting(first: bool) -> void:

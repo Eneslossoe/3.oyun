@@ -4,7 +4,7 @@ extends Node3D
 ## Eller eklemlidir (FPHand): kılıç kabzasını parmaklar sarar, kalkan kulpunu kavrar; silahsızken
 ## yumruk yapılır ve boks gardı alınır. Animasyonlar tween ile.
 
-const SKIN := Color(0.62, 0.43, 0.31)
+const SKIN := Color(0.6, 0.44, 0.34)
 const HAND_SCALE := 1.08
 const FL := 0.27 # ön kol uzunluğu (görünür metre; görünüm 0.25 ölçekli olduğundan oranlar gerçek)
 
@@ -28,6 +28,7 @@ var _charge := 0.0
 var _hidden := false
 var _offset := Vector3.ZERO
 var _skin: StandardMaterial3D
+var _skin_organic: ShaderMaterial
 var _leather: StandardMaterial3D
 var _strap: StandardMaterial3D
 var _manica: Node3D
@@ -72,6 +73,9 @@ func _ready() -> void:
 	_skin.rim_enabled = true
 	_skin.rim = 0.35
 	_skin.rim_tint = 0.6
+	_skin_organic = ShaderMaterial.new()
+	_skin_organic.shader = load("res://assets/shaders/skin.gdshader")
+	_skin_organic.set_shader_parameter("tone", SKIN)
 	_leather = StandardMaterial3D.new()
 	_leather.albedo_color = Color(0.36, 0.22, 0.12)
 	_leather.roughness = 0.75
@@ -86,7 +90,7 @@ func _ready() -> void:
 	right.name = "Right"
 	add_child(right)
 	_arm(right, false)
-	hand_r = FPHand.new().build(false, _skin)
+	hand_r = FPHand.new().build(false, _skin, _skin_organic)
 	hand_r.name = "HandR"
 	hand_r.scale = Vector3.ONE * HAND_SCALE
 	hand_r.position = Vector3(0, 0, -FL)
@@ -102,7 +106,7 @@ func _ready() -> void:
 	left.name = "Left"
 	add_child(left)
 	_arm(left, true)
-	hand_l = FPHand.new().build(true, _skin)
+	hand_l = FPHand.new().build(true, _skin, _skin_organic)
 	hand_l.name = "HandL"
 	hand_l.scale = Vector3.ONE * HAND_SCALE
 	hand_l.position = Vector3(0, 0, -FL)
@@ -136,6 +140,15 @@ func _on_stats_changed() -> void:
 ## sağ kolda kayışlı deri kolluk (manica).
 func _arm(parent: Node3D, is_left: bool) -> void:
 	var s := -1.0 if is_left else 1.0
+	var om := FPHand.organic_mesh("forearm_l" if is_left else "forearm_r")
+	if om:
+		# tek parça organik ön kol: kas kütleleri, ulna sırtı, damarlar
+		var fa := MeshInstance3D.new()
+		fa.name = "Forearm"
+		fa.mesh = om
+		fa.material_override = _skin_organic
+		fa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(fa)
 	var fore := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.026
@@ -149,6 +162,7 @@ func _arm(parent: Node3D, is_left: bool) -> void:
 	fore.scale = Vector3(1.0, 1.0, 0.8)
 	fore.material_override = _skin
 	parent.add_child(fore)
+	fore.visible = om == null
 	# brakioradyalis kası: dirsek tarafında üst-dış yanda kabarıklık
 	var bulge := MeshInstance3D.new()
 	var sm := SphereMesh.new()
@@ -161,6 +175,7 @@ func _arm(parent: Node3D, is_left: bool) -> void:
 	bulge.scale = Vector3(1.0, 1.0, 2.6)
 	bulge.material_override = _skin
 	parent.add_child(bulge)
+	bulge.visible = om == null
 	# bilek sargısı
 	var wrap := MeshInstance3D.new()
 	var wm := CylinderMesh.new()

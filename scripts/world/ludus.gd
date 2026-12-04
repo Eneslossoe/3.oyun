@@ -271,48 +271,114 @@ func _ring(c: Vector3, r: float) -> void:
 
 func _outside() -> void:
 	var r := rng
-	# servi sırası yol boyunca, zeytinlikler
+	# servi sırası yol boyunca, okul çevresinde birkaç zeytin
 	for i in 10:
 		B.prop(self, "cypress", Vector3(-6.5, 0, 36 + i * 7), r.randf() * TAU, r.randf_range(0.85, 1.15))
 		B.prop(self, "cypress", Vector3(6.5, 0, 36 + i * 7), r.randf() * TAU, r.randf_range(0.85, 1.15))
-	for i in 26:
+		forest_pts.append(Vector2(-6.5, 36 + i * 7))
+		forest_pts.append(Vector2(6.5, 36 + i * 7))
+	for i in 14:
 		var ang := r.randf() * TAU
-		var d := r.randf_range(48, 95)
+		var d := r.randf_range(46, 85)
 		var p := Vector3(cos(ang) * d, 0, sin(ang) * d)
-		if absf(p.x) < 10 and p.z > 30:
+		if absf(p.x) < 12 and p.z > 30:
 			continue
-		B.prop(self, "olive" if r.randf() < 0.65 else "cypress", p, r.randf() * TAU, r.randf_range(0.8, 1.3), "none")
-	# tepeler
-	var hill := B.mat("dry_grass", 0.05, Color(0.85, 0.85, 0.75))
-	for i in 9:
-		var ang := float(i) / 9.0 * TAU + 0.3
-		var mi := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = r.randf_range(50, 90)
-		sm.height = sm.radius * 2
-		sm.radial_segments = 16
-		sm.rings = 8
-		mi.mesh = sm
-		mi.material_override = hill
-		mi.scale = Vector3(1, r.randf_range(0.18, 0.32), 1)
-		mi.position = Vector3(cos(ang) * 210, -4, sin(ang) * 210)
-		add_child(mi)
-	# uzakta Efes: Artemis tapınağı ve evler
-	B.prop(self, "temple", Vector3(-95, 0, -150), 0.7, 1.4, "none")
-	for i in 8:
-		B.prop(self, "house", Vector3(-60 - i * 9 + r.randf() * 4, r.randf() * 3, -120 - r.randf() * 30), r.randf() * TAU, 0.9, "none")
+		B.prop(self, "olive" if r.randf() < 0.7 else "cypress", p, r.randf() * TAU, r.randf_range(0.8, 1.3), "none")
+		forest_pts.append(Vector2(p.x, p.z))
+	# kapının iki yanında koru: zeytin, servi (aralarında yürüyünce kuş cıvıltısı ve yaprak hışırtısı)
+	var grove := 18 if Game.quality() >= 1 else 11
+	for side: float in [-1.0, 1.0]:
+		var placed := 0
+		var tries := 0
+		while placed < grove and tries < 200:
+			tries += 1
+			var gp := Vector2(side * r.randf_range(15.0, 82.0), r.randf_range(38.0, 96.0))
+			if gp.distance_to(Vector2(0, 10)) > 94.0:
+				continue
+			var ok := true
+			for q in forest_pts:
+				if q.distance_squared_to(gp) < 30.0:
+					ok = false
+					break
+			if not ok:
+				continue
+			B.prop(self, "olive" if r.randf() < 0.65 else "cypress", Vector3(gp.x, 0, gp.y), r.randf() * TAU, r.randf_range(0.8, 1.3), "trunk")
+			forest_pts.append(gp)
+			placed += 1
+	# Efes: tepeler, şehir, tiyatro, surlar, su kemeri (bir kez kurulur, sonra kopyalanır)
+	add_child(City.cached("ludus", _build_city))
+	# kuzeybatıda ovada Artemis Tapınağı
+	B.prop(self, "temple", Vector3(-150, 0, -70), 0.5, 1.6, "none")
 	# batıda Ege (deniz)
 	var sea := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(600, 900)
+	pm.size = Vector2(700, 1400)
 	sea.mesh = pm
 	var sm2 := StandardMaterial3D.new()
 	sm2.albedo_color = Color(0.12, 0.35, 0.5)
 	sm2.roughness = 0.15
 	sm2.metallic = 0.2
 	sea.material_override = sm2
-	sea.position = Vector3(-560, 0.3, 0)
+	sea.position = Vector3(-690, 0.3, 0)
 	add_child(sea)
+
+## Okulun güneyinde Efes: Panayır Dağı'nın batı yamacında Büyük Tiyatro, limana inen sütunlu
+## Arkadiane Caddesi, Bülbül Dağı sırtında Lysimakhos surları, doğudan gelen su kemeri.
+func _build_city() -> Node3D:
+	var t0 := Time.get_ticks_msec()
+	var c := City.new(155)
+	c.flat_center = Vector2(0, 10)
+	c.flat_r = 95.0
+	c.flat_fade = 70.0
+	c.coast_x = -330.0
+	c.add_hill(185, 205, 120, 95, 95, 0.3) # Panayır (Pion)
+	c.add_hill(-80, 420, 260, 115, 105, -0.35) # Bülbül (Koressos)
+	c.add_hill(-30, -280, 90, 80, 50, 0.0) # Ayasuluk
+	c.add_hill(320, -130, 110, 90, 75, 0.5)
+	c.add_mountain_ring(Vector2(0, 0), 540, 15, PI * 0.72, PI * 1.28)
+	c.flatten.append([Rect2(-320, 112, 330, 190), 0.2])
+	c.add_crags(100.0)
+	# düşük kalitede (zayıf telefon) daha az hazır model
+	c.model_p = 0.45 if Game.quality() >= 1 else 0.15
+	# Celsus Kütüphanesi kuzey-güney caddesinin ucunda, ludusa bakar; şehir kapısı yolun girişinde
+	c.keep_out.append(Rect2(-17, 199, 34, 30))
+	c.add_model("celsus", Vector2(0, 214), 0.0, Vector2(26, 0), "max")
+	c.keep_out.append(Rect2(-15, 102, 30, 14))
+	c.add_model("city_gate", Vector2(0, 110), 0.0, Vector2(24, 0), "max", 0.02)
+	c.keep_out.append(Rect2(-254, 184, 22, 24))
+	c.add_model("city_gate", Vector2(-243, 196), PI * 0.5, Vector2(22, 0), "max", 0.02)
+	c.add_theater(Vector2(88, 190), Vector2(-1, 0.05))
+	c.add_colonnade(Vector2(-235, 196), Vector2(18, 196), 11.0)
+	c.add_colonnade(Vector2(0, 118), Vector2(0, 188), 9.0)
+	c.add_district(Rect2(-240, 108, 238, 200), 0.0)
+	c.max_drop = 10.0
+	c.add_district(Rect2(8, 106, 150, 200), 0.0, Vector2(30, 22), 5.0, 0.85)
+	c.max_drop = 7.0
+	# surlar: Bülbül sırtı boyunca ve Panayır'ın üstünden
+	var pts: Array = []
+	for i in 12:
+		var t := -230.0 + i * 40.0
+		pts.append(Vector2(-80, 420) + Vector2(cos(-0.35), sin(-0.35)) * t + Vector2(-sin(-0.35), cos(-0.35)) * -40.0)
+	c.add_wall(pts)
+	var pts2: Array = []
+	for i in 7:
+		var t2 := -120.0 + i * 40.0
+		pts2.append(Vector2(185, 205) + Vector2(cos(0.3), sin(0.3)) * t2 + Vector2(-sin(0.3), cos(0.3)) * 30.0)
+	c.add_wall(pts2)
+	c.add_aqueduct(Vector2(355, 20), Vector2(150, 100), 50.0, 24.0)
+	# çiftlikler: kuzey ve doğu ovası
+	for i in 16:
+		var a := c.rng.randf_range(-PI * 0.95, PI * 0.15)
+		var d := c.rng.randf_range(125, 330)
+		var fp := Vector2(cos(a), sin(a)) * d
+		if c.height(fp.x, fp.y) < 8.0:
+			c.add_farm(fp, c.rng.randf() * TAU)
+	c.scatter_rocks(170 if Game.quality() >= 1 else 80, 104, 560)
+	c.scatter_trees(1100, 110, 580)
+	c.add_boundary(Vector2(0, 10), 100.0)
+	var node := c.build(1250.0, 100, 260.0)
+	print("[şehir] ludus: %d ev, %s, %d ms" % [c.house_count, c.model_counts(), Time.get_ticks_msec() - t0])
+	return node
 
 func _spawn_people() -> void:
 	# Doktore

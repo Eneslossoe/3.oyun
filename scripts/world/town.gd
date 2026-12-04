@@ -15,7 +15,7 @@ func build() -> void:
 	var roof := B.mat("roof_tiles", 0.4)
 	var stone := B.mat("sandstone", 0.35)
 
-	B.ground(self, 520, B.mat("dry_grass", 0.08))
+	B.ground(self, 520, B.ground_mix(Vector2(-10, 0), 75.0, 120.0))
 	B.box(self, Vector3(120, 0.04, 120), Vector3(0, -0.01, 0), cobble, false)
 	B.box(self, Vector3(52, 0.06, 44), Vector3(0, -0.01, 0), marble, false)
 
@@ -69,17 +69,20 @@ func build() -> void:
 	for i in 4:
 		B.prop(self, "house", Vector3(-42, 0, -24 + i * 13), PI * 0.5, r.randf_range(0.85, 1.0))
 		B.prop(self, "house", Vector3(42, 0, -24 + i * 13), -PI * 0.5, r.randf_range(0.85, 1.0))
-	# basit sıvalı evler (çeşitlilik)
-	for i in 8:
-		var hp := Vector3(r.randf_range(-55, 55), 0, r.randf_range(-70, -50))
-		var hs := Vector3(r.randf_range(6, 10), r.randf_range(4, 6), r.randf_range(6, 9))
-		B.box(self, hs, hp + Vector3(0, hs.y / 2, 0), plaster, false)
-		var rr := B.box(self, Vector3(hs.x + 0.6, 0.3, hs.z + 0.6), hp + Vector3(0, hs.y + 0.1, 0), roof, false)
-		rr.rotation.x = deg_to_rad(6)
-	# ağaçlar
-	for i in 10:
-		B.prop(self, "olive", Vector3(r.randf_range(-60, 60), 0, r.randf_range(45, 80)), r.randf() * TAU, r.randf_range(0.8, 1.2), "none")
-		B.prop(self, "cypress", Vector3(r.randf_range(-70, 70), 0, r.randf_range(-90, -75)), r.randf() * TAU, 1.0, "none")
+	# çevrede Efes: tepeler, mahalleler, sütunlu caddeler, Büyük Tiyatro, Celsus, surlar, su kemeri
+	add_child(City.cached("town", _build_city))
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(700, 1400)
+	sea.mesh = pm
+	var sm2 := StandardMaterial3D.new()
+	sm2.albedo_color = Color(0.12, 0.35, 0.5)
+	sm2.roughness = 0.15
+	sm2.metallic = 0.2
+	sea.material_override = sm2
+	sea.position = Vector3(-735, 0.3, 0)
+	add_child(sea)
+	# meydandaki zeytinler
 	for x in [-6.0, 6.0]:
 		for z in [18.0, -18.0]:
 			B.prop(self, "olive", Vector3(x, 0, z), r.randf() * TAU, 0.8)
@@ -105,10 +108,53 @@ func build() -> void:
 	cm.bottom_radius = 34.6
 	cm.height = 19.0
 	cm.radial_segments = 48
+	cm.cap_top = false
 	wall.mesh = cm
 	wall.material_override = stone
 	wall.position.y = 9.5
 	theatre.add_child(wall)
+	# içi boş: oturma basamakları (cavea) arenaya iner, ortada kum zemin (yukarıdan kapak görünmesin)
+	var cavea := MeshInstance3D.new()
+	var cv := CylinderMesh.new()
+	cv.top_radius = 33.9
+	cv.bottom_radius = 15.0
+	cv.height = 17.0
+	cv.radial_segments = 48
+	cv.cap_top = false
+	cv.cap_bottom = false
+	cavea.mesh = cv
+	var seat: StandardMaterial3D = B.color_mat(Color(0.66, 0.6, 0.52)).duplicate()
+	seat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cavea.material_override = seat
+	cavea.position.y = 10.5
+	theatre.add_child(cavea)
+	var rows := MultiMesh.new()
+	rows.transform_format = MultiMesh.TRANSFORM_3D
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.92
+	tm.outer_radius = 1.0
+	tm.rings = 48
+	tm.ring_segments = 4
+	rows.mesh = tm
+	rows.instance_count = 7
+	for k in 7:
+		var f := (k + 1) / 8.0
+		var rr := lerpf(15.0, 33.9, f)
+		rows.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(rr, rr * 0.4, rr)), Vector3(0, 2.0 + 17.0 * f, 0)))
+	var rmi := MultiMeshInstance3D.new()
+	rmi.multimesh = rows
+	rmi.material_override = B.color_mat(Color(0.42, 0.37, 0.32))
+	theatre.add_child(rmi)
+	var sand := MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 15.2
+	sm.bottom_radius = 15.2
+	sm.height = 0.4
+	sm.radial_segments = 40
+	sand.mesh = sm
+	sand.material_override = B.color_mat(Color(0.8, 0.7, 0.5))
+	sand.position.y = 1.9
+	theatre.add_child(sand)
 	var arch := MultiMesh.new()
 	arch.transform_format = MultiMesh.TRANSFORM_3D
 	var am := BoxMesh.new()
@@ -156,6 +202,56 @@ func build() -> void:
 		walk_points.append(Vector3(r.randf_range(-20, 20), 0, r.randf_range(-20, 24)))
 
 	_spawn_people()
+
+## Agora'nın çevresi: kuzeyde Celsus'a, güneyde Magnesia Kapısı'na uzanan sütunlu caddeler,
+## doğuda Panayır yamacında tiyatro, güneyde Bülbül sırtında surlar.
+func _build_city() -> Node3D:
+	var t0 := Time.get_ticks_msec()
+	var c := City.new(311)
+	c.flat_center = Vector2(-20, 0)
+	c.flat_r = 165.0
+	c.flat_fade = 90.0
+	c.coast_x = -380.0
+	c.collide_center = Vector2(-10, 0)
+	c.collide_r = 96.0
+	c.add_hill(300, -30, 120, 100, 110, 0.2) # Panayır (Pion)
+	c.add_hill(-60, 340, 280, 120, 125, -0.3) # Bülbül (Koressos)
+	c.add_hill(120, -330, 100, 90, 60, 0.4)
+	c.add_mountain_ring(Vector2(0, 0), 560, 15, PI * 0.72, PI * 1.28)
+	c.add_crags(100.0)
+	# düşük kalitede (zayıf telefon) daha az hazır model
+	c.model_p = 0.45 if Game.quality() >= 1 else 0.15
+	c.keep_out.append(Rect2(-52, -66, 104, 118)) # agora
+	c.keep_out.append(Rect2(-140, -45, 112, 90)) # amfitiyatro ve batı yolu
+	c.add_theater(Vector2(215, -10), Vector2(-1, 0.0))
+	c.add_colonnade(Vector2(0, 52), Vector2(0, 168), 11.0)
+	c.add_colonnade(Vector2(0, -68), Vector2(0, -238), 11.0)
+	c.add_colonnade(Vector2(56, 0), Vector2(150, 0), 9.0)
+	c.keep_out.append(Rect2(-17, -272, 34, 30))
+	c.add_model("celsus", Vector2(0, -256), PI, Vector2(26, 0), "max")
+	c.keep_out.append(Rect2(-15, 170, 30, 14))
+	c.add_model("city_gate", Vector2(0, 177), 0.0, Vector2(24, 0), "max", 0.02)
+	# küçük, sıkı bir şehir: agoradan Celsus'a ve kapıya kadar
+	c.add_district(Rect2(-250, -262, 500, 512), 0.0, Vector2(34, 26), 6.0, 0.9, 3, Vector2(58, 248))
+	# surlar: Bülbül sırtı boyunca
+	var pts: Array = []
+	for i in 12:
+		var t := -260.0 + i * 40.0
+		pts.append(Vector2(-60, 340) + Vector2(cos(-0.3), sin(-0.3)) * t + Vector2(-sin(-0.3), cos(-0.3)) * -45.0)
+	c.add_wall(pts)
+	c.add_aqueduct(Vector2(430, 110), Vector2(190, 70), 52.0, 26.0)
+	for i in 18:
+		var a := c.rng.randf_range(-PI * 0.95, PI * 0.2)
+		var d := c.rng.randf_range(200, 380)
+		var fp := Vector2(cos(a), sin(a)) * d
+		if c.height(fp.x, fp.y) < 8.0:
+			c.add_farm(fp, c.rng.randf() * TAU)
+	c.scatter_rocks(170 if Game.quality() >= 1 else 80, 150, 560)
+	c.scatter_trees(1100, 80, 580)
+	c.add_boundary(Vector2(-10, 0), 78.0)
+	var node := c.build(1250.0, 100, 260.0)
+	print("[şehir] agora: %d ev, %s, %d ms" % [c.house_count, c.model_counts(), Time.get_ticks_msec() - t0])
+	return node
 
 func _stall(pos: Vector3, rot: float, nm: String, model: String, kind: String, tint: Color) -> void:
 	B.prop(self, "stall", pos, rot)
@@ -237,7 +333,9 @@ func find_chat_partner(me: Townsfolk) -> Townsfolk:
 
 func after_spawn() -> void:
 	Sfx.play_music("town", 2.0, -10.0)
-	Sfx.amb("market", -8.0, 2.0)
+	market_center = Vector2(0, -2)
+	market_r = Vector2(26.0, 85.0)
+	_update_zones()
 	Sfx.amb("day", -16.0, 2.0)
 	Sfx.stop_amb("night", 1.0)
 	hud.set_objective("Efes Agorası. Tezgâhlardan alışveriş yap, halkla konuş. Gece olmadan Ludus'a dön (güney kapısı).")

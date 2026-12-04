@@ -12,6 +12,7 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_cur: AudioStreamPlayer
 var _amb_players := {}
+var _amb_tw := {} # ad -> Tween (yeni bir geçiş eskisini iptal eder: durdurma/başlatma yarışı olmasın)
 var music_name := ""
 
 func _ready() -> void:
@@ -142,19 +143,26 @@ func amb(name: String, vol_db: float = -6.0, fade: float = 1.5) -> void:
 		p.play()
 	elif not p.playing:
 		p.play()
+	_amb_fade(name, p, vol_db, fade, false)
+
+func _amb_fade(name: String, p: AudioStreamPlayer, vol_db: float, fade: float, stop_after: bool) -> void:
+	var old: Tween = _amb_tw.get(name)
+	if old and old.is_valid():
+		old.kill()
 	var tw := create_tween()
 	tw.tween_property(p, "volume_db", vol_db, fade)
+	if stop_after:
+		tw.tween_callback(p.stop)
+	_amb_tw[name] = tw
 
 func amb_volume(name: String, vol_db: float, fade: float = 0.5) -> void:
 	var p: AudioStreamPlayer = _amb_players.get(name)
-	if p:
-		var tw := create_tween()
-		tw.tween_property(p, "volume_db", vol_db, fade)
+	if p and p.playing:
+		_amb_fade(name, p, vol_db, fade, false)
 
 func stop_amb(name: String = "", fade: float = 1.0) -> void:
 	for k in _amb_players.keys():
 		if name == "" or k == name:
 			var p: AudioStreamPlayer = _amb_players[k]
-			var tw := create_tween()
-			tw.tween_property(p, "volume_db", -60.0, fade)
-			tw.tween_callback(p.stop)
+			if p.playing:
+				_amb_fade(k, p, -60.0, fade, true)
