@@ -20,6 +20,14 @@ static func cached(key: String, builder: Callable) -> Node3D:
 		_cache[key] = builder.call()
 	return (_cache[key] as Node3D).duplicate()
 
+## Çıkışta önbellekteki (ağaçta olmayan) şehir düğümlerini motor kapanmadan önce serbest bırak.
+static func clear_cache() -> void:
+	for v in _cache.values():
+		if is_instance_valid(v):
+			(v as Node).free()
+	_cache.clear()
+	_minfo.clear()
+
 class Buf:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()

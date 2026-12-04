@@ -28,6 +28,11 @@ var _fade: ColorRect
 var _fade_layer: CanvasLayer
 var _need_timer := 0.0
 
+## Kapanışta statik önbellekleri boşalt (sunucular kapanmadan; aksi halde çıkışta bellek hatası).
+func _exit_tree() -> void:
+	City.clear_cache()
+	FPHand._mesh_cache.clear()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()

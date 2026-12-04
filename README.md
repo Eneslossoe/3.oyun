@@ -61,6 +61,15 @@ Godot Engine 4 (GL Compatibility) ile yapılmış, **telefonda oynanmak üzere t
 - Tezgâhlar: yiyecek (Myrtale), şifacı (Nikandros), silahçı (Hephaistion), şarap (Lydia).
 - Kendi aralarında sohbet eden halk, koşuşturan çocuklar, devriye nöbetçiler, filozof Kleon
   (Herakleitos'tan sözler) ve batıda amfitiyatro.
+- Agoranın çevresinde küçük, sıkı bir Efes: kuzeyde sütunlu caddenin ucunda Celsus Kütüphanesi,
+  güneyde şehir kapısı, doğuda tiyatro, su kemeri, surlar, insula ve evler; çarşıda kalabalık
+  uğultusu, ağaçlıklarda kuş ve rüzgâr sesleri (yaklaştıkça artar).
+
+### Hedef işaretleri
+Görev yerleri ekranda simge ve uzaklıkla gösterilir: içtima yeri, Doktore'nin bitmemiş görevleri
+(palus, dönen direk, değirmen, taşlar, ahır, idman dövüşü için en yakın arkadaş), yemek, yatak,
+turnuva günü Lanista, açlık/tuvalet sıkıştığında mutfak/tuvalet. Hedef ekran dışındaysa simge
+kenara yapışır ve yönünü okla gösterir. Ayarlardan kapatılabilir.
 
 ---
 
@@ -79,8 +88,13 @@ Godot Engine 4 (GL Compatibility) ile yapılmış, **telefonda oynanmak üzere t
 | Karakter / görevler | Miğfer düğmesi | C / Tab |
 | Menü | ☰ | Esc |
 
-Ayarlar: hassasiyet, Y ekseni ters, müzik/efekt sesi, grafik kalitesi (düşük/orta/yüksek),
-dokunmatik kontrolleri zorla aç/kapa.
+Ayarlar: hassasiyet, Y ekseni ters, müzik/efekt/konuşma sesi, grafik kalitesi (düşük/orta/yüksek),
+dokunmatik kontrolleri zorla aç/kapa, hedef işaretleri aç/kapa.
+
+**Düğmeleri düzenle** (Ayarlar): düğmeleri ve joystick'i parmakla sürükleyip yerleştir, seçileni
+−/+ ile küçült/büyüt, saydamlığı ayarla; "Varsayılan" fabrika yerleşimine döner. Yerleşim ekran
+kenarına göre saklanır, farklı ekran oranlarında da yerinde kalır. Çentikli telefonlarda arayüz
+güvenli alanın içinde durur.
 
 ## Co-op (en fazla 4 kişi)
 1. Herkes **aynı Wi-Fi ağına** bağlanır.
@@ -125,7 +139,10 @@ tests/             geliştirme testleri (ekran görüntüsü, oynanış, co-op)
 
 ## Varlıklar ve lisanslar
 - **3B modeller:** bu proje için [Meshy AI](https://www.meshy.ai/) ile üretildi (gladyatörler,
-  Doktore, Lanista, halk, seyirciler, at, palus, kalkanlar, gladius, tezgâh, mangal vb.).
+  Doktore, Lanista, halk, seyirciler, at, palus, kalkanlar, gladius, tezgâh, mangal vb.; şehir
+  için Celsus Kütüphanesi, şehir kapısı, insula, ev, kayalar ve dağ kayalığı).
+- **Birinci şahıs eller ve kollar:** `tools/gen_hands.py` ile işaretli uzaklık alanından
+  (SDF) yontulup marching cubes ile üretilir, `tools/bake_hands.gd` ile Godot ağına pişirilir.
 - **Animasyonlar:** Meshy AI animasyonları ve Quaternius *Universal Animation Library* (CC0).
 - **Yazı tipleri:** Cinzel ve Marcellus — SIL Open Font License (`assets/fonts/OFL_*.txt`).
 - **Sesler ve müzik:** tamamı prosedürel olarak `tools/gen_audio.py` ile sentezlendi
@@ -138,4 +155,6 @@ Varlıkları yeniden üretmek için (Python 3, numpy, scipy, Pillow, ffmpeg):
 python3 tools/gen_audio.py      # sesler
 python3 tools/gen_textures.py   # dokular
 python3 tools/gen_icons.py      # arayüz simgeleri
+python3 tools/gen_ambience.py   # çarşı kalabalığı ve orman ortam sesleri
+python3 tools/gen_hands.py && godot --headless --path . --script res://tools/bake_hands.gd   # eller
 ```
