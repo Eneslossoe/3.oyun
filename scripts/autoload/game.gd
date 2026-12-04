@@ -32,14 +32,30 @@ var _need_timer := 0.0
 
 ## Kapanışta statik önbellekleri boşalt (sunucular kapanmadan; aksi halde çıkışta bellek hatası).
 ## Telefonda tam ekran (sürükleyici kip): durum çubuğu ve gezinme çubuğu gizlenir.
+## Not: Android'de "--fullscreen" ile açılınca motor kipi zaten tam ekran sayar ve çubukları gizleme
+## komutunu hiç göndermez (oyun çubukların altına çizilir, saat/pil üstte kalır). Kipi önce
+## pencereye alıp sonra tam ekrana geçirmek gizlemeyi her seferinde zorlar.
 func _immersive() -> void:
-	if OS.has_feature("mobile") and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if not OS.has_feature("mobile"):
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _notification(what: int) -> void:
 	# uygulamaya geri dönünce sistem çubukları yeniden açılabilir
 	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		_immersive()
+		_immersive_later()
+
+var _imm_pending := false
+
+## Odak dönüşünde art arda gelen bildirimleri tek bir yeniden uygulamaya indir.
+func _immersive_later() -> void:
+	if _imm_pending or not OS.has_feature("mobile") or not is_inside_tree():
+		return
+	_imm_pending = true
+	await get_tree().create_timer(0.3, true, false, true).timeout
+	_imm_pending = false
+	_immersive()
 
 func _exit_tree() -> void:
 	City.clear_cache()
@@ -48,6 +64,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_immersive()
+	_immersive_later()
 	_setup_input()
 	_load_settings()
 	_fade_layer = CanvasLayer.new()

@@ -167,6 +167,20 @@ func set_interact_visible(v: bool) -> void:
 		if b["id"] == "interact":
 			(b["node"] as Control).visible = v
 
+## Ekranda dolu duran alanlar (görünür düğmeler + joystick): [merkez, yarıçap] listesi.
+## Hedef işaretleri bunların üstüne çizilmez.
+func occupied_circles() -> Array:
+	var out: Array = []
+	if not visible:
+		return out
+	for b in _buttons:
+		var n: Control = b["node"]
+		if n.visible:
+			out.append([n.position + n.size * 0.5, float(b["r"])])
+	if _joy_base:
+		out.append([_joy_center, _joy_base.size.x * 0.5])
+	return out
+
 func _button_at(pos: Vector2) -> Dictionary:
 	for b in _buttons:
 		var n: Control = b["node"]

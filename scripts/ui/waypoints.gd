@@ -58,6 +58,7 @@ func _draw() -> void:
 	order.sort_custom(func(a, b): return (a[0] > b[0]) if a[1]["main"] == b[1]["main"] else b[1]["main"])
 	var placed: Array[Vector2] = []
 	var touch_on: bool = hud != null and hud.get("touch") != null and hud.touch.visible
+	var occupied: Array = hud.touch.occupied_circles() if touch_on else []
 	for e in order:
 		var dist: float = e[0]
 		var m: Dictionary = e[1]
@@ -98,9 +99,30 @@ func _draw() -> void:
 				sp.y += 62.0 if sp.y + 62.0 < hi.y + 30.0 else -62.0
 			placed.append(sp)
 		var r := 25.0 if main else 18.0
+		# dokunmatik düğmelerin/joystick'in altında kalmasın: dışına it (yazılar dahil pay bırak)
+		var pushed := false
+		for it in 4:
+			var moved := false
+			for oc in occupied:
+				var oc_c: Vector2 = oc[0]
+				var need: float = float(oc[1]) + r + 30.0
+				var dv := sp - oc_c
+				if dv.length() < need:
+					var nd := dv.normalized() if dv.length() > 1.0 else Vector2.UP
+					if nd.y > 0.3:
+						nd = (nd + Vector2(0, -1.2)).normalized() # aşağı değil, yukarı kaç
+					sp = oc_c + nd * need
+					moved = true
+					pushed = true
+			if not moved:
+				break
+		sp.x = clampf(sp.x, EDGE, vs.x - EDGE)
+		sp.y = clampf(sp.y, TOP_EDGE, vs.y - 30.0)
 		if main:
 			r *= 1.0 + 0.07 * sin(_t * 4.5)
 		var a := 1.0 if main else 0.82
+		if pushed:
+			a *= 0.75
 		if dist < 3.0:
 			a *= 0.35 # vardın
 		var gold := Color(UIK.C_GOLD, a)
