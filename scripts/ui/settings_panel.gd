@@ -18,6 +18,37 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 	box.add_child(_slider_row("Konuşmalar", 0.0, 1.0, float(s.get("voice", 1.0)), func(v):
 		s["voice"] = v
 		Game.apply_settings()))
+	if not Voice.tts_voices.is_empty():
+		# telefonun Türkçe konuşma sentezi: kayıtlı seslerden çok daha doğal
+		var tts := CheckBox.new()
+		tts.text = "Telefonun doğal Türkçe sesini kullan"
+		tts.button_pressed = bool(s.get("tts", true))
+		tts.add_theme_font_size_override("font_size", 22)
+		tts.toggled.connect(func(v): s["tts"] = v)
+		box.add_child(tts)
+		for pair in [["Erkek sesi", "tts_male", "Doktore", "Kılıcını kaldır, tiro! Gardını unutma."],
+				["Kadın sesi", "tts_female", "Fırıncı Myrtale", "Taze ekmek, sıcak puls! Buyur, gladyatör."]]:
+			var row := UIK.hbox(10)
+			row.add_child(UIK.label(pair[0], 22, UIK.C_TEXT))
+			var sp := Control.new()
+			sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(sp)
+			var ob := OptionButton.new()
+			ob.add_theme_font_size_override("font_size", 18)
+			ob.custom_minimum_size = Vector2(260, 44)
+			for i in Voice.tts_voices.size():
+				var nm := String(Voice.tts_voices[i]["name"])
+				ob.add_item("Ses %d  (%s)" % [i + 1, nm.substr(0, 22)])
+			var female: bool = pair[1] == "tts_female"
+			ob.selected = clampi(int(s.get(pair[1], 1 if female and Voice.tts_voices.size() > 1 else 0)), 0, Voice.tts_voices.size() - 1)
+			var key: String = pair[1]
+			var who: String = pair[2]
+			var line: String = pair[3]
+			ob.item_selected.connect(func(i):
+				s[key] = i
+				Voice.speak(Voice.voice_for_name(who), line))
+			row.add_child(ob)
+			box.add_child(row)
 
 	var q := UIK.hbox(10)
 	q.add_child(UIK.label("Grafik", 22, UIK.C_TEXT))

@@ -17,11 +17,92 @@ const NAME_VOICES := {
 	"Demirci Hephaistion": "hephaistion", "Şarapçı Lydia": "lydia",
 }
 
+## Telefonun Türkçe konuşma sentezi (Android TTS) için karakter sesleri: [perde, hız, kadın mı]
+## Perde/hız aynı motor sesinde karakterleri ayırır; erkek ve kadın için ayrı motor sesi seçilebilir.
+const TTS_STYLE := {
+	"doctore": [0.72, 0.9, false], "brennus": [0.78, 0.95, false], "sitalkes": [0.92, 1.0, false],
+	"juba": [0.84, 0.94, false], "lykos": [1.04, 1.08, false], "dorkas": [0.95, 1.0, false],
+	"lanista": [0.98, 0.9, false], "medicus": [0.93, 0.92, false], "cook": [1.08, 1.08, false],
+	"armorer": [0.76, 0.94, false], "guard": [0.82, 1.0, false], "praeco": [0.9, 0.86, false],
+	"philosopher": [0.86, 0.84, false], "man1": [0.9, 1.0, false], "man2": [1.0, 1.05, false],
+	"woman1": [1.08, 1.0, true], "woman2": [1.18, 1.05, true], "kid": [1.45, 1.1, true],
+	"myrtale": [1.12, 1.02, true], "lydia": [1.02, 0.95, true], "nikandros": [0.95, 0.95, false],
+	"hephaistion": [0.74, 0.94, false],
+}
+
 var _speaking := {} # anahtar -> {"p": oynatıcı, "q": [AudioStream]}
 var _cache := {}
+## Telefon TTS
+var tts_voices: Array = [] # Türkçe motor sesleri [{name, id}]
+var _tts_owner := "" # şu an TTS ile konuşanın anahtarı
+var _tts_id := 0
+var _tts_live := {} # konuşma kimliği -> anahtar
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_tts_init()
+
+func _tts_init() -> void:
+	if not ProjectSettings.get_setting("audio/general/text_to_speech", false):
+		return
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return
+	for v in DisplayServer.tts_get_voices():
+		var lang := String(v.get("language", "")).to_lower()
+		if lang.begins_with("tr"):
+			tts_voices.append({"name": String(v.get("name", "")), "id": String(v.get("id", ""))})
+	if tts_voices.is_empty():
+		return
+	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _on_tts_done)
+	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _on_tts_done)
+
+## Telefonda Türkçe ses varsa ve ayarlarda kapatılmadıysa doğal (TTS) seslendirme kullanılır.
+func use_tts() -> bool:
+	return not tts_voices.is_empty() and bool(Game.settings.get("tts", true))
+
+func _tts_engine_voice(female: bool) -> String:
+	var key := "tts_female" if female else "tts_male"
+	var i := int(Game.settings.get(key, 1 if female and tts_voices.size() > 1 else 0))
+	return String(tts_voices[clampi(i, 0, tts_voices.size() - 1)]["id"])
+
+func _on_tts_done(id: int) -> void:
+	call_deferred("_tts_finished", id)
+
+func _tts_finished(id: int) -> void:
+	var k: String = _tts_live.get(id, "")
+	_tts_live.erase(id)
+	if k != "" and k == _tts_owner and not _tts_live.values().has(k):
+		_tts_owner = ""
+
+## TTS'in Türkçeyi doğru okuması için küçük düzeltmeler.
+static func _tts_text(t: String) -> String:
+	t = t.replace("…", ",").replace("...", ",").replace(" — ", ", ").replace("—", ", ")
+	t = t.replace("Sv.", "seviye").replace("MISSIO", "missio")
+	return t
+
+func _tts_speak(voice: String, text: String, at: Node3D, loud: float, key: String) -> bool:
+	var vol := 1.0
+	if at and is_instance_valid(at) and at.is_inside_tree():
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var d := cam.global_position.distance_to(at.global_position)
+			var near := 5.0 + loud * 3.0
+			var far := 35.0 + loud * 15.0
+			if d > far:
+				return true # duyulmayacak kadar uzak
+			vol = clampf(1.0 - (d - near) / (far - near), 0.18, 1.0)
+	vol *= float(Game.settings.get("voice", 1.0))
+	var st: Array = TTS_STYLE.get(voice, [1.0, 1.0, false])
+	# başka biri konuşurken uzaktaki sıradan bir söz araya girmesin; diyalog/anons her zaman keser
+	var interrupt := key == "ui" or loud > 0.0 or _tts_owner == "" or _tts_owner == key
+	if not interrupt:
+		return true
+	_tts_id += 1
+	_tts_live[_tts_id] = key
+	_tts_owner = key
+	DisplayServer.tts_speak(_tts_text(text), _tts_engine_voice(bool(st[2])), int(vol * 100.0),
+		float(st[0]), float(st[1]), _tts_id, true)
+	return true
 
 ## "Brennus (Galyalı, Sv.3)" gibi başlıkları da tanır.
 func voice_for_name(n: String) -> String:
@@ -84,6 +165,12 @@ func has_voice(voice: String, text: String) -> bool:
 func speak(voice: String, text: String, at: Node3D = null, loud: float = 0.0) -> void:
 	if voice == "" or float(Game.settings.get("voice", 1.0)) <= 0.001:
 		return
+	if use_tts():
+		var k := "ui"
+		if at and is_instance_valid(at) and at.is_inside_tree():
+			k = str(at.get_instance_id())
+		_tts_speak(voice, text, at, loud, k)
+		return
 	var q: Array = []
 	for s in split(text):
 		var c := _clip(voice, s)
@@ -134,6 +221,9 @@ func _next(key: String) -> void:
 
 ## Konuşmacıyı sustur (anahtar: "ui" ya da düğüm kimliği).
 func stop(key: String) -> void:
+	if _tts_owner != "" and _tts_owner == key:
+		DisplayServer.tts_stop()
+		_tts_owner = ""
 	var d: Dictionary = _speaking.get(key, {})
 	if d.is_empty():
 		return
@@ -148,4 +238,5 @@ func stop_node(n: Node) -> void:
 		stop(str(n.get_instance_id()))
 
 func is_speaking(n: Node = null) -> bool:
-	return _speaking.has("ui" if n == null else str(n.get_instance_id()))
+	var k := "ui" if n == null else str(n.get_instance_id())
+	return _speaking.has(k) or (_tts_owner != "" and _tts_owner == k)
