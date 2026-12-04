@@ -145,6 +145,27 @@ func attach_left(node: Node3D) -> void:
 		add_child(node)
 		node.position = Vector3(-0.35, 1.0, -0.2)
 
+## Tutuş dönüşümleri (el kemiği uzayında, metre). Kemik ekseni: +Y parmaklara doğru,
+## +X başparmak tarafı, +Z avuç içi tarafı (sağ el). Kılıç: namlu (-Z) başparmak tarafına,
+## ağız (+Y) parmak/boğum yönüne. Kalkan: ön yüz (-Z) avuç dışına (ileri), üst (+Y) başparmak
+## tarafına; ön kol kalkanın arkasından geçer (kayışlı tutuş).
+static var GRIP_R := Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(-90), 0)), Vector3(0.0, 0.085, 0.025))
+static var GRIP_L := Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), Vector3(0.0, -0.06, -0.075))
+
+func hold_weapon(node: Node3D) -> void:
+	attach_right(node)
+	_apply_grip(node, GRIP_R)
+
+func hold_shield(node: Node3D) -> void:
+	attach_left(node)
+	_apply_grip(node, GRIP_L)
+
+func _apply_grip(node: Node3D, g: Transform3D) -> void:
+	if model == null or node.get_parent() == self:
+		return
+	var inv := 1.0 / model.scale.x
+	node.transform = Transform3D(g.basis.scaled(Vector3.ONE * inv), g.origin * inv)
+
 func set_visible_model(v: bool) -> void:
 	if model:
 		model.visible = v

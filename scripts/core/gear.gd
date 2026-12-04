@@ -88,7 +88,7 @@ static func shield(id: String, fp: bool = false) -> Node3D:
 					bx.size = Vector3(0.05, 0.55, 0.01)
 					bar.mesh = bx
 					bar.position = Vector3(0.1 * sgn, -0.04, -0.03)
-					bar.rotation.z = deg_to_rad(-20.0 * sgn)
+					bar.rotation.z = deg_to_rad(20.0 * sgn)
 					bar.material_override = lm
 					root.add_child(bar)
 	return root

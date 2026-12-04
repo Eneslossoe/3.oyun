@@ -68,12 +68,8 @@ func refresh_info() -> void:
 			model = "hoplo"
 			tint = Color(1.0, 0.9, 0.6)
 	body.setup(model, tint)
-	var w := Gear.weapon(info.get("weapon", "rudis"))
-	body.attach_right(w)
-	w.rotation = Vector3(deg_to_rad(-90), 0, 0)
-	var s := Gear.shield(info.get("shield", "wicker"))
-	body.attach_left(s)
-	s.rotation = Vector3(0, deg_to_rad(90), 0)
+	body.hold_weapon(Gear.weapon(info.get("weapon", "rudis")))
+	body.hold_shield(Gear.shield(info.get("shield", "wicker")))
 	body.play("combat_idle")
 
 func is_alive() -> bool:

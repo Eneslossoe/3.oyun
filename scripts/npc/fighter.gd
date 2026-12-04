@@ -51,22 +51,9 @@ func arm(weapon: String, shield: String) -> void:
 	shield_id = shield
 	if body == null:
 		return
-	var w := Gear.weapon(weapon)
-	body.attach_right(w)
-	_orient_in_hand(w, true)
-	var s := Gear.shield(shield)
-	body.attach_left(s)
-	_orient_in_hand(s, false)
+	body.hold_weapon(Gear.weapon(weapon))
+	body.hold_shield(Gear.shield(shield))
 	_armed = true
-
-## El kemiği yönelimi: kılıç başparmak yönünde ileri, kalkan ön kola dik.
-func _orient_in_hand(n: Node3D, right_hand: bool) -> void:
-	if right_hand:
-		n.rotation = Vector3(deg_to_rad(-90), 0, 0)
-		n.position = Vector3(0, 0.07, 0.02) / body.model.scale.x if body.model else Vector3.ZERO
-	else:
-		n.rotation = Vector3(0, deg_to_rad(90), 0)
-		n.position = Vector3(0.0, 0.08, -0.05) / body.model.scale.x if body.model else Vector3.ZERO
 
 func is_alive() -> bool:
 	return state != "dead" and state != "yielded"
