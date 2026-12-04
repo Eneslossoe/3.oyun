@@ -158,5 +158,7 @@ func _player_near(r: float) -> bool:
 ## Dövüş bitince ya da pes edince rutine dön.
 func disengage() -> void:
 	super.disengage()
+	if weapon_id != "rudis" or shield_id != "wicker":
+		arm("rudis", "wicker")
 	_rt = 0.0
 	vs_player = false

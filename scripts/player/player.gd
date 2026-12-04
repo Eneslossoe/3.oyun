@@ -93,6 +93,12 @@ func recapture_mouse() -> void:
 func refresh_gear() -> void:
 	vm.refresh_gear()
 
+func current_weapon_id() -> String:
+	return Game.p.get("weapon", "fists")
+
+func current_shield_id() -> String:
+	return Game.p.get("shield", "none")
+
 func is_alive() -> bool:
 	return not downed
 
@@ -356,12 +362,12 @@ func _start_attack(heavy: bool, spd: float) -> void:
 		_atk_dur = 0.85 / spd
 		_atk_hit_at = _atk_dur * 0.34
 		vm.swing_heavy(_atk_dur)
-		Sfx.play("swing_heavy", -3.0)
+		Sfx.play("swing_fist" if vm.unarmed else "swing_heavy", -3.0)
 	else:
 		_atk_dur = 0.5 / spd
 		_atk_hit_at = _atk_dur * 0.42
 		vm.swing_light(_atk_dur, _atk_variant)
-		Sfx.play("swing", -4.0)
+		Sfx.play("swing_fist" if vm.unarmed else "swing", -4.0)
 	activity_level += 0.1
 
 func _do_hit(heavy: bool) -> void:
@@ -439,7 +445,7 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 		Game.change_need("stamina", -cost)
 		_stam_delay = 0.6
 		vm.block_impact(heavy)
-		Sfx.play("block", -2.0)
+		Sfx.play("punch" if current_shield_id() == "none" else "block", -2.0)
 		Game.train_stat("tec", 0.5)
 		_shake = 0.3 if heavy else 0.15
 		if float(p["stamina"]) <= 0.5:

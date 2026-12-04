@@ -55,6 +55,12 @@ func arm(weapon: String, shield: String) -> void:
 	body.hold_shield(Gear.shield(shield))
 	_armed = true
 
+func current_weapon_id() -> String:
+	return weapon_id
+
+func current_shield_id() -> String:
+	return shield_id
+
 func is_alive() -> bool:
 	return state != "dead" and state != "yielded"
 
@@ -172,7 +178,8 @@ func _strike() -> void:
 	state = "recover"
 	_st = 0.55 if not _atk_heavy else 0.8
 	_atk_cd = randf_range(1.2, 2.6)
-	Sfx.play_at("swing_heavy" if _atk_heavy else "swing", global_position + Vector3.UP * 1.3, -2.0, 20.0)
+	var fists := weapon_id == "fists"
+	Sfx.play_at("swing_fist" if fists else ("swing_heavy" if _atk_heavy else "swing"), global_position + Vector3.UP * 1.3, -2.0, 20.0)
 	if not _opponent_valid():
 		return
 	var op := opponent.global_position
@@ -184,6 +191,8 @@ func _strike() -> void:
 		return
 	var w := get_tree().current_scene
 	var amount := dmg * (1.7 if _atk_heavy else 1.0) * randf_range(0.9, 1.1)
+	if fists:
+		amount *= 0.65
 	var res := ""
 	if w and w.has_method("npc_hit_combatant"):
 		res = w.npc_hit_combatant(self, opponent, amount, _atk_heavy, not nonlethal)
@@ -200,7 +209,7 @@ func on_strike_result(res: String) -> void:
 	elif res == "blocked":
 		Sfx.play_at("block", global_position + Vector3.UP * 1.3, -2.0, 20.0)
 	elif res == "hit":
-		Sfx.play_at("flesh_hit", global_position + Vector3.UP * 1.3, -2.0, 20.0)
+		Sfx.play_at("punch" if weapon_id == "fists" else "flesh_hit", global_position + Vector3.UP * 1.3, -2.0, 20.0)
 
 ## Bu NPC'ye bir saldırı geldi (ev sahibinde çalışır). Sonuç: hit/blocked/parried/dodged/dead
 func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: String = "", _lethal: bool = true, attacker: Node = null) -> String:
@@ -222,7 +231,7 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 		var through := amount * (0.35 if heavy else 0.12)
 		hp -= through
 		_guard_t = 1.0
-		Sfx.play_at("block", global_position + Vector3.UP * 1.3, 0.0, 20.0)
+		Sfx.play_at("punch" if shield_id == "none" else "block", global_position + Vector3.UP * 1.3, 0.0, 20.0)
 		# blok sonrası karşı saldırı fırsatı
 		_atk_cd = minf(_atk_cd, randf_range(0.0, 0.4))
 		_check_down(attacker_name)
@@ -231,7 +240,8 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 	_poise += amount * (2.0 if heavy else 1.0)
 	_poise_t = 1.2
 	_guard_t = 1.6
-	Sfx.play_at("flesh_hit", global_position + Vector3.UP * 1.3, 0.0, 20.0)
+	var punched: bool = attacker != null and attacker.has_method("current_weapon_id") and attacker.current_weapon_id() == "fists"
+	Sfx.play_at("punch" if punched else "flesh_hit", global_position + Vector3.UP * 1.3, 0.0, 20.0)
 	if state == "windup" and not heavy and _atk_heavy:
 		pass # ağır saldırı zırhı: kesilmez
 	elif heavy or _poise >= poise_max or state == "idle":
@@ -286,6 +296,8 @@ func _update_anim(delta: float, hspeed: float) -> void:
 func net_state() -> Array:
 	var s := super.net_state()
 	s.append(state)
+	s.append(weapon_id)
+	s.append(shield_id)
 	return s
 
 func apply_net_state(s: Array) -> void:
@@ -296,3 +308,5 @@ func apply_net_state(s: Array) -> void:
 			collision_layer = 0
 			remove_from_group("damageable")
 		state = ns
+	if s.size() > 8 and (s[7] != weapon_id or s[8] != shield_id):
+		arm(s[7], s[8])

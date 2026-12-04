@@ -1040,10 +1040,38 @@ def gen_music():
         print("  music", name, "%.1fs" % (len(y) / SR))
 
 
+def gen_sfx_extra():
+    """Sonradan eklenen efektler (kendi rastgele üreteciyle; eski seslerin tohumunu bozmaz)."""
+    print("SFX (ek)")
+    r = np.random.default_rng(2155)
+    # yumruk: tok bir gövde darbesi + deri şaplağı
+    for i in range(1, 4):
+        n = N(0.28)
+        y = thud(n, r.uniform(95, 125), 50, 0.05) * 1.1
+        slap = bp(white(n), r.uniform(1200, 1600), r.uniform(4200, 5200)) * expdec(n, 0.008)
+        y += slap * 0.8
+        y += bp(white(n), 250, 900) * expdec(n, 0.045) * 0.35
+        sfx("punch_%d" % i, y, 0.9)
+    # yumruk savurma: kısa, keskin hışırtı
+    for i, (d, a, b, c) in enumerate([(0.16, 600, 2600, 1100), (0.15, 700, 3000, 1300)], 1):
+        sfx("swing_fist_%d" % i, whoosh(d, a, b, c, 0.4), 0.6)
+    # teçhizat kuşanma: deri kayış gıcırtısı + tahta tıkırtısı
+    n = N(0.7)
+    y = np.zeros(n)
+    cr = grains(N(0.35), 260, 900, 3500, 0.004) * contour(N(0.35), [(0, 0), (0.2, 1), (1, 0)]) * 1.4
+    place(y, cr, 0.0, 1.0)
+    for at, f in ((0.32, 380), (0.45, 520)):
+        kn = wood_body(N(0.22), (f, f * 2.3, f * 4.1, 2600), (0.06, 0.04, 0.03, 0.02), 12)
+        place(y, kn, at, 0.8)
+    sfx("equip", y, 0.75)
+
+
 if __name__ == "__main__":
-    which = set(sys.argv[1:]) or {"sfx", "amb", "music"}
+    which = set(sys.argv[1:]) or {"sfx", "amb", "music", "extra"}
     if "sfx" in which:
         gen_sfx()
+    if "extra" in which or "sfx" in which:
+        gen_sfx_extra()
     if "amb" in which:
         gen_amb()
     if "music" in which:

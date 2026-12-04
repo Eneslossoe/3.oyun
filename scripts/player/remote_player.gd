@@ -45,7 +45,7 @@ func refresh_info() -> void:
 	var info: Dictionary = Net.players.get(peer_id, {})
 	display_name = str(info.get("name", "Gladyatör"))
 	_tag.text = "%s (Sv.%d)" % [display_name, int(info.get("level", 1))]
-	var key := "%s|%s|%s" % [info.get("armor", "rags"), info.get("weapon", "rudis"), info.get("shield", "wicker")]
+	var key := "%s|%s|%s" % [info.get("armor", "rags"), info.get("weapon", "fists"), info.get("shield", "none")]
 	if key == _gear_key:
 		return
 	_gear_key = key
@@ -68,8 +68,8 @@ func refresh_info() -> void:
 			model = "hoplo"
 			tint = Color(1.0, 0.9, 0.6)
 	body.setup(model, tint)
-	body.hold_weapon(Gear.weapon(info.get("weapon", "rudis")))
-	body.hold_shield(Gear.shield(info.get("shield", "wicker")))
+	body.hold_weapon(Gear.weapon(info.get("weapon", "fists")))
+	body.hold_shield(Gear.shield(info.get("shield", "none")))
 	body.play("combat_idle")
 
 func is_alive() -> bool:
@@ -122,3 +122,9 @@ func _physics_process(delta: float) -> void:
 				body.play("fight_walk", 0.2)
 			_:
 				body.play("combat_idle", 0.3)
+
+func current_weapon_id() -> String:
+	return str(Net.players.get(peer_id, {}).get("weapon", "fists"))
+
+func current_shield_id() -> String:
+	return str(Net.players.get(peer_id, {}).get("shield", "none"))

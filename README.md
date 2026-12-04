@@ -1,7 +1,7 @@
 # Ludus Ephesius: Efes Gladyatörleri
 
 **Efes, MS 155 — Roma'nın Asia eyaleti.** Zincirlerle getirildiğin Kallistratos'un gladyatör okulunda
-(ludus) bir hiçsin: elinde tahta kılıç, üstünde peştamal. Doktore (baş eğitmen) seni her sabah
+(ludus) bir hiçsin: elinde kılıç bile yok, üstünde peştamal. Doktore (baş eğitmen) seni her sabah
 içtimada sayacak, palusa vurduracak, dönen direğin üstünden atlatacak. Yemeğini yiyecek, uykunu
 alacak, arkadaşlarınla idman dövüşü yapacak ve seviye seviye yükseleceksin. Ta ki Efes arenasında
 on binlerce kişi adını haykırana dek.
@@ -33,6 +33,8 @@ Godot Engine 4 (GL Compatibility) ile yapılmış, **telefonda oynanmak üzere t
   kaçındıkça Çeviklik…) ve seviye atladıkça +2 puan dağıtılır.
 - **Rütbeler:** Acemi (Tiro) → Çaylak (Sv.4) → Gladyatör (Sv.7) → Kıdemli (Sv.11) →
   Birinci Palus (Sv.15) → Efes Şampiyonu (Sv.20).
+- **Çıplak elle başlarsın:** Doktore 2. seviyede sana rudis (tahta kılıç), 3. seviyede hasır kalkan verir.
+  O zamana dek yumruk ve önkol gardıyla dövüşürsün; idman arkadaşların da sana karşı silahsız çıkar.
 - **Teçhizat seviyeye bağlıdır:** Rudis (tahta kılıç) → Gladius → Sica → Spatha → Sparta Kopisi;
   hasır kalkan → Parma → Scutum → Sparta Aspisi; peştamal → deri → keçe → Murmillo →
   Hoplomachus → tunç göğüslük → **Spartalı Hoplit Zırhı (Sv.16)** → Şampiyon zırhı.

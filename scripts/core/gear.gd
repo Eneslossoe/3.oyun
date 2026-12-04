@@ -11,6 +11,10 @@ const WEAPON_LOOK := {
 }
 
 static func weapon(id: String) -> Node3D:
+	if id == "fists" or id == "":
+		var e := Node3D.new()
+		e.name = "W_fists"
+		return e
 	var look: Dictionary = WEAPON_LOOK.get(id, WEAPON_LOOK["gladius"])
 	var root := Node3D.new()
 	root.name = "W_" + id
@@ -29,6 +33,8 @@ static func weapon(id: String) -> Node3D:
 static func shield(id: String, fp: bool = false) -> Node3D:
 	var root := Node3D.new()
 	root.name = "S_" + id
+	if id == "none" or id == "":
+		return root
 	match id:
 		"scutum":
 			var v := B.prop_visual("scutum", 1.0)

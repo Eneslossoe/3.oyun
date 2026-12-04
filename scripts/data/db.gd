@@ -20,15 +20,17 @@ const ORIGINS := {
 # type: weapon / shield / armor / food / potion
 const ITEMS := {
 	# --- Silahlar ---
-	"rudis": {"type": "weapon", "tr": "Rudis (Tahta Kılıç)", "dmg": 8, "speed": 1.0, "reach": 2.1, "lv": 1, "price": 0, "color": Color(0.55, 0.38, 0.2), "desc": "Okulun talim kılıcı. Ağırdır, kesmez."},
-	"gladius": {"type": "weapon", "tr": "Gladius", "dmg": 15, "speed": 1.1, "reach": 2.2, "lv": 2, "price": 60, "color": Color(0.8, 0.8, 0.85), "desc": "Roma'nın kısa kılıcı. Hızlı ve ölümcül."},
+	"fists": {"type": "weapon", "tr": "Çıplak Yumruk", "dmg": 5, "speed": 1.3, "reach": 1.6, "lv": 1, "price": 0, "color": Color(0.62, 0.43, 0.31), "desc": "Doktore sana kılıç verene dek yumrukların var."},
+	"rudis": {"type": "weapon", "tr": "Rudis (Tahta Kılıç)", "dmg": 8, "speed": 1.0, "reach": 2.1, "lv": 2, "price": 0, "color": Color(0.55, 0.38, 0.2), "desc": "Okulun talim kılıcı. Ağırdır, kesmez."},
+	"gladius": {"type": "weapon", "tr": "Gladius", "dmg": 15, "speed": 1.1, "reach": 2.2, "lv": 3, "price": 60, "color": Color(0.8, 0.8, 0.85), "desc": "Roma'nın kısa kılıcı. Hızlı ve ölümcül."},
 	"sica": {"type": "weapon", "tr": "Sica (Trak Kılıcı)", "dmg": 19, "speed": 1.2, "reach": 2.2, "lv": 5, "price": 160, "color": Color(0.75, 0.78, 0.9), "desc": "Kavisli Trak bıçağı. Kalkan arkasına uzanır."},
 	"spatha": {"type": "weapon", "tr": "Spatha", "dmg": 24, "speed": 0.95, "reach": 2.6, "lv": 8, "price": 320, "color": Color(0.85, 0.85, 0.9), "desc": "Uzun süvari kılıcı. Menzil sağlar."},
 	"kopis": {"type": "weapon", "tr": "Sparta Kopisi", "dmg": 31, "speed": 1.05, "reach": 2.4, "lv": 13, "price": 650, "color": Color(0.7, 0.72, 0.78), "desc": "Lakonya demircilerinden. Ağır, öne eğik ağız."},
 	"champion_gladius": {"type": "weapon", "tr": "Altın Kabzalı Gladius", "dmg": 40, "speed": 1.2, "reach": 2.4, "lv": 18, "price": 1400, "color": Color(1.0, 0.85, 0.4), "desc": "Şampiyonlara layık bir kılıç."},
 	# --- Kalkanlar ---
-	"wicker": {"type": "shield", "tr": "Hasır Talim Kalkanı", "block": 0.45, "lv": 1, "price": 0, "color": Color(0.6, 0.5, 0.3), "desc": "Söğüt dalından örülmüş."},
-	"parma": {"type": "shield", "tr": "Parma (Yuvarlak Kalkan)", "block": 0.6, "lv": 3, "price": 90, "color": Color(0.55, 0.3, 0.2), "desc": "Küçük, çevik bir kalkan."},
+	"none": {"type": "shield", "tr": "Kalkansız (Önkol Gardı)", "block": 0.2, "lv": 1, "price": 0, "color": Color(0.62, 0.43, 0.31), "desc": "Kollarınla korunursun. Darbelerin çoğu geçer."},
+	"wicker": {"type": "shield", "tr": "Hasır Talim Kalkanı", "block": 0.45, "lv": 3, "price": 0, "color": Color(0.6, 0.5, 0.3), "desc": "Söğüt dalından örülmüş."},
+	"parma": {"type": "shield", "tr": "Parma (Yuvarlak Kalkan)", "block": 0.6, "lv": 4, "price": 90, "color": Color(0.55, 0.3, 0.2), "desc": "Küçük, çevik bir kalkan."},
 	"scutum": {"type": "shield", "tr": "Scutum", "block": 0.75, "lv": 6, "price": 260, "color": Color(0.6, 0.1, 0.08), "desc": "Büyük kavisli lejyoner kalkanı."},
 	"aspis": {"type": "shield", "tr": "Sparta Aspisi", "block": 0.85, "lv": 13, "price": 700, "color": Color(0.75, 0.55, 0.25), "desc": "Lambda işaretli tunç kaplı hoplit kalkanı."},
 	# --- Zırhlar ---

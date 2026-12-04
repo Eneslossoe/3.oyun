@@ -78,8 +78,8 @@ func new_profile(pname: String, origin: String) -> void:
 		"hp": 100.0, "stamina": 100.0, "energy": 100.0, "hunger": 85.0, "bladder": 10.0,
 		"denarii": 15, "fame": 0, "trust": 10, "day": 1,
 		"inventory": {"bread": 1},
-		"owned": ["rudis", "wicker", "rags"],
-		"weapon": "rudis", "shield": "wicker", "armor": "rags",
+		"owned": ["fists", "none", "rags"],
+		"weapon": "fists", "shield": "none", "armor": "rags",
 		"tasks": [], "wins": 0, "losses": 0, "spar_wins": 0,
 		"tournaments_won": [], "freed": false, "intro_seen": false,
 	}
@@ -99,10 +99,10 @@ func max_stamina() -> float:
 	return base
 
 func weapon() -> Dictionary:
-	return DB.item(p.get("weapon", "rudis"))
+	return DB.item(p.get("weapon", "fists"))
 
 func shield() -> Dictionary:
-	return DB.item(p.get("shield", "wicker"))
+	return DB.item(p.get("shield", "none"))
 
 func armor_value() -> float:
 	return float(DB.item(p.get("armor", "rags")).get("armor", 0))
@@ -140,6 +140,8 @@ func add_xp(amount: int, why: String = "") -> void:
 		p["points"] += 2
 		p["hp"] = max_hp()
 		level_up.emit(p["level"])
+		if gift_pending() != "":
+			notify.emit("Doktore seni çağırıyor! Kürsüye git.", Color(1, 0.8, 0.4))
 		notify.emit("SEVİYE %d! Rütbe: %s  (+2 nitelik puanı)" % [p["level"], rank_name()], Color(1, 0.6, 0.2))
 		Sfx.play("level_up")
 	stats_changed.emit()
@@ -211,6 +213,27 @@ func buy(id: String) -> String:
 	Sfx.play("coin")
 	stats_changed.emit()
 	return "OK"
+
+## Doktore'nin seviyeyle verdiği teçhizat: Sv.2 rudis, Sv.3 hasır kalkan. Bekleyen hediye yoksa "".
+func gift_pending() -> String:
+	var lv := int(p.get("level", 1))
+	var owned: Array = p.get("owned", [])
+	if lv >= 2 and not "rudis" in owned:
+		return "rudis"
+	if lv >= 3 and not "wicker" in owned:
+		return "wicker"
+	return ""
+
+func grant_item(id: String) -> void:
+	var it := DB.item(id)
+	if it.is_empty():
+		return
+	if not id in p["owned"]:
+		p["owned"].append(id)
+	p[it["type"]] = id
+	notify.emit("%s kuşanıldı" % it["tr"], Color(0.6, 1, 0.6))
+	Sfx.play("equip")
+	stats_changed.emit()
 
 func equip(id: String) -> void:
 	var it := DB.item(id)

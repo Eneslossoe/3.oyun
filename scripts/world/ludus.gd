@@ -403,6 +403,7 @@ func after_spawn() -> void:
 	_update_ambience()
 	Game.phase_changed.connect(func(_ph): _update_ambience())
 	Game.day_started.connect(_on_day_started)
+	Game.level_up.connect(_on_level_up)
 	if not bool(Game.p.get("intro_seen", false)) and (not Net.online or Net.is_host()):
 		Game.p["intro_seen"] = true
 		await get_tree().create_timer(1.2).timeout
@@ -435,7 +436,7 @@ func _intro2() -> void:
 	])
 
 func _intro3() -> void:
-	hud.dialog("Doktore", "Arena mı? Ha! Önce üçüncü seviyeye ulaş. Turnuvalar her üç günde bir. Lanista'yla konuşursun. Ve unutma: kimse bir günde Spartalı olmaz. Şimdi git, palus seni bekliyor.", [
+	hud.dialog("Doktore", "Arena mı? Ha! Önce üçüncü seviyeye ulaş. Turnuvalar her üç günde bir. Lanista'yla konuşursun. Ve unutma: kimse bir günde Spartalı olmaz. Kılıç da yok sana! Önce yumruklarınla palusu döv. Hak ettiğinde tahta kılıcını ben veririm. Şimdi git, palus seni bekliyor.", [
 		["(Saldırı: dokun/tıkla · Ağır saldırı: basılı tut · Kalkan: basılı tut · C: karakter)", Callable()],
 	])
 
@@ -459,7 +460,37 @@ func _refresh_objective() -> void:
 			t = "Gece. Koğuşuna dön ve uyu."
 	if Game.is_tournament_day() and int(Game.p["level"]) >= 3:
 		t += "\nBugün turnuva günü! Lanista ile konuş."
+	if Game.gift_pending() != "":
+		t = "Doktore seni çağırıyor! Kürsüye git ve onunla konuş.\n" + t
 	hud.set_objective(t)
+
+## Seviye atlayınca Doktore bekleyen teçhizat için seslenir.
+func _on_level_up(_lv: int) -> void:
+	_refresh_objective()
+	if Game.gift_pending() != "" and doctore:
+		doctore.say("Tiro! Buraya gel. Sana vereceğim bir şey var.", 5.0, 60.0)
+
+## Doktore'nin verdiği teçhizat (Sv.2 rudis, Sv.3 hasır kalkan).
+func _give_gift(id: String) -> void:
+	if id == "rudis":
+		hud.dialog("Doktore", "Yumruklarınla palusu dövdün, kardeşlerinle boğuştun. Yeter! Al şu rudisi. Tahtadandır ama kafanı yarar. Kabzayı sıkı tut, bileğini kilitle.", [
+			["Rudisi al.", func():
+				Game.grant_item("rudis")
+				_after_gift()],
+		])
+	else:
+		hud.dialog("Doktore", "Kalkansız bir gladyatör, ölü bir gladyatördür. Bu hasır kalkan senin artık. Sol kolun bir duvar olacak. Darbeyi karşıla, sonra kılıcınla cevap ver!", [
+			["Kalkanı al.", func():
+				Game.grant_item("wicker")
+				_after_gift()],
+		])
+
+func _after_gift() -> void:
+	Net.update_my_info()
+	if player and player.has_method("refresh_gear"):
+		player.refresh_gear()
+	_refresh_objective()
+	hud.big_message("YENİ TEÇHİZAT", "%s %s" % [DB.item(Game.p["weapon"])["tr"], ("· " + DB.item(Game.p["shield"])["tr"]) if Game.p["shield"] != "none" else ""], 2.5)
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -598,6 +629,10 @@ func _use_shrine(_by: Node) -> void:
 func _talk_doctore(_by: Node) -> void:
 	doctore.face(player.global_position)
 	var p: Dictionary = Game.p
+	var gift := Game.gift_pending()
+	if gift != "":
+		_give_gift(gift)
+		return
 	var greet: String = Lines.DOCTORE_GREET[randi() % Lines.DOCTORE_GREET.size()]
 	if int(p["trust"]) < 5:
 		greet = "Gözümün önünden kaybol. Sana güvenim kalmadı. Görevlerini yap da yüzüne bakayım."
@@ -620,7 +655,10 @@ func _talk_doctore(_by: Node) -> void:
 			if c.state == "idle" and (best == null or absi(c.level - int(p["level"])) < absi(best.level - int(p["level"]))):
 				best = c
 		if best:
-			hud.dialog("Doktore", "%s! Bu tiro seninle kılıç çalışacak. Kemiklerini kırma." % best.display_name, [["Tamam.", func(): _start_spar(best)]])
+			if Game.p.get("weapon", "fists") == "fists":
+				hud.dialog("Doktore", "%s! Bu tiro seninle yumruk çalışacak. Kemiklerini kırma." % best.display_name, [["Tamam.", func(): _start_spar(best)]])
+			else:
+				hud.dialog("Doktore", "%s! Bu tiro seninle kılıç çalışacak. Kemiklerini kırma." % best.display_name, [["Tamam.", func(): _start_spar(best)]])
 		else:
 			hud.dialog("Doktore", "Herkes meşgul. Palusa git.", [])])
 	opts.append(["Arenaya ne zaman çıkacağım?", func():
@@ -656,7 +694,7 @@ func _talk_comrade(_by: Node, f: Comrade) -> void:
 	])
 
 func _start_spar(f: Comrade) -> void:
-	request("spar", [f.net_name])
+	request("spar", [f.net_name, Game.p.get("weapon", "fists"), Game.p.get("shield", "none")])
 	hud.big_message("İDMAN DÖVÜŞÜ", "%s ile. Canı biten pes eder." % f.display_name, 2.5)
 	Sfx.play("horn_short", -4.0)
 
@@ -669,6 +707,10 @@ func on_request(peer: int, kind: String, args: Array) -> void:
 				if f.partner and f.partner.opponent == f:
 					f.partner.disengage()
 				f.vs_player = true
+				# adil dövüş: oyuncu yumrukla dövüşüyorsa arkadaş da silahını bırakır
+				var pw: String = args[1] if args.size() > 1 else "rudis"
+				var ps: String = args[2] if args.size() > 2 else "wicker"
+				f.arm("fists" if pw == "fists" else "rudis", "none" if ps == "none" else "wicker")
 				f.engage(c, false)
 		"spar_lost":
 			var f2: Comrade = npcs.get(args[0])

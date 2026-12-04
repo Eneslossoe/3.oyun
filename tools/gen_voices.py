@@ -191,6 +191,8 @@ def collect():
                     add("doctore", unescape(m.group(2)))
                 for m in re.finditer(r'\bline\s*\+=\s*' + STR, src):
                     add("lanista", unescape(m.group(1)))
+                for m in re.finditer(r'\bdoctore\.say\(\s*' + STR, src):
+                    add("doctore", unescape(m.group(1)))
             # "Sen! Orada..." + azar gibi birleştirilmiş Doktore başlangıçları
             for m in re.finditer(r'Game\.say\("Doktore",\s*' + STR + r'\s*\+', src):
                 add("doctore", unescape(m.group(1)))
