@@ -24,9 +24,25 @@ static var lie_height := 0.5
 var lying := false
 var _feet: Array = []
 var _lift := 0.0
+## Yumruk: Meshy iskeletinde parmak kemiği yok; el ağı yükleme sırasında bükülerek kapatılır.
+## Kenar başına el kemiği uzayında parametreler: {"Right": {"k","r","x"}, "Left": {...}}
+static var _fist_cache := {}
+const FIST_KNUCKLE := 0.46 # el uzunluğunun boğum çizgisine oranı
+const FIST_CURL := 3.3 # parmak ucunun toplam kıvrımı (radyan)
+const FIST_CURL_TIGHT := 4.4 # boş el: sıkı yumruk
+static var fist_palm := -1.0 # avuç tarafı: el kemiği -Z (görsel testle doğrulandı)
+var _fist: Dictionary = {}
+var _fist_key := ""
+## Boş el (silahsız/kalkansız) sıkı yumruk; dolu el kabzayı saracak kadar açık.
+var _r_empty := true
+var _l_empty := true
+## Kalkan: el kemiğine bağlanmaz; her kare sol yumruğun önüne, gövdeyi kesmeyecek yöne konur.
+var _shield: Node3D
+var _guard := 0.0
 
 func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> void:
 	model_id = id
+	process_priority = 10 # animasyon bu karenin pozunu uyguladıktan sonra (ayak, kalkan)
 	var path := "res://assets/models/chars/%s.glb" % id
 	var ps: PackedScene = _scene_cache.get(path)
 	if ps == null and ResourceLoader.exists(path):
@@ -100,6 +116,13 @@ func sole_height() -> float:
 	return low - model.position.y
 
 func _process(delta: float) -> void:
+	if _shield:
+		if is_instance_valid(_shield):
+			_shield.visible = not lying and model != null and model.visible
+			if _shield.visible:
+				_place_shield(delta)
+		else:
+			_shield = null
 	if not foot_fix or _feet.is_empty() or not model.visible:
 		return
 	var target := clampf(-sole_height(), 0.0, 0.3)
@@ -173,6 +196,21 @@ func pose_bone_pos(anim_name: String, bone: String, t: float = 0.5) -> Vector3:
 		return global_transform.affine_inverse() * (skel.global_transform * p)
 	return Vector3.INF
 
+## Animasyonu `t` anına hemen uygulayıp kemiğin bu düğüme göre gerçek konumunu ölçer
+## (iz verisinden hesaplamak bazı modellerde yanlış çıkıyordu). Animasyon o karede kalır.
+func live_bone_pos(anim_name: String, bone: String, t: float = 0.5) -> Vector3:
+	if anim == null or skel == null or not has_anim(anim_name) or not is_inside_tree():
+		return Vector3.INF
+	var hb := skel.find_bone(bone)
+	if hb < 0:
+		return Vector3.INF
+	current = anim_name
+	_oneshot_return = ""
+	anim.play("a/" + anim_name, 0.0)
+	anim.seek(t, true)
+	var p := skel.global_transform * skel.get_bone_global_pose(hb).origin
+	return global_transform.affine_inverse() * p
+
 func has_anim(n: String) -> bool:
 	return anim != null and anim.has_animation("a/" + n)
 
@@ -243,6 +281,142 @@ func attach_left(node: Node3D) -> void:
 		add_child(node)
 		node.position = Vector3(-0.35, 1.0, -0.2)
 
+## Parmakları kıvrılmış el ağı (model başına bir kez; örnekler paylaşır).
+func make_fists() -> void:
+	if skel == null:
+		return
+	var variant := "%d%d" % [int(_r_empty), int(_l_empty)]
+	if variant == _fist_key:
+		return
+	_fist_key = variant
+	for mi in mesh_instances:
+		if not mi.has_meta("src_mesh"):
+			mi.set_meta("src_mesh", mi.mesh)
+		var key := "%s/%s/%.0f/%s" % [model_id, mi.name, fist_palm, variant]
+		var e = _fist_cache.get(key)
+		if e == null:
+			e = _build_fist(mi, mi.get_meta("src_mesh"))
+			_fist_cache[key] = e
+		if e["mesh"] != null:
+			mi.mesh = e["mesh"]
+		if not e["params"].is_empty():
+			_fist = e["params"]
+
+func _build_fist(mi: MeshInstance3D, src_mesh: Mesh) -> Dictionary:
+	var src := src_mesh as ArrayMesh
+	var skin := mi.skin
+	if src == null or skin == null:
+		return {"mesh": null, "params": {}}
+	var params := {}
+	var binds := {} # bind index -> [kenar, bind pose]
+	for side in ["Right", "Left"]:
+		var hb := skel.find_bone(side + "Hand")
+		if hb < 0:
+			continue
+		for b in skin.get_bind_count():
+			var nm := skin.get_bind_name(b)
+			var bi := skin.get_bind_bone(b) if nm == "" else skel.find_bone(nm)
+			if bi == hb:
+				binds[b] = [side, skin.get_bind_pose(b)]
+	if binds.is_empty():
+		return {"mesh": null, "params": {}}
+	var surfs: Array = []
+	for si in src.get_surface_count():
+		surfs.append(src.surface_get_arrays(si))
+	# 1) el uzunluğu ve parmakların yan ortası (el kemiği uzayında)
+	var stats := {}
+	for arr in surfs:
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		if bones.is_empty():
+			continue
+		var kk := bones.size() / vs.size()
+		for i in vs.size():
+			for j in kk:
+				var b := bones[i * kk + j]
+				if ws[i * kk + j] > 0.5 and binds.has(b):
+					var side: String = binds[b][0]
+					var pt: Vector3 = binds[b][1] * vs[i]
+					var st: Dictionary = stats.get(side, {"ymax": 0.0, "xs": 0.0, "n": 0})
+					st["ymax"] = maxf(st["ymax"], pt.y)
+					if pt.y > st["ymax"] * 0.75:
+						st["xs"] += pt.x
+						st["n"] += 1
+					stats[side] = st
+	for side in stats:
+		var st: Dictionary = stats[side]
+		var L: float = st["ymax"]
+		var k := L * FIST_KNUCKLE
+		var tight: bool = _r_empty if side == "Right" else _l_empty
+		params[side] = {"k": k, "r": (L - k) / (FIST_CURL_TIGHT if tight else FIST_CURL), "x": float(st["xs"]) / maxf(1, st["n"]), "L": L}
+	# 2) bükme: boğumun ötesindeki köşeler avuç yönüne, X ekseni çevresinde
+	var out := ArrayMesh.new()
+	for si in surfs.size():
+		var arr: Array = surfs[si]
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var ts: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT] if arr[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		if not bones.is_empty():
+			var kk := bones.size() / vs.size()
+			for i in vs.size():
+				var bsel := -1
+				for j in kk:
+					var b := bones[i * kk + j]
+					if ws[i * kk + j] > 0.5 and binds.has(b):
+						bsel = b
+				if bsel < 0:
+					continue
+				var side: String = binds[bsel][0]
+				if not params.has(side):
+					continue
+				var bind: Transform3D = binds[bsel][1]
+				var pr: Dictionary = params[side]
+				var pt: Vector3 = bind * vs[i]
+				var k: float = pr["k"]
+				if pt.y <= k:
+					continue
+				var R: float = pr["r"]
+				var z := pt.z * fist_palm
+				var phi := (pt.y - k) / R
+				var rr := maxf(R - z, R * 0.3)
+				var np := Vector3(pt.x, k + rr * sin(phi), (R - rr * cos(phi)) * fist_palm)
+				var inv := bind.affine_inverse()
+				vs[i] = inv * np
+				var c := cos(phi)
+				var sn := sin(phi)
+				if not ns.is_empty():
+					var n: Vector3 = bind.basis * ns[i]
+					var nz := n.z * fist_palm
+					n = Vector3(n.x, n.y * c - nz * sn, (n.y * sn + nz * c) * fist_palm)
+					ns[i] = (inv.basis * n).normalized()
+				if ts.size() >= (i + 1) * 4:
+					var tv: Vector3 = bind.basis * Vector3(ts[i * 4], ts[i * 4 + 1], ts[i * 4 + 2])
+					var tz := tv.z * fist_palm
+					tv = inv.basis * Vector3(tv.x, tv.y * c - tz * sn, (tv.y * sn + tz * c) * fist_palm)
+					tv = tv.normalized()
+					ts[i * 4] = tv.x
+					ts[i * 4 + 1] = tv.y
+					ts[i * 4 + 2] = tv.z
+			arr[Mesh.ARRAY_VERTEX] = vs
+			if not ns.is_empty():
+				arr[Mesh.ARRAY_NORMAL] = ns
+			if not ts.is_empty():
+				arr[Mesh.ARRAY_TANGENT] = ts
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(si, src.surface_get_material(si))
+		out.surface_set_name(si, src.surface_get_name(si))
+	return {"mesh": out, "params": params}
+
+## Yumruğun içindeki kabza ekseninin el kemiği uzayındaki noktası (iskelet birimi); yoksa INF.
+func fist_center(side: String) -> Vector3:
+	var pr: Dictionary = _fist.get(side, {})
+	if pr.is_empty():
+		return Vector3.INF
+	return Vector3(pr["x"], pr["k"], pr["r"] * fist_palm)
+
 ## Tutuş dönüşümleri (el kemiği uzayında, metre). Kemik ekseni: +Y parmaklara doğru,
 ## +X başparmak tarafı, +Z avuç içi tarafı (sağ el). Kılıç: namlu (-Z) başparmak tarafına,
 ## ağız (+Y) parmak/boğum yönüne. Kalkan: ön yüz (-Z) avuç dışına (ileri), üst (+Y) başparmak
@@ -251,12 +425,79 @@ static var GRIP_R := Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(-90), 0)
 static var GRIP_L := Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), Vector3(0.0, -0.06, -0.075))
 
 func hold_weapon(node: Node3D) -> void:
+	_r_empty = node.get_child_count() == 0
+	make_fists()
 	attach_right(node)
 	_apply_grip(node, GRIP_R)
+	# kabza yumruğun içinden geçsin
+	var c := fist_center("Right")
+	if c != Vector3.INF and model and node.get_parent() == right_hand:
+		node.position = c
 
 func hold_shield(node: Node3D) -> void:
-	attach_left(node)
-	_apply_grip(node, GRIP_L)
+	_l_empty = node.get_child_count() == 0
+	make_fists()
+	if _shield and is_instance_valid(_shield):
+		_shield.queue_free()
+	_shield = null
+	if left_hand == null or node.get_child_count() == 0:
+		# boş kalkan ("none") ya da iskeletsiz model: eski yol
+		attach_left(node)
+		_apply_grip(node, GRIP_L)
+		return
+	for c in left_hand.get_children():
+		c.queue_free()
+	add_child(node)
+	_shield = node
+	_guard = -1.0
+	_place_shield(0.0)
+
+## Kalkanı sol yumruğun önüne koy: dövüş duruşunda (el gövdenin önünde) yüzü ileri, gevşek
+## duruşta (kol yanda) yüzü dışa (sola). Gövdeyi kesmesin diye göğsün en az ~0.3 m önünde tutulur.
+func _place_shield(delta: float) -> void:
+	if skel == null or not is_instance_valid(_shield):
+		return
+	var hb := skel.find_bone("LeftHand")
+	var cb := skel.find_bone("Chest")
+	if hb < 0:
+		return
+	var sx := skel.global_transform
+	var hand := sx * skel.get_bone_global_pose(hb)
+	var c := fist_center("Left")
+	var fist := hand * (c if c != Vector3.INF else Vector3(0, 0.06, 0))
+	var chest := (sx * skel.get_bone_global_pose(cb)).origin if cb >= 0 else global_position + Vector3.UP * 1.25
+	var hipb := skel.find_bone("Hips")
+	var hips := (sx * skel.get_bone_global_pose(hipb)).origin if hipb >= 0 else global_position + Vector3.UP
+
+	var gb := global_basis.orthonormalized()
+	var fwd := -gb.z
+	var left := -gb.x
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	left.y = 0.0
+	left = left.normalized()
+	# dövüş duruşu: yumruk kalçanın belirgin üstünde (kol kalkık)
+	var g := clampf((fist.y - hips.y - 0.06) / 0.2, 0.0, 1.0)
+	if _guard < 0.0:
+		_guard = g
+	else:
+		_guard = lerpf(_guard, g, 1.0 - exp(-delta * 10.0))
+	# yön: ileri (hafif sola dönük) ile dışa bakış arasında
+	var face_fwd := Basis.looking_at(fwd.rotated(Vector3.UP, deg_to_rad(12.0)), Vector3.UP)
+	var face_side := Basis.looking_at(left, Vector3.UP)
+	var b := face_side.slerp(face_fwd, _guard)
+	var face := -b.z
+	var pos := fist + face * 0.075
+	# göğsün önünde kalsın (dövüş duruşu) / bacağın yanında kalsın (gevşek duruş)
+	var minf_ := 0.3 * _guard
+	var d := (pos - chest).dot(fwd)
+	if d < minf_:
+		pos += fwd * (minf_ - d)
+	var side_d := (pos - chest).dot(left)
+	var mins := 0.24 * (1.0 - _guard)
+	if side_d < mins:
+		pos += left * (mins - side_d)
+	_shield.global_transform = Transform3D(b, pos)
 
 func _apply_grip(node: Node3D, g: Transform3D) -> void:
 	if model == null or node.get_parent() == self:

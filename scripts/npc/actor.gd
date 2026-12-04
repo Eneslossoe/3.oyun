@@ -148,10 +148,12 @@ func sit_on(seat: Vector3, look: Vector3, stand_pos: Vector3) -> void:
 	var off := Vector3(-0.2, 0.63, 0.4) # tiro ölçüsünde yaklaşık değer
 	if body:
 		body.set_foot_fix(false)
-		var o := body.pose_bone_pos("sit", "Hips", 0.5)
+		var o := body.live_bone_pos("sit", "Hips", 0.5)
+		if o == Vector3.INF:
+			o = body.pose_bone_pos("sit", "Hips", 0.5)
 		if o != Vector3.INF:
 			off = body.transform * o
-		body.play("sit", 0.35)
+		body.play("sit", 0.0)
 	# kalça kemiği oturak yüzeyinin ~14 cm üstünde
 	var w := global_transform.basis * off
 	global_position = Vector3(seat.x - w.x, seat.y + 0.14 - off.y, seat.z - w.z)
