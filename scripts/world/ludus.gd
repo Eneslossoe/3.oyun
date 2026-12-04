@@ -31,9 +31,9 @@ func build() -> void:
 
 	# --- zemin
 	B.ground(self, 520, B.mat("dry_grass", 0.08))
-	B.box(self, Vector3(72, 0.04, 60), Vector3(0, 0.02, 0), dirt, false)
-	B.box(self, Vector3(40, 0.04, 28), Vector3(0, 0.05, 0), sand, false)
-	B.box(self, Vector3(6, 0.04, 90), Vector3(0, 0.03, 75), cobble, false)
+	B.box(self, Vector3(72, 0.04, 60), Vector3(0, -0.01, 0), dirt, false)
+	B.box(self, Vector3(40, 0.04, 28), Vector3(0, 0.0, 0), sand, false)
+	B.box(self, Vector3(6, 0.04, 90), Vector3(0, -0.005, 75), cobble, false)
 
 	# --- çevre duvarları (güneyde kapı)
 	var H := 5.0
@@ -91,7 +91,7 @@ func build() -> void:
 	B.box(self, Vector3(5, 0.6, 2.4), Vector3(0, 0.3, -12.3), B.mat("marble_floor", 0.5))
 	B.box(self, Vector3(1.2, 0.3, 0.6), Vector3(0, 0.75, -12.9), wall)
 	# içtima çizgisi
-	B.box(self, Vector3(16, 0.03, 0.25), Vector3(0, 0.08, -8.0), B.color_mat(Color(0.95, 0.92, 0.85)), false)
+	B.box(self, Vector3(16, 0.02, 0.25), Vector3(0, 0.02, -8.0), B.color_mat(Color(0.95, 0.92, 0.85)), false)
 	# avlu köşelerinde mangallar
 	for c in [Vector2(-19, -13), Vector2(19, -13), Vector2(-19, 13), Vector2(19, 13)]:
 		B.prop(self, "brazier", Vector3(c.x, 0, c.y))
@@ -253,7 +253,7 @@ func _ring(c: Vector3, r: float) -> void:
 	tm.rings = 40
 	ring.mesh = tm
 	ring.scale = Vector3(1, 0.06, 1)
-	ring.position = c + Vector3(0, 0.07, 0)
+	ring.position = c + Vector3(0, 0.025, 0)
 	ring.material_override = B.color_mat(Color(0.5, 0.36, 0.22))
 	add_child(ring)
 

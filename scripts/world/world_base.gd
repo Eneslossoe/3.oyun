@@ -89,26 +89,7 @@ func _process(delta: float) -> void:
 func _update_lighting(first: bool) -> void:
 	if not day_night or env.is_empty():
 		return
-	var h := Game.hour()
-	var sun: DirectionalLight3D = env["sun"]
-	var e: Environment = env["env"]
-	var sky: ProceduralSkyMaterial = env["sky"]
-	# güneş açısı: 6'da doğar, 19'da batar
-	var t := clampf((h - 5.5) / 14.0, 0.0, 1.0)
-	var elev := sin(t * PI) # 0..1
-	var day := clampf((elev - 0.02) * 4.0, 0.0, 1.0)
-	var dusk := clampf(1.0 - absf(elev - 0.15) * 6.0, 0.0, 1.0) * day
-	sun.rotation = Vector3(-deg_to_rad(8.0 + elev * 62.0), deg_to_rad(-60.0 + t * 120.0), 0)
-	sun.light_energy = lerpf(0.05, 0.9, day)
-	sun.light_color = Color(1.0, 0.94, 0.82).lerp(Color(1.0, 0.55, 0.3), dusk).lerp(Color(0.5, 0.6, 1.0), 1.0 - day)
-	var night_top := Color(0.02, 0.03, 0.08)
-	var night_hor := Color(0.06, 0.07, 0.14)
-	sky.sky_top_color = night_top.lerp(Color(0.22, 0.45, 0.78), day)
-	sky.sky_horizon_color = night_hor.lerp(Color(0.8, 0.78, 0.7), day).lerp(Color(0.95, 0.55, 0.35), dusk * 0.7)
-	sky.ground_horizon_color = sky.sky_horizon_color.darkened(0.2)
-	e.ambient_light_energy = lerpf(0.22, 0.55, day)
-	e.ambient_light_color = Color(0.35, 0.4, 0.6).lerp(Color(0.72, 0.68, 0.62), day)
-	e.fog_light_color = Color(0.08, 0.09, 0.15).lerp(Color(0.82, 0.76, 0.66), day).lerp(Color(0.9, 0.6, 0.45), dusk * 0.5)
+	var day := B.apply_time(env, Game.hour(), int(Game.p.get("day", 1)))
 	for l in _flicker:
 		if is_instance_valid(l):
 			(l as OmniLight3D).set_meta("base_e", lerpf(2.6, 1.2, day))

@@ -16,8 +16,8 @@ func build() -> void:
 	var stone := B.mat("sandstone", 0.35)
 
 	B.ground(self, 520, B.mat("dry_grass", 0.08))
-	B.box(self, Vector3(120, 0.04, 120), Vector3(0, 0.02, 0), cobble, false)
-	B.box(self, Vector3(52, 0.06, 44), Vector3(0, 0.05, 0), marble, false)
+	B.box(self, Vector3(120, 0.04, 120), Vector3(0, -0.01, 0), cobble, false)
+	B.box(self, Vector3(52, 0.06, 44), Vector3(0, -0.01, 0), marble, false)
 
 	# --- revaklar: doğu ve batı (dükkânlar arkada)
 	for z in range(-18, 22, 4):
@@ -145,7 +145,7 @@ func build() -> void:
 	B.label3d(self, "AMPHITHEATRVM", Vector3(-57.2, 6.6, 0), 48, Color(1, 0.85, 0.6))
 	var ag := spawn_actor(self, Actor, "guard", "Arena Nöbetçisi", Vector3(-55.5, 0, 3), -PI * 0.5, Color.WHITE, "arena_guard")
 	ag.add_talk("Arena nöbetçisiyle konuş", func(_b): hud.dialog("Arena Nöbetçisi", Lines.ARENA_GUARD, []))
-	B.box(self, Vector3(6, 0.04, 40), Vector3(-40, 0.04, 0), cobble, false)
+	B.box(self, Vector3(6, 0.04, 40), Vector3(-40, -0.005, 0), cobble, false)
 
 	spawns["default"] = Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, 0.1, 40))
 	spawns["from_ludus"] = spawns["default"]

@@ -306,17 +306,19 @@ static func label3d(parent: Node, text: String, pos: Vector3, size: int = 48, c:
 	return l
 
 ## Gökyüzü + güneş + ortam
+static var _sky_shader: Shader
+
 static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), warm: float = 1.0) -> Dictionary:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky := Sky.new()
-	var psm := ProceduralSkyMaterial.new()
-	psm.sky_top_color = Color(0.22, 0.45, 0.78)
-	psm.sky_horizon_color = Color(0.78, 0.78, 0.72)
-	psm.ground_horizon_color = Color(0.7, 0.62, 0.5)
-	psm.ground_bottom_color = Color(0.35, 0.3, 0.25)
-	psm.sun_angle_max = 30.0
-	sky.sky_material = psm
+	if _sky_shader == null:
+		_sky_shader = load("res://assets/shaders/sky.gdshader")
+	var sm := ShaderMaterial.new()
+	sm.shader = _sky_shader
+	sm.set_shader_parameter("octaves", 3 if Game.quality() == 0 else 4)
+	sky.sky_material = sm
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -329,7 +331,7 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.82, 0.76, 0.66)
 	env.fog_density = 0.0035
-	env.fog_sky_affect = 0.15
+	env.fog_sky_affect = 0.12
 	if Game.quality() >= 2:
 		env.glow_enabled = true
 		env.glow_intensity = 0.5
@@ -342,5 +344,67 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	sun.shadow_enabled = Game.quality() >= 1
 	sun.directional_shadow_max_distance = 60.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Game.quality() == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	parent.add_child(sun)
-	return {"env": env, "sun": sun, "sky": psm}
+	var e := {"env": env, "sun": sun, "sky": sm}
+	apply_time(e, 12.0)
+	return e
+
+## Saate göre güneş/ay konumu, ışık, gök renkleri, bulut ve yıldızlar. Gündüz oranını döndürür (0..1).
+static func apply_time(e: Dictionary, h: float, day_n: int = 1) -> float:
+	var sun: DirectionalLight3D = e["sun"]
+	var env: Environment = e["env"]
+	var sky: ShaderMaterial = e["sky"]
+	h = fposmod(h, 24.0)
+	# güneş 05:30'da doğar, 19:30'da batar; gece ay karşı tarafta
+	var a: float
+	if h >= 5.5 and h <= 19.5:
+		a = (h - 5.5) / 14.0 * PI
+	else:
+		var hn: float = h - 19.5 if h > 19.5 else h + 4.5
+		a = PI + hn / 10.0 * PI
+	var sv := Vector3(cos(a), sin(a) * 0.92, 0.38).normalized()
+	var mv := Vector3(-cos(a), -sin(a) * 0.92, 0.22).normalized()
+	var day := smoothstep(-0.06, 0.22, sv.y)
+	var dusk := clampf(1.0 - absf(sv.y - 0.05) * 7.0, 0.0, 1.0)
+	var night := 1.0 - smoothstep(-0.2, 0.02, sv.y)
+	var moon_up := smoothstep(-0.05, 0.15, mv.y)
+	var phase := fposmod(0.42 + day_n * 0.034, 1.0)
+	var full := 1.0 - absf(phase - 0.5) * 2.0
+	# ışık: gündüz güneş, gece ay
+	if sv.y > -0.03:
+		sun.basis = Basis.looking_at(-sv, Vector3.UP)
+		sun.light_energy = 0.95 * smoothstep(-0.03, 0.2, sv.y)
+		sun.light_color = Color(1.0, 0.94, 0.82).lerp(Color(1.0, 0.55, 0.3), dusk)
+	else:
+		sun.basis = Basis.looking_at(-mv, Vector3.UP)
+		sun.light_energy = 0.34 * moon_up * (0.45 + 0.55 * full)
+		sun.light_color = Color(0.62, 0.72, 1.0)
+	# gök renkleri
+	var top := Color(0.035, 0.05, 0.12).lerp(Color(0.22, 0.45, 0.78), day)
+	var hor := Color(0.1, 0.13, 0.24).lerp(Color(0.8, 0.78, 0.7), day)
+	top = top.lerp(Color(0.25, 0.3, 0.55), dusk * 0.5)
+	hor = hor.lerp(Color(0.98, 0.55, 0.32), dusk * 0.8)
+	sky.set_shader_parameter("top_color", top)
+	sky.set_shader_parameter("horizon_color", hor)
+	sky.set_shader_parameter("ground_color", hor.darkened(0.35))
+	sky.set_shader_parameter("sun_dir", sv)
+	sky.set_shader_parameter("sun_color", Color(1.0, 0.92, 0.75).lerp(Color(1.0, 0.5, 0.25), dusk))
+	sky.set_shader_parameter("sun_vis", smoothstep(-0.04, 0.02, sv.y))
+	sky.set_shader_parameter("moon_dir", mv)
+	sky.set_shader_parameter("moon_vis", moon_up * (0.35 + 0.65 * night))
+	sky.set_shader_parameter("moon_phase", phase)
+	sky.set_shader_parameter("night", night)
+	sky.set_shader_parameter("star_rot", h / 24.0 * TAU)
+	# bulutluluk güne göre değişir (Ege yazı: çoğunlukla açık)
+	var cov := 0.22 + 0.4 * fposmod(sin(day_n * 12.9898) * 43758.5453, 1.0)
+	sky.set_shader_parameter("cloud_cover", cov)
+	var cc := Color(0.16, 0.18, 0.26).lerp(Color(1.0, 0.98, 0.95), day).lerp(Color(1.0, 0.68, 0.5), dusk * 0.7)
+	sky.set_shader_parameter("cloud_color", cc)
+	sky.set_shader_parameter("cloud_shade", Color(0.07, 0.08, 0.12).lerp(Color(0.62, 0.66, 0.74), day).lerp(Color(0.6, 0.38, 0.4), dusk * 0.5))
+	# ortam ışığı: gece mavimsi ama okunur
+	env.ambient_light_energy = lerpf(0.5, 0.55, day)
+	env.ambient_light_color = Color(0.4, 0.48, 0.74).lerp(Color(0.72, 0.68, 0.62), day)
+	env.fog_light_color = Color(0.1, 0.12, 0.2).lerp(Color(0.82, 0.76, 0.66), day).lerp(Color(0.9, 0.6, 0.45), dusk * 0.5)
+	env.tonemap_exposure = lerpf(1.15, 0.95, day)
+	return day

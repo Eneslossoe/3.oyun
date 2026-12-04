@@ -45,7 +45,7 @@ func build() -> void:
 	var floor_mi := MeshInstance3D.new()
 	floor_mi.mesh = _ellipse_disc(A0 + 0.5, B0 + 0.5, 64)
 	floor_mi.material_override = sand
-	floor_mi.position.y = 0.03
+	floor_mi.position.y = 0.015
 	add_child(floor_mi)
 	# podyum duvarı (iç yüz + üst), kapılar doğu ve batıda
 	var wall := MeshInstance3D.new()

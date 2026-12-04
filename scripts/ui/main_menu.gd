@@ -36,11 +36,7 @@ func _ready() -> void:
 func _build_scene() -> void:
 	var e := B.environment(self, Vector3(-12, 120, 0), 1.0)
 	var env: Environment = e["env"]
-	var sky: ProceduralSkyMaterial = e["sky"]
-	sky.sky_top_color = Color(0.12, 0.14, 0.3)
-	sky.sky_horizon_color = Color(0.95, 0.5, 0.3)
-	sky.ground_horizon_color = Color(0.5, 0.3, 0.2)
-	(e["sun"] as DirectionalLight3D).light_color = Color(1.0, 0.55, 0.3)
+	B.apply_time(e, 18.9, 3)
 	(e["sun"] as DirectionalLight3D).light_energy = 0.7
 	env.ambient_light_color = Color(0.5, 0.42, 0.45)
 	env.ambient_light_energy = 0.5

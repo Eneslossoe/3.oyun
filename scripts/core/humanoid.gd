@@ -17,6 +17,10 @@ var left_hand: BoneAttachment3D
 var current := ""
 var _oneshot_return := ""
 var mesh_instances: Array[MeshInstance3D] = []
+## Ayak hizalama: animasyon ayakları zeminin altına indirirse modeli o kadar yukarı kaldırır.
+var foot_fix := true
+var _feet: Array = []
+var _lift := 0.0
 
 func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> void:
 	model_id = id
@@ -59,7 +63,53 @@ func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> vo
 		left_hand = BoneAttachment3D.new()
 		left_hand.bone_name = "LeftHand"
 		skel.add_child(left_hand)
+		_init_feet()
 	play("idle")
+
+const FOOT_BONES := ["LeftFoot", "RightFoot", "LeftToes", "RightToes", "mixamorig_LeftToe_End", "mixamorig_RightToe_End"]
+
+func _init_feet() -> void:
+	_feet.clear()
+	var rel := _rel_xform(skel)
+	for bn in FOOT_BONES:
+		var i := skel.find_bone(bn)
+		if i >= 0:
+			# dinlenme pozunda eklemin taban üstündeki yüksekliği
+			_feet.append([i, (rel * skel.get_bone_global_rest(i)).origin.y])
+
+func _rel_xform(n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var c: Node = n
+	while c != null and c != self:
+		if c is Node3D:
+			t = (c as Node3D).transform * t
+		c = c.get_parent()
+	return t
+
+## Şu anki pozda en alçak taban noktasının yüksekliği (kaldırma hariç).
+func sole_height() -> float:
+	if _feet.is_empty():
+		return 0.0
+	var rel := _rel_xform(skel)
+	var low := 99.0
+	for f in _feet:
+		low = minf(low, (rel * skel.get_bone_global_pose(f[0])).origin.y - f[1])
+	return low - model.position.y
+
+func _process(delta: float) -> void:
+	if not foot_fix or _feet.is_empty() or not model.visible:
+		return
+	var target := clampf(-sole_height(), 0.0, 0.3)
+	# yükselirken hızlı, inerken yumuşak
+	var k := 18.0 if target > _lift else 6.0
+	_lift = lerpf(_lift, target, 1.0 - exp(-delta * k))
+	model.position.y = _lift
+
+func set_foot_fix(on: bool) -> void:
+	foot_fix = on
+	if not on and model:
+		_lift = 0.0
+		model.position.y = 0.0
 
 func _model_height() -> float:
 	var aabb := AABB()
