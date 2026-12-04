@@ -930,24 +930,27 @@ func build(terrain_size: float = 1200.0, cells: int = 96, ground_half: float = 2
 		bm.size = Vector3(0.95, 0.4, 0.95)
 		root.add_child(_multimesh(caps, bm, B.mat("marble", 0.5)))
 	# ağaçlar: uzakta fotoğraf kesitinden çapraz düzlemler (tek MultiMesh), yakında (B.TREE_LOD)
-	# 3B ağaçlar; 3B olanlar 40 m'lik bölgelerde, bölge uzaktaysa hiç çizilmez
+	# 3B ağaçlar; 3B olanlar 64 m'lik bölgelerde, bölge uzaktaysa hiç çizilmez
 	for pair in [["cypress", _cyp], ["olive", _oli], ["bush", _bush]]:
 		var xs: Array = pair[1]
 		if xs.is_empty():
 			continue
 		var kind: String = pair[0]
-		var far := _multimesh(xs, B.tree_mesh(kind), B.tree_mat(kind, B.TREE_LOD))
+		var hq := Game.quality() >= 1
+		var far := _multimesh(xs, B.tree_mesh(kind), B.tree_mat(kind, B.TREE_LOD if hq else 0.0))
 		far.name = "Trees_" + kind
 		root.add_child(far)
+		if not hq:
+			continue # düşük kalite: yalnız düzlemler
 		var chunks := {}
 		for x in xs:
 			var xf: Transform3D = x
-			var key := Vector2i(floori(xf.origin.x / 40.0), floori(xf.origin.z / 40.0))
+			var key := Vector2i(floori(xf.origin.x / 64.0), floori(xf.origin.z / 64.0))
 			if not chunks.has(key):
 				chunks[key] = []
 			(chunks[key] as Array).append(xf)
 		for key: Vector2i in chunks:
-			var c := Vector3((key.x + 0.5) * 40.0, 0.0, (key.y + 0.5) * 40.0)
+			var c := Vector3((key.x + 0.5) * 64.0, 0.0, (key.y + 0.5) * 64.0)
 			var rel := []
 			for x in chunks[key]:
 				var xf: Transform3D = x
@@ -955,7 +958,7 @@ func build(terrain_size: float = 1200.0, cells: int = 96, ground_half: float = 2
 			var near := _multimesh(rel, B.tree3d_mesh(kind), null)
 			near.name = "Trees3D_" + kind
 			near.position = c
-			near.visibility_range_end = B.TREE_LOD + 32.0
+			near.visibility_range_end = B.TREE_LOD + 48.0
 			near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			root.add_child(near)
 	# hazır modeller: 150 m'lik bölgelere ayrılmış MultiMesh (görüş dışı bölgeler çizilmez)

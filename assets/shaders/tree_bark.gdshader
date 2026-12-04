@@ -6,7 +6,7 @@ uniform float height = 5.0;
 uniform float sway = 0.02;
 uniform float lod_far = 100000.0;
 uniform float lod_band = 10.0;
-global uniform vec3 view_pos;
+uniform vec3 view_pos; // bakış noktası (B.update_lod_view her kare yazar)
 varying float v_fade;
 
 void vertex() {

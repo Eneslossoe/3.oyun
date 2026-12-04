@@ -21,7 +21,11 @@ func _ready() -> void:
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.theme = UIK.theme()
 	layer.add_child(ui)
-	_show_main()
+	Game.crumb("ana menü")
+	if not Game.last_crash.is_empty():
+		_show_crash()
+	else:
+		_show_main()
 	Sfx.play_music("menu", 1.5, -6.0)
 	Sfx.stop_amb("", 1.0)
 	Sfx.amb("fire", -10.0, 2.0)
@@ -130,6 +134,28 @@ func _show_main() -> void:
 		v.add_child(UIK.button("Çıkış", func(): get_tree().quit(), 0, 52, 20))
 	var c := UIK.label("Modeller: Meshy AI · Animasyonlar: Meshy + Quaternius (CC0) · Godot 4", 14, Color(0.7, 0.62, 0.55))
 	v.add_child(c)
+
+## Önceki oturum çöktüyse: son adımlar ve hata satırları (ekran görüntüsü alınsın diye).
+func _show_crash() -> void:
+	var v := _clear()
+	panel.custom_minimum_size = Vector2(1000, 0)
+	v.add_child(UIK.label("OYUN GEÇEN SEFER BEKLENMEDİK ŞEKİLDE KAPANDI", 26, Color(1, 0.6, 0.4), HORIZONTAL_ALIGNMENT_LEFT, true))
+	var info := UIK.label("Bu ekranın görüntüsünü gönderirsen sorunu bulmamı çok kolaylaştırır. Kapanmadan önceki son adımlar:", 17, UIK.C_DIM)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = 950
+	v.add_child(info)
+	var log := UIK.label("\n".join(Game.last_crash), 13, Color(0.95, 0.9, 0.8))
+	log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log.custom_minimum_size.x = 950
+	v.add_child(log)
+	if Game.crash_lowered_quality:
+		var q := UIK.label("Güvenli kip: grafik kalitesi \"Düşük\"e alındı (3B ağaçlar ve gölgeler kapalı). Oyun böyle açılıyorsa bunu da yaz; Ayarlar'dan geri açabilirsin.", 16, UIK.C_GOLD)
+		q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		q.custom_minimum_size.x = 950
+		v.add_child(q)
+	v.add_child(UIK.button("Tamam", func():
+		Game.last_crash = PackedStringArray()
+		_show_main(), 220, 56))
 
 func _show_new(for_coop: bool) -> void:
 	var v := _clear()

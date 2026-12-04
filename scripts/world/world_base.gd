@@ -30,15 +30,19 @@ func _ready() -> void:
 	# önceki sahnenin ortam sesleri söner; bu sahne after_spawn'da kendi seslerini açar
 	Sfx.stop_amb("", 1.2)
 	rng.seed = 7151 # tüm eşlerde aynı yerleşim için sabit tohum
+	Game.crumb("%s: kuruluyor" % name)
 	env = B.environment(self)
 	build()
+	Game.crumb("%s: kuruldu, oyuncu doğuyor" % name)
 	_spawn_player()
+	Game.crumb("%s: oyuncu doğdu" % name)
 	_sync_remotes()
 	Net.players_changed.connect(_sync_remotes)
 	for l in get_tree().get_nodes_in_group("flicker"):
 		_flicker.append(l)
 	_update_lighting(true)
 	after_spawn()
+	Game.crumb("%s: hazır" % name)
 
 ## Alt sınıf: sahneyi inşa et (spawns doldur).
 func build() -> void:
@@ -186,6 +190,7 @@ func register_npc(a: Actor, key: String = "") -> Actor:
 	return a
 
 func spawn_actor(parent: Node, script_res, model: String, dname: String, pos: Vector3, yaw: float = 0.0, tint: Color = Color.WHITE, key: String = "") -> Actor:
+	Game.crumb("kişi: %s (%s)" % [dname, model])
 	var a: Actor = script_res.new()
 	parent.add_child(a)
 	a.setup_actor(model, dname, tint)
@@ -195,6 +200,7 @@ func spawn_actor(parent: Node, script_res, model: String, dname: String, pos: Ve
 	return a
 
 func spawn_fighter(parent: Node, model: String, dname: String, lv: int, pos: Vector3, mult: Dictionary = {}, weapon := "rudis", shield := "wicker", key: String = "", script_res = null, tint: Color = Color.WHITE) -> Fighter:
+	Game.crumb("dövüşçü: %s (%s)" % [dname, model])
 	var f: Fighter = (script_res.new() if script_res else Fighter.new())
 	parent.add_child(f)
 	f.setup_fighter(model, dname, lv, mult, tint)

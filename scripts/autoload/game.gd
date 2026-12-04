@@ -30,11 +30,11 @@ var _fade: ColorRect
 var _fade_layer: CanvasLayer
 var _need_timer := 0.0
 
-## Kapanışta statik önbellekleri boşalt (sunucular kapanmadan; aksi halde çıkışta bellek hatası).
 ## Telefonda tam ekran (sürükleyici kip): durum çubuğu ve gezinme çubuğu gizlenir.
 ## Not: Android'de "--fullscreen" ile açılınca motor kipi zaten tam ekran sayar ve çubukları gizleme
 ## komutunu hiç göndermez (oyun çubukların altına çizilir, saat/pil üstte kalır). Kipi önce
-## pencereye alıp sonra tam ekrana geçirmek gizlemeyi her seferinde zorlar.
+## pencereye alıp sonra tam ekrana geçirmek gizlemeyi zorlar. Açılıştan biraz sonra ve uygulamaya
+## geri dönüldüğünde bir kez yapılır.
 func _immersive() -> void:
 	if not OS.has_feature("mobile"):
 		return
@@ -42,31 +42,103 @@ func _immersive() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _notification(what: int) -> void:
-	# uygulamaya geri dönünce sistem çubukları yeniden açılabilir
-	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		_immersive_later()
+	match what:
+		NOTIFICATION_APPLICATION_RESUMED:
+			crumb("uygulamaya dönüldü")
+			_immersive_later(0.4)
+		NOTIFICATION_APPLICATION_PAUSED:
+			crumb("~arka plana alındı")
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			crumb("~çıkış")
 
 var _imm_pending := false
 
-## Odak dönüşünde art arda gelen bildirimleri tek bir yeniden uygulamaya indir.
-func _immersive_later() -> void:
+func _immersive_later(delay: float) -> void:
 	if _imm_pending or not OS.has_feature("mobile") or not is_inside_tree():
 		return
 	_imm_pending = true
-	await get_tree().create_timer(0.3, true, false, true).timeout
+	await get_tree().create_timer(delay, true, false, true).timeout
 	_imm_pending = false
 	_immersive()
 
+# ---------------------------------------------------------------- kara kutu
+## Telefonda çökmeyi teşhis için: önemli adımlar user://crumbs.log'a anında yazılır. "~" ile
+## başlayan satır temiz durumdur (arka plan, çıkış). Bir sonraki açılışta son satır temiz değilse
+## oyun çökmüştür: son adımlar ve önceki günlükteki hata satırları ana menüde gösterilir.
+const CRUMB_PATH := "user://crumbs.log"
+var _crumb_f: FileAccess
+var _crumb_n := 0
+## Önceki oturum çöktüyse: [son adımlar..., "--", hata satırları...]
+var last_crash := PackedStringArray()
+## Çökme sahne kurulurken/ilk çizimde olduysa grafik kalitesi düşürüldü (menüde bildirilir).
+var crash_lowered_quality := false
+
+func _crumbs_init() -> void:
+	if FileAccess.file_exists(CRUMB_PATH):
+		var lines := FileAccess.get_file_as_string(CRUMB_PATH).strip_edges().split("\n", false)
+		if lines.size() > 0 and not lines[lines.size() - 1].substr(lines[lines.size() - 1].find(" ") + 1).begins_with("~"):
+			last_crash = lines.slice(maxi(0, lines.size() - 12))
+			var errs := _prev_log_errors()
+			if not errs.is_empty():
+				last_crash.append("--")
+				last_crash.append_array(errs)
+	_crumb_f = FileAccess.open(CRUMB_PATH, FileAccess.WRITE)
+	if not last_crash.is_empty():
+		var last := ""
+		for l in last_crash:
+			if l == "--":
+				break
+			last = l
+		for k in ["sahne", "kuruluyor", "kuruldu", "şehir", "insanlar", "kişi:", "dövüşçü:", "oyuncu", "hazır"]:
+			if last.contains(k):
+				crash_lowered_quality = true
+				break
+	crumb("açılış %s %s %s" % [ProjectSettings.get_setting("application/config/version", ""), OS.get_name(), OS.get_model_name()])
+
+## Önceki oturumun günlük dosyasındaki son hata satırları (motor günlüğü açılışta döndürülür).
+func _prev_log_errors() -> PackedStringArray:
+	var out := PackedStringArray()
+	var dir := "user://logs"
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
+	var files := Array(DirAccess.get_files_at(dir)).filter(func(f): return f.begins_with("godot") and f != "godot.log")
+	if files.is_empty():
+		return out
+	files.sort()
+	var txt := FileAccess.get_file_as_string(dir + "/" + String(files[files.size() - 1]))
+	for l in txt.split("\n"):
+		if l.contains("ERROR") or l.contains("SCRIPT") or l.contains("CrashHandler") or l.contains("signal") or l.contains("FATAL"):
+			out.append(l.strip_edges().left(140))
+	return out.slice(maxi(0, out.size() - 8))
+
+func crumb(text: String) -> void:
+	if _crumb_f == null:
+		return
+	_crumb_n += 1
+	if _crumb_n > 600:
+		# dosya büyümesin: baştan aç
+		_crumb_f = FileAccess.open(CRUMB_PATH, FileAccess.WRITE)
+		_crumb_n = 0
+	_crumb_f.store_line("%.1f %s" % [Time.get_ticks_msec() / 1000.0, text])
+	_crumb_f.flush()
+
 func _exit_tree() -> void:
+	crumb("~çıkış")
 	City.clear_cache()
 	FPHand._mesh_cache.clear()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_immersive()
-	_immersive_later()
+	_crumbs_init()
+	_immersive_later(0.5)
 	_setup_input()
 	_load_settings()
+	if crash_lowered_quality:
+		if int(settings.get("quality", 1)) > 0:
+			settings["quality"] = 0
+			save_settings()
+		else:
+			crash_lowered_quality = false
 	_fade_layer = CanvasLayer.new()
 	_fade_layer.layer = 100
 	add_child(_fade_layer)
@@ -396,7 +468,7 @@ func _process(delta: float) -> void:
 	# ağaç LOD'u (yakın 3B / uzak düzlem) için bakış noktası; gölge geçişinde de aynı kalsın
 	var cam := get_viewport().get_camera_3d()
 	if cam:
-		RenderingServer.global_shader_parameter_set("view_pos", cam.global_position)
+		B.update_lod_view(cam.global_position)
 	if get_tree().paused or paused_time or p.is_empty():
 		return
 	var scene := get_tree().current_scene
@@ -526,6 +598,7 @@ func quality() -> int:
 
 # ---------------------------------------------------------------- sahne
 func goto_scene(path: String, tag: String = "") -> void:
+	crumb("sahne -> %s (%s)" % [path.get_file(), tag])
 	spawn_tag = tag
 	last_scene = get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
 	var tw := create_tween()
@@ -535,7 +608,10 @@ func goto_scene(path: String, tag: String = "") -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file(path)
 	await get_tree().process_frame
+	crumb("sahne kuruldu, ilk kare")
 	await get_tree().process_frame
+	await get_tree().process_frame
+	crumb("sahne çiziliyor")
 	var tw2 := create_tween()
 	tw2.tween_property(_fade, "color:a", 0.0, 0.6)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE

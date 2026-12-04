@@ -266,6 +266,7 @@ func build() -> void:
 	patrol_points = [Vector3(-12, 0, -7), Vector3(-12, 0, 5), Vector3(0, 0, 0), Vector3(6, 0, -3), Vector3(5, 0, 10), Vector3(-6, 0, 11), Vector3(14, 0, 2), Vector3(-3, 0, -10)]
 	run_lap = [Vector3(-18, 0, -12), Vector3(18, 0, -12), Vector3(18, 0, 12), Vector3(-18, 0, 12)]
 
+	Game.crumb("ludus: insanlar")
 	_spawn_people()
 
 func _ring(c: Vector3, r: float) -> void:
@@ -317,7 +318,9 @@ func _outside() -> void:
 			forest_pts.append(gp)
 			placed += 1
 	# Efes: tepeler, şehir, tiyatro, surlar, su kemeri (bir kez kurulur, sonra kopyalanır)
+	Game.crumb("ludus: şehir")
 	add_child(City.cached("ludus", _build_city))
+	Game.crumb("ludus: şehir tamam")
 	# kuzeybatıda ovada Artemis Tapınağı
 	B.prop(self, "temple", Vector3(-150, 0, -70), 0.5, 1.6, "none")
 	# batıda Ege (deniz)

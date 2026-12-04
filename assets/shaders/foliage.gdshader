@@ -10,7 +10,7 @@ uniform vec3 tint = vec3(1.0);
 // yakında 3B ağaç çizilir: bu mesafenin içinde titreşimli kaybol, iyice yakında köşeleri çökert
 uniform float lod_near = 0.0;
 uniform float lod_band = 10.0;
-global uniform vec3 view_pos;
+uniform vec3 view_pos; // bakış noktası (B.update_lod_view her kare yazar)
 varying float v_fade;
 
 void vertex() {

@@ -29,13 +29,10 @@ var _lift := 0.0
 static var _fist_cache := {}
 const FIST_KNUCKLE := 0.46 # el uzunluğunun boğum çizgisine oranı
 const FIST_CURL := 3.3 # parmak ucunun toplam kıvrımı (radyan)
-const FIST_CURL_TIGHT := 4.4 # boş el: sıkı yumruk
 static var fist_palm := -1.0 # avuç tarafı: el kemiği -Z (görsel testle doğrulandı)
 var _fist: Dictionary = {}
 var _fist_key := ""
 ## Boş el (silahsız/kalkansız) sıkı yumruk; dolu el kabzayı saracak kadar açık.
-var _r_empty := true
-var _l_empty := true
 ## Kalkan: el kemiğine bağlanmaz; her kare sol yumruğun önüne, gövdeyi kesmeyecek yöne konur.
 var _shield: Node3D
 var _guard := 0.0
@@ -282,20 +279,26 @@ func attach_left(node: Node3D) -> void:
 		node.position = Vector3(-0.35, 1.0, -0.2)
 
 ## Parmakları kıvrılmış el ağı (model başına bir kez; örnekler paylaşır).
+## Ağlar tools/bake_fists.gd ile önceden pişirilip assets/models/fists/ altına yazılır: telefonda
+## karakter ağını ekran kartından geri okumak (surface_get_arrays) gerekmesin. Pişmiş dosya yoksa
+## yalnız masaüstünde (geliştirme) çalışma anında üretilir; telefonda el olduğu gibi kalır.
+const FIST_DIR := "res://assets/models/fists/"
 func make_fists() -> void:
-	if skel == null:
+	if skel == null or _fist_key != "":
 		return
-	var variant := "%d%d" % [int(_r_empty), int(_l_empty)]
-	if variant == _fist_key:
-		return
-	_fist_key = variant
+	_fist_key = "done"
 	for mi in mesh_instances:
-		if not mi.has_meta("src_mesh"):
-			mi.set_meta("src_mesh", mi.mesh)
-		var key := "%s/%s/%.0f/%s" % [model_id, mi.name, fist_palm, variant]
+		var key := "%s/%s" % [model_id, mi.name]
 		var e = _fist_cache.get(key)
 		if e == null:
-			e = _build_fist(mi, mi.get_meta("src_mesh"))
+			var path := FIST_DIR + "%s_%s.res" % [model_id, mi.name]
+			if ResourceLoader.exists(path):
+				var fm: Mesh = load(path)
+				e = {"mesh": fm, "params": fm.get_meta("fist_params", {}) if fm else {}}
+			elif not OS.has_feature("mobile"):
+				e = _build_fist(mi, mi.mesh)
+			else:
+				e = {"mesh": null, "params": {}}
 			_fist_cache[key] = e
 		if e["mesh"] != null:
 			mi.mesh = e["mesh"]
@@ -348,8 +351,7 @@ func _build_fist(mi: MeshInstance3D, src_mesh: Mesh) -> Dictionary:
 		var st: Dictionary = stats[side]
 		var L: float = st["ymax"]
 		var k := L * FIST_KNUCKLE
-		var tight: bool = _r_empty if side == "Right" else _l_empty
-		params[side] = {"k": k, "r": (L - k) / (FIST_CURL_TIGHT if tight else FIST_CURL), "x": float(st["xs"]) / maxf(1, st["n"]), "L": L}
+		params[side] = {"k": k, "r": (L - k) / FIST_CURL, "x": float(st["xs"]) / maxf(1, st["n"]), "L": L}
 	# 2) bükme: boğumun ötesindeki köşeler avuç yönüne, X ekseni çevresinde
 	var out := ArrayMesh.new()
 	for si in surfs.size():
@@ -425,7 +427,6 @@ static var GRIP_R := Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(-90), 0)
 static var GRIP_L := Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), Vector3(0.0, -0.06, -0.075))
 
 func hold_weapon(node: Node3D) -> void:
-	_r_empty = node.get_child_count() == 0
 	make_fists()
 	attach_right(node)
 	_apply_grip(node, GRIP_R)
@@ -435,7 +436,6 @@ func hold_weapon(node: Node3D) -> void:
 		node.position = c
 
 func hold_shield(node: Node3D) -> void:
-	_l_empty = node.get_child_count() == 0
 	make_fists()
 	if _shield and is_instance_valid(_shield):
 		_shield.queue_free()

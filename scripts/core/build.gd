@@ -238,6 +238,12 @@ const TREES := {
 }
 static var _tree_meshes := {}
 static var _tree_mats := {}
+## Uzaklık geçişi (LOD) kullanan ağaç malzemeleri: bakış noktası her kare bunlara yazılır.
+static var _lod_mats: Array[ShaderMaterial] = []
+
+static func update_lod_view(p: Vector3) -> void:
+	for m in _lod_mats:
+		m.set_shader_parameter("view_pos", p)
 
 static func tree_mesh(kind: String) -> ArrayMesh:
 	if _tree_meshes.has(kind):
@@ -272,6 +278,8 @@ static func tree_mat(kind: String, lod_near: float = 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/foliage.gdshader")
 	m.set_shader_parameter("lod_near", lod_near)
+	if lod_near > 0.0:
+		_lod_mats.append(m)
 	m.set_shader_parameter("tex", load("res://assets/textures/trees/%s.png" % kind))
 	m.set_shader_parameter("height", float(t[0]))
 	m.set_shader_parameter("crown", float(t[4]))
@@ -312,6 +320,8 @@ static func tree3d_mats(kind: String, far: float) -> Array:
 		m.set_shader_parameter("height", h)
 		m.set_shader_parameter("sway", sway)
 		m.set_shader_parameter("lod_far", far)
+		if far < 100000.0:
+			_lod_mats.append(m)
 	_tree3d_mats[key] = [bark, leaves]
 	return _tree3d_mats[key]
 
@@ -502,11 +512,16 @@ static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float,
 static func tree(parent: Node, kind: String, pos: Vector3, rot_y: float = 0.0, scale_mul: float = 1.0, collide: String = "") -> Node3D:
 	var mi := MeshInstance3D.new()
 	mi.name = kind.capitalize()
-	# tek ağaçlar (avlu, bahçe) her mesafede 3B
-	mi.mesh = tree3d_mesh(kind)
-	var ms := tree3d_mats(kind, 100000.0)
-	mi.set_surface_override_material(0, ms[0])
-	mi.set_surface_override_material(1, ms[1])
+	# tek ağaçlar (avlu, bahçe) her mesafede 3B; düşük kalitede çapraz düzlemler
+	if Game.quality() >= 1:
+		mi.mesh = tree3d_mesh(kind)
+		var ms := tree3d_mats(kind, 100000.0)
+		mi.set_surface_override_material(0, ms[0])
+		mi.set_surface_override_material(1, ms[1])
+	else:
+		mi.mesh = tree_mesh(kind)
+		mi.material_override = tree_mat(kind)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	mi.rotation.y = rot_y
 	mi.scale = Vector3.ONE * scale_mul
