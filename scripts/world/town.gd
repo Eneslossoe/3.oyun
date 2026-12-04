@@ -33,13 +33,13 @@ func build() -> void:
 	for i in 5:
 		B.box(self, Vector3(16, 0.32, 1.0), Vector3(0, 0.16 + i * 0.32, -27.6 - i * 0.9 + 4.5 * 0), stone)
 	B.prop(self, "temple", Vector3(0, 1.6, -40), 0.0, 1.0)
-	B.label3d(self, "ARTEMIS EPHESIA", Vector3(0, 1.9, -27.2), 52, Color(0.3, 0.15, 0.05)).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	B.sign(self, "ARTEMIS EPHESIA", "Efesli Artemis Tapınağı", Vector3(9.6, 0, -26.4), 0.0, "post")
 	for x in [-14.0, 14.0]:
 		B.prop(self, "cypress", Vector3(x, 1.6, -30), 0.0, 1.0)
 	# meydanın ortası: imparator heykeli ve kaide
 	B.box(self, Vector3(3.2, 1.4, 3.2), Vector3(0, 0.7, 0), B.mat("marble", 0.5))
 	B.prop(self, "statue", Vector3(0, 1.4, 0), PI, 1.1)
-	B.label3d(self, "IMP. CAES. ANTONINVS PIVS", Vector3(0, 1.0, 1.65), 30, Color(0.3, 0.2, 0.1)).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	B.sign(self, "IMP CAES ANTONINVS PIVS", "İmparator Antoninus Pius", Vector3(0, 0.75, 1.62), 0.0, "plaque", 0.62)
 	B.prop(self, "well", Vector3(10, 0, 9))
 	Interactable.make(self, Vector3(10, 1.0, 9), "Çeşmeden su iç", func(_b):
 		Game.change_need("energy", 3.0)
@@ -92,7 +92,7 @@ func build() -> void:
 	B.box(self, Vector3(1.6, 7, 1.6), Vector3(-4.5, 3.5, 44), stone)
 	B.box(self, Vector3(1.6, 7, 1.6), Vector3(4.5, 3.5, 44), stone)
 	B.box(self, Vector3(10.6, 1.4, 1.8), Vector3(0, 7.5, 44), stone, false)
-	B.label3d(self, "VIA AD LVDVM", Vector3(0, 7.5, 43), 40, Color(0.3, 0.15, 0.05)).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	B.sign(self, "VIA AD LVDVM", "Ludus Yolu", Vector3(0, 7.5, 43.08), PI, "plaque", 1.1)
 	Interactable.make(self, Vector3(0, 1.2, 44), "Ludus'a dön", _go_ludus, 3.5)
 	# amfitiyatro silueti batıda
 	var theatre := Node3D.new()
@@ -142,7 +142,7 @@ func build() -> void:
 		var a := TAU * k / 16.0
 		B.box(theatre, Vector3(0.35, 4.0, 0.35), Vector3(sin(a) * 34.2, 21.0, cos(a) * 34.2), B.color_mat(Color(0.45, 0.33, 0.22)), false)
 	B.box(self, Vector3(1.2, 6, 10), Vector3(-58, 3, 0), stone)
-	B.label3d(self, "AMPHITHEATRVM", Vector3(-57.2, 6.6, 0), 48, Color(1, 0.85, 0.6))
+	B.sign(self, "AMPHITHEATRVM", "Arena", Vector3(-57.38, 4.4, 0), PI * 0.5, "plaque", 1.2)
 	var ag := spawn_actor(self, Actor, "guard", "Arena Nöbetçisi", Vector3(-55.5, 0, 3), -PI * 0.5, Color.WHITE, "arena_guard")
 	ag.add_talk("Arena nöbetçisiyle konuş", func(_b): hud.dialog("Arena Nöbetçisi", Lines.ARENA_GUARD, []))
 	B.box(self, Vector3(6, 0.04, 40), Vector3(-40, -0.005, 0), cobble, false)

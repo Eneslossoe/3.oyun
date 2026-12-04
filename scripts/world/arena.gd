@@ -256,9 +256,7 @@ func _gate(pos: Vector3, rot: float, label: String) -> Node3D:
 	blocker.add_child(cs)
 	blocker.position = Vector3(0.7, 2, 0)
 	g.add_child(blocker)
-	var lbl := B.label3d(g, label.to_upper(), Vector3(-0.1, 4.6, 0), 40, Color(0.95, 0.85, 0.6))
-	lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	lbl.rotation.y = -PI * 0.5
+	B.sign(g, label.to_upper(), "", Vector3(-0.05, 4.0, 0), -PI * 0.5, "plaque", 0.9)
 	B.fire(g, Vector3(-0.3, 3.3, 2.9), 0.6)
 	B.fire(g, Vector3(-0.3, 3.3, -2.9), 0.6)
 	return g
@@ -280,7 +278,7 @@ func _pulvinar() -> void:
 	ed.body.play("sit")
 	for x in [-3.5, 3.5]:
 		spawn_actor(base, Actor, "guard", "", base.global_position + Vector3(x, 1.6, 0.6), 0.0, Color.WHITE, "eguard%d" % int(x))
-	B.label3d(self, "PVLVINAR", Vector3(0, PODIUM_H + 7.0, z - 1.0), 44, Color(1, 0.85, 0.5))
+	B.sign(base, "PVLVINAR", "Prokonsül Locası", Vector3(0, 0.95, 1.6), 0.0, "plaque", 0.8)
 
 func _velarium(a: float, b: float) -> void:
 	var wood := B.mat("wood", 0.5)

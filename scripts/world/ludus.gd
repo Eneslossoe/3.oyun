@@ -50,7 +50,7 @@ func build() -> void:
 	B.box(self, Vector3(1.6, 6.5, 1.8), Vector3(-3.8, 3.25, 30.5), wall)
 	B.box(self, Vector3(1.6, 6.5, 1.8), Vector3(3.8, 3.25, 30.5), wall)
 	B.box(self, Vector3(9.2, 1.2, 1.9), Vector3(0, 6.9, 30.5), wall, false)
-	B.label3d(self, "LVDVS KALLISTRATI", Vector3(0, 6.9, 31.5), 64, Color(0.25, 0.12, 0.05)).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	B.sign(self, "LVDVS KALLISTRATI", "Kallistratos'un Gladyatör Okulu", Vector3(0, 6.9, 31.47), 0.0, "plaque", 1.5)
 	var dl := B.box(self, Vector3(0.2, 5.0, 3.0), Vector3(-4.6, 2.5, 28.2), wood)
 	dl.rotation.y = 0.3
 	var dr := B.box(self, Vector3(0.2, 5.0, 3.0), Vector3(4.6, 2.5, 28.2), wood)
@@ -79,7 +79,7 @@ func build() -> void:
 		var pt := PalusTarget.new()
 		add_child(pt)
 		pt.position = Vector3(-16, 0, z)
-	B.label3d(self, "PALVS", Vector3(-16, 2.6, -11), 40)
+	B.sign(self, "PALVS", "İdman Direkleri", Vector3(-13.6, 0, -11.2), B.face_yaw(Vector3(-13.6, 0, -11.2), Vector3(0, 0, 2)))
 	var gp := GreatPole.new()
 	add_child(gp)
 	gp.position = Vector3(11, 0, -6)
@@ -115,7 +115,8 @@ func build() -> void:
 		B.box(self, Vector3(0.4, 3.4, 9), Vector3(x0 + cell_w * i, 1.7, -25.5), plaster)
 	var rc := B.box(self, Vector3(cell_w * n_cells + 0.6, 0.3, 10), Vector3(x0 + cell_w * n_cells * 0.5, 3.6, -25.5), roof, false)
 	rc.rotation.x = deg_to_rad(4)
-	B.label3d(self, "CELLAE", Vector3(x0 + cell_w * n_cells * 0.5, 3.9, -20.6), 40)
+	B.sign(self, "CELLAE", "Koğuşlar", Vector3(x0 + cell_w * 3.0, 2.0, -20.76), 0.0, "wall")
+	B.sign(self, "TVVS LECTVS", "Senin Hücren", Vector3(x0 + cell_w * (n_cells - 0.5), 2.98, -20.76), 0.0, "wall", 0.7)
 	# oyuncunun yatağı (doğudaki ilk koğuş: son hücre)
 	var my_cell := n_cells - 1
 	var bed_pos: Vector3 = points["cell%d" % my_cell] + Vector3(0, 0, -2.8)
@@ -140,7 +141,7 @@ func build() -> void:
 	B.prop(self, "table", Vector3(29.5, 0, -11.5), PI * 0.5, 0.8)
 	B.prop(self, "amphorae", Vector3(34.6, 0, -12.6), -PI * 0.5)
 	B.prop(self, "crates", Vector3(34.4, 0, -3.6))
-	B.label3d(self, "CVLINA", Vector3(26.5, 4.6, -8), 40)
+	B.sign(self, "CVLINA", "Mutfak", Vector3(24.8, 0, -12.6), B.face_yaw(Vector3(24.8, 0, -12.6), Vector3(0, 0, -6)))
 	Interactable.make(self, Vector3(32.2, 1.0, -8), "Kazandan yemek al (puls)", _use_kitchen, 2.6)
 	points["kitchen_stand"] = Vector3(27, 0, -6)
 	points["cook"] = Vector3(31.5, 0, -6.5)
@@ -153,17 +154,20 @@ func build() -> void:
 	points["seats"] = seats
 	B.prop(self, "well", Vector3(26, 0, 12))
 	Interactable.make(self, Vector3(26, 1.0, 12), "Kuyudan su iç", _use_well, 2.2)
-	B.label3d(self, "PVTEVS", Vector3(26, 2.6, 12), 36)
+	B.sign(self, "PVTEVS", "Kuyu", Vector3(24.4, 0, 13.6), B.face_yaw(Vector3(24.4, 0, 13.6), Vector3(0, 0, 4)), "post", 0.8)
 
 	# --- tuvalet (forica)
 	B.box(self, Vector3(8, 3, 0.4), Vector3(31.5, 1.5, 15), plaster)
-	B.box(self, Vector3(0.4, 3, 6), Vector3(27.7, 1.5, 18), plaster)
-	B.box(self, Vector3(0.4, 3, 2.2), Vector3(27.7, 1.5, 15.9), plaster)
+	# batı duvarı: kapı boşluğu z 16.2..17.6
+	B.box(self, Vector3(0.4, 3, 1.2), Vector3(27.7, 1.5, 15.6), plaster)
+	B.box(self, Vector3(0.4, 3, 3.4), Vector3(27.7, 1.5, 19.3), plaster)
+	B.box(self, Vector3(0.4, 0.6, 1.4), Vector3(27.7, 2.7, 16.9), plaster, false)
+	B.box(self, Vector3(8.3, 3, 0.4), Vector3(31.85, 1.5, 21.0), plaster)
 	B.prop(self, "latrine", Vector3(33.2, 0, 18), -PI * 0.5)
 	var rl := B.box(self, Vector3(8.6, 0.25, 6.8), Vector3(31.8, 3.15, 18), roof, false)
 	rl.rotation.x = deg_to_rad(4)
 	Interactable.make(self, Vector3(32, 0.8, 18), "Tuvaleti kullan", _use_latrine, 2.8)
-	B.label3d(self, "FORICA", Vector3(31.5, 3.6, 14.6), 36)
+	B.sign(self, "FORICA", "Tuvalet", Vector3(27.47, 2.05, 19.4), -PI * 0.5, "wall")
 
 	# --- ahır (güneydoğu)
 	for fx in range(18, 35, 3):
@@ -176,14 +180,14 @@ func build() -> void:
 		B.prop(self, "horse", Vector3(hx, 0, 26), 0.0)
 		Interactable.make(self, Vector3(hx, 1.2, 23.5), "Atı tımarla", _use_horse, 2.4)
 	B.prop(self, "crates", Vector3(33.5, 0, 28))
-	B.label3d(self, "STABVLVM", Vector3(26, 3.9, 21.6), 36)
+	B.sign(self, "STABVLVM", "Ahır", Vector3(17.2, 0, 20.6), B.face_yaw(Vector3(17.2, 0, 20.6), Vector3(0, 0, 4)))
 	points["stable"] = Vector3(25, 0, 20)
 
 	# --- değirmen
 	mill_wheel = B.prop(self, "mill", Vector3(9, 0, 24.5))
 	Interactable.make(self, Vector3(9, 1.0, 22.2), "Değirmeni çevir", _use_mill, 2.8)
 	points["mill"] = Vector3(9, 0, 24.5)
-	B.label3d(self, "MOLA", Vector3(9, 3.2, 24.5), 36)
+	B.sign(self, "MOLA", "Değirmen", Vector3(12.2, 0, 21.4), B.face_yaw(Vector3(12.2, 0, 21.4), Vector3(0, 0, 4)), "post", 0.85)
 
 	# --- sunak (Nemesis)
 	B.box(self, Vector3(4, 0.5, 3), Vector3(-10, 0.25, 26.5), B.mat("marble_floor", 0.5))
@@ -206,7 +210,7 @@ func build() -> void:
 		st.position = sp + Vector3(0, sm.radius * 0.7, 0)
 		add_child(st)
 		Interactable.make(self, sp + Vector3(0, 0.6, 0), "Taş kaldır (%d kg)" % (40 + i * 25), _use_stone.bind(i), 1.8)
-	B.label3d(self, "LAPIDES", Vector3(-23, 2.2, 23), 36)
+	B.sign(self, "LAPIDES", "Kaldırma Taşları", Vector3(-28.6, 0, 21.0), B.face_yaw(Vector3(-28.6, 0, 21.0), Vector3(0, 0, 4)), "post", 0.85)
 
 	# --- silahhane (batı)
 	B.box(self, Vector3(9, 4, 0.4), Vector3(-31, 2, -14), plaster)
@@ -216,7 +220,7 @@ func build() -> void:
 	B.prop(self, "weaponrack", Vector3(-35.2, 0, -8.5), PI * 0.5)
 	B.prop(self, "armorstand", Vector3(-34.5, 0, -12), PI * 0.5)
 	B.prop(self, "armorstand", Vector3(-34.5, 0, -5), PI * 0.5)
-	B.label3d(self, "ARMAMENTARIVM", Vector3(-26.5, 4.6, -8.5), 36)
+	B.sign(self, "ARMAMENTARIVM", "Silahhane", Vector3(-25.2, 0, -13.0), B.face_yaw(Vector3(-25.2, 0, -13.0), Vector3(0, 0, -6)), "post", 0.85)
 	points["armorer"] = Vector3(-32, 0, -8.5)
 
 	# --- revir (valetudinarium)
@@ -228,7 +232,7 @@ func build() -> void:
 	B.prop(self, "bed", Vector3(-34, 0, 8.5), PI * 0.5, 0.95)
 	B.prop(self, "table", Vector3(-30.5, 0, 9.5), 0.0, 0.6)
 	B.prop(self, "amphorae", Vector3(-35, 0, 5.5), PI * 0.5, 0.7)
-	B.label3d(self, "VALETVDINARIVM", Vector3(-26.5, 4.6, 5.5), 32)
+	B.sign(self, "VALETVDINARIVM", "Revir", Vector3(-25.2, 0, 10.2), B.face_yaw(Vector3(-25.2, 0, 10.2), Vector3(0, 0, 4)), "post", 0.85)
 	points["medicus"] = Vector3(-31.5, 0, 5.5)
 	spawns["medicus"] = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-33.2, 0.1, 2.5))
 	spawns["gate"] = Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, 0.1, 26))

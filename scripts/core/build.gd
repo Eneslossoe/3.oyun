@@ -305,6 +305,74 @@ static func label3d(parent: Node, text: String, pos: Vector3, size: int = 48, c:
 	parent.add_child(l)
 	return l
 
+## Tabela: başlık (Latince) + alt yazı (Türkçe).
+## mode: "post" = iki direkli, çift yüzlü ahşap tabela; "wall" = duvara asılı ahşap levha;
+## "plaque" = duvara gömülü mermer kitabe (kırmızı boyalı harfler). Ön yüz yerel +Z yönüne bakar.
+static func sign(parent: Node, title: String, sub: String, pos: Vector3, yaw: float, mode: String = "post", k: float = 1.0) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	parent.add_child(root)
+	var tf: Font = UIK.title_font()
+	var bf: Font = UIK.body_font()
+	var px := 0.0042 * k
+	var tw := tf.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * px
+	var sw := bf.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x * px if sub != "" else 0.0
+	var w := maxf(tw, sw) + 0.34 * k
+	var h := (0.62 if sub != "" else 0.42) * k
+	var plaque := mode == "plaque"
+	var cy := 1.85 if mode == "post" else 0.0
+	var board_m: Material = mat("marble", 0.6) if plaque else mat("wood", 0.6, Color(0.5, 0.33, 0.2))
+	var frame_m: Material = mat("marble", 0.6, Color(0.8, 0.78, 0.72)) if plaque else color_mat(Color(0.22, 0.14, 0.08), 0.8)
+	var depth := 0.06
+	box(root, Vector3(w, h, depth), Vector3(0, cy, 0), board_m, false)
+	# çerçeve
+	var fz := depth * 0.5 + 0.012
+	box(root, Vector3(w + 0.06, 0.05, depth + 0.03), Vector3(0, cy + h * 0.5, 0), frame_m, false)
+	box(root, Vector3(w + 0.06, 0.05, depth + 0.03), Vector3(0, cy - h * 0.5, 0), frame_m, false)
+	box(root, Vector3(0.05, h, depth + 0.03), Vector3(-w * 0.5, cy, 0), frame_m, false)
+	box(root, Vector3(0.05, h, depth + 0.03), Vector3(w * 0.5, cy, 0), frame_m, false)
+	if mode == "post":
+		var post_m := color_mat(Color(0.3, 0.2, 0.12), 0.85)
+		var top := cy + h * 0.5 + 0.08
+		for sx in [-w * 0.5 - 0.04, w * 0.5 + 0.04]:
+			cyl(root, 0.06, top, Vector3(sx, top * 0.5, 0), post_m, true, 8)
+	var txt_c := Color(0.42, 0.08, 0.05) if plaque else Color(0.98, 0.86, 0.55)
+	var sides := [1.0, -1.0] if mode == "post" else [1.0]
+	for sd in sides:
+		var holder := Node3D.new()
+		holder.rotation.y = 0.0 if sd > 0.0 else PI
+		holder.position.y = cy
+		root.add_child(holder)
+		var lt := _sign_text(title, tf, 64, px, txt_c, plaque)
+		lt.position = Vector3(0, 0.09 * k if sub != "" else 0.0, fz)
+		holder.add_child(lt)
+		if sub != "":
+			var ls := _sign_text(sub, bf, 40, px, txt_c.lerp(Color(0.9, 0.9, 0.85) if not plaque else Color(0.2, 0.1, 0.05), 0.25), plaque)
+			ls.position = Vector3(0, -0.14 * k, fz)
+			holder.add_child(ls)
+	return root
+
+static func _sign_text(t: String, f: Font, size: int, px: float, c: Color, plaque: bool) -> Label3D:
+	var l := Label3D.new()
+	l.text = t
+	l.font = f
+	l.font_size = size
+	l.pixel_size = px
+	l.modulate = c
+	l.outline_size = 0 if plaque else 6
+	l.outline_modulate = Color(0.12, 0.07, 0.03, 0.9)
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.double_sided = false
+	l.shaded = true
+	l.no_depth_test = false
+	return l
+
+## pos'tan hedef noktaya bakan yaw (tabelanın ön yüzü +Z).
+static func face_yaw(pos: Vector3, target: Vector3) -> float:
+	var d := target - pos
+	return atan2(d.x, d.z)
+
 ## Gökyüzü + güneş + ortam
 static var _sky_shader: Shader
 

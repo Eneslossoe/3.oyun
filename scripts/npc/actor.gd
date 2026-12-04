@@ -81,6 +81,10 @@ func setup_actor(model_id: String, dname: String, tint: Color = Color.WHITE, hei
 	_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_bubble.position.y = 2.45 * height_mul
 	_bubble.visibility_range_end = 16.0
+	# konuşma balonu duvar/çatı içine gömülmesin: her zaman üstte çizilir
+	_bubble.no_depth_test = true
+	_bubble.render_priority = 10
+	_bubble.outline_render_priority = 9
 	_bubble.visible = false
 	add_child(_bubble)
 	_last_pos = global_position if is_inside_tree() else position
