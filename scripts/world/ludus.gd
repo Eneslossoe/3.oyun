@@ -945,7 +945,9 @@ func _spar_won(fname: String) -> void:
 	Game.add_xp(22 + int(Game.p["level"]) * 3, "İdman zaferi: " + fname)
 	Game.train_stat("tec", 1.0)
 	hud.big_message("ZAFER", "%s pes etti!" % fname, 2.5)
-	Sfx.play("cheer_small", -4.0)
+	# okul arkadaşları (birkaç kişi) bağırır, alkışlar
+	Sfx.play("crowd_shout", -6.0)
+	Sfx.play("applause", -14.0)
 	if doctore and player and doctore.global_position.distance_to(player.global_position) < 20.0:
 		Game.say("Doktore", Lines.DOCTORE_PRAISE[randi() % Lines.DOCTORE_PRAISE.size()], 4.0)
 		Game.add_trust(1)

@@ -542,6 +542,7 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 					Sfx.play("swing_fist" if vm.unarmed else "swing", -2.0)
 			if _master_t < 0.0:
 				hud.combat_text("MÜKEMMEL SAVUNMA!", Color(1, 0.95, 0.5))
+			_hit_event("parried", heavy)
 			return "parried"
 		var through := dmg * (1.0 - Game.block_factor()) * (1.6 if heavy else 1.0)
 		var cost := dmg * (1.4 if heavy else 0.9)
@@ -560,6 +561,7 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 			Sfx.play("guard_break", 0.0)
 			hud.toast("Gardın kırıldı!", Color(1, 0.5, 0.3))
 		_apply_damage(through * (1.0 - Game.damage_reduction()) * (0.9 if Game.has_perk("tas") else 1.0), lethal)
+		_hit_event("blocked", heavy)
 		return "blocked"
 	var real := dmg * (1.0 - Game.damage_reduction()) * (0.9 if Game.has_perk("tas") else 1.0)
 	_apply_damage(real, lethal)
@@ -572,7 +574,13 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 	Sfx.play("hurt", -2.0)
 	Sfx.play("flesh_hit", -2.0)
 	hud.damage_flash(0.45 if heavy else 0.3)
+	_hit_event("hit", heavy)
 	return "hit"
+
+## Dünyaya (arena: kalabalık tepkisi) oyuncunun aldığı darbeyi bildir.
+func _hit_event(res: String, heavy: bool) -> void:
+	if world and world.has_method("on_player_hit"):
+		world.on_player_hit(self, res, heavy)
 
 ## Darbenin geldiği yerdeki saldırgan (ustaca vuruşun hedefi).
 func _attacker_at(pos: Vector3) -> Node3D:

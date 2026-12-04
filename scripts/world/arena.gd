@@ -10,6 +10,7 @@ const STEP_D := 0.85
 const STEP_H := 0.5
 
 var crowd: Crowd
+var crowd_audio: CrowdAudio
 var mode := "exhibition"
 var tour: Dictionary = {}
 var round_i := 0
@@ -101,6 +102,11 @@ func build() -> void:
 	crowd = Crowd.new()
 	add_child(crowd)
 	_populate_crowd()
+	# kalabalığın sesi: tribün yarı eksenleri (ıslık/bağırış tribünün rastgele noktalarından)
+	crowd_audio = CrowdAudio.new()
+	crowd_audio.ra = A0 + 4.0
+	crowd_audio.rb = B0 + 4.0
+	add_child(crowd_audio)
 	# doğum noktaları
 	spawns["default"] = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(A0 - 2.5, 0.1, 0))
 	_exit_gate = Interactable.make(self, Vector3(A0 - 0.5, 1.2, 0), "Ludus'a dön", _leave, 3.0)
@@ -361,8 +367,8 @@ func _populate_crowd() -> void:
 
 # ------------------------------------------------------------------ akış
 func after_spawn() -> void:
-	Sfx.play_music("arena", 2.0, -9.0)
-	Sfx.amb("crowd", -6.0, 2.0)
+	Sfx.play_music("arena", 2.0, -12.0)
+	Sfx.stop_amb("crowd", 1.0)
 	Sfx.stop_amb("day", 1.0)
 	Sfx.stop_amb("market", 1.0)
 	_st = 3.0
@@ -370,6 +376,8 @@ func after_spawn() -> void:
 	hud.set_objective(("%s — Tur 1/%d" % [tour["tr"], rounds]) if mode == "tournament" else "Gösteri dövüşü")
 	_refresh_goals()
 	crowd.cheer(0.8)
+	crowd_audio.bump(0.3)
+	crowd_audio.play("cheer", -5.0)
 	Sfx.play("horn", 0.0)
 
 func _process(delta: float) -> void:
@@ -377,9 +385,10 @@ func _process(delta: float) -> void:
 	_crowd_t -= delta
 	if _crowd_t <= 0.0:
 		_crowd_t = randf_range(4.0, 9.0)
-		Sfx.play("crowd_shout", -10.0, 0.2)
 		if randf() < 0.15:
 			crowd.do_wave(5.0)
+	if crowd_audio:
+		crowd_audio.calm = 0.45 if _clock_on else 0.25
 	if _clock_on:
 		_round_t = maxf(0.0, _round_t - delta)
 		var sec := int(ceil(_round_t))
@@ -550,26 +559,36 @@ func _refresh_goals() -> void:
 func on_player_combo(_p: Node) -> void:
 	_combos += 1
 	crowd.cheer(0.8)
-	Sfx.play("cheer", -4.0, 0.1)
+	crowd_audio.react("combo")
 	_refresh_goals()
 
 func on_player_master_strike(_p: Node, _res: String) -> void:
 	_masters += 1
 	crowd.cheer(1.0)
-	Sfx.play("crowd_roar", -4.0)
+	crowd_audio.react("master")
 	_refresh_goals()
 
 func _on_enemy_defeated(_f: Fighter) -> void:
 	crowd.cheer(1.0)
-	Sfx.play("crowd_roar", 0.0)
+	crowd_audio.react("enemy_down")
 
 func on_npc_hit_by_player(_a: Actor, res: String, _peer: int) -> void:
 	if res == "hit":
 		crowd.cheer(0.55)
-		if randf() < 0.4:
-			Sfx.play("cheer", -6.0, 0.15)
+		crowd_audio.react("hit")
+	elif res in ["blocked", "parried"]:
+		crowd_audio.react("blocked")
 	elif res == "dead":
 		crowd.cheer(1.0)
+
+## Oyuncu darbe aldı (player.gd): kalabalık "Oooh!" der, savunmayı alkışlar.
+func on_player_hit(_p: Node, res: String, heavy: bool) -> void:
+	if res == "hit":
+		crowd_audio.react("player_hurt" if heavy or randf() < 0.4 else "blocked")
+	elif res == "parried":
+		crowd_audio.react("hit")
+	else:
+		crowd_audio.react("blocked")
 
 func on_event(kind: String, args: Array) -> void:
 	match kind:
@@ -577,6 +596,7 @@ func on_event(kind: String, args: Array) -> void:
 			Game.say("Praeco (Sunucu)", args[0], args[1])
 			Sfx.play("horn_short", -4.0)
 			crowd.cheer(0.7)
+			crowd_audio.react("announce")
 		"fight_start":
 			round_i = args[0]
 			_round_t = ROUND_TIME
@@ -585,6 +605,7 @@ func on_event(kind: String, args: Array) -> void:
 			Game.combat_hint()
 			Sfx.play("horn", 0.0)
 			crowd.cheer(0.9)
+			crowd_audio.react("fight_start")
 		"timeout":
 			_clock_on = false
 			if args[0]:
@@ -610,7 +631,7 @@ func on_event(kind: String, args: Array) -> void:
 			hud.big_message("ZAFER!", "Halk adını haykırıyor!", 3.0)
 			crowd.cheer(1.0)
 			crowd.do_wave(6.0)
-			Sfx.play("crowd_roar", 0.0)
+			crowd_audio.react("round_won")
 		"victory":
 			_apply_victory()
 		"defeat":
@@ -656,7 +677,7 @@ func _apply_victory() -> void:
 	_refresh_goals()
 	crowd.cheer(1.0)
 	crowd.do_wave(10.0)
-	Sfx.play("crowd_roar", 2.0)
+	crowd_audio.react("victory")
 	Sfx.play_music("victory", 1.0, -6.0)
 	_exit_gate.enabled = true
 	hud.set_objective("Zafer! Doğu kapısından (Porta Triumphalis) Ludus'a dön.")
@@ -673,11 +694,12 @@ func _apply_defeat() -> void:
 	hud.big_message("MISSIO", "Halk başparmağını kaldırdı... Merhamet! Yaşayacaksın.", 6.0)
 	Game.say("Praeco (Sunucu)", "Prokonsül halkın sesini duydu: MISSIO! Yenilen yaşayacak!", 5.0)
 	crowd.cheer(0.7)
+	crowd_audio.react("defeat")
 	Game.p["hp"] = maxf(float(Game.p["hp"]), Game.max_hp() * 0.2)
 
 func on_player_down(_p: Player) -> void:
 	hud.big_message("YERE DÜŞTÜN", "Kalabalık uğulduyor...", 3.0)
-	Sfx.play("crowd_gasp", 0.0)
+	crowd_audio.react("player_down")
 
 func _leave(_by: Node) -> void:
 	Net.travel("res://scenes/ludus.tscn", "arena_return")
