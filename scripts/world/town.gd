@@ -10,7 +10,7 @@ func build() -> void:
 	allow_pvp = false
 	lethal_world = false
 	var marble := B.mat("marble_floor", 0.22)
-	var cobble := B.mat("cobble", 0.3)
+	var cobble := B.mat("cobble", 0.45)
 	var plaster := B.mat("plaster", 0.3)
 	var roof := B.mat("roof_tiles", 0.4)
 	var stone := B.mat("sandstone", 0.35)
@@ -230,7 +230,7 @@ func _build_city() -> Node3D:
 	c.keep_out.append(Rect2(-17, -272, 34, 30))
 	c.add_model("celsus", Vector2(0, -256), PI, Vector2(26, 0), "max")
 	c.keep_out.append(Rect2(-15, 170, 30, 14))
-	c.add_model("city_gate", Vector2(0, 177), 0.0, Vector2(24, 0), "max", 0.02)
+	c.add_gate(Vector2(0, 177), 0.0, 24.0)
 	# küçük, sıkı bir şehir: agoradan Celsus'a ve kapıya kadar
 	c.add_district(Rect2(-250, -262, 500, 512), 0.0, Vector2(34, 26), 6.0, 0.9, 3, Vector2(58, 248))
 	for i in 18:

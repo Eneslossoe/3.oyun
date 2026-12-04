@@ -37,7 +37,7 @@ func build() -> void:
 		mode = "exhibition"
 	rounds = int(tour.get("rounds", 1)) if mode == "tournament" else 1
 
-	var sand := B.mat("sand", 0.22)
+	var sand := B.mat("sand", 0.55)
 	var stone := B.mat("sandstone", 0.3)
 	var marble := B.mat("marble", 0.4)
 	B.ground(self, 600, B.terrain_mat())

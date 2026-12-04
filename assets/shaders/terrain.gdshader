@@ -8,7 +8,7 @@ uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform vec2 center = vec2(0.0);
 uniform float r0 = -1.0; // < 0: kent merkezi yok
 uniform float r1 = 0.0;
-uniform float uv_scale = 0.11;
+uniform float uv_scale = 0.19;
 uniform bool hq = true;
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -25,9 +25,11 @@ void fragment() {
 	float m2 = texture(grass, wpos.xz * 0.0067 + vec2(0.53, 0.29)).g;
 	if (hq) {
 		// ikinci, döndürülmüş ölçek: döşeme deseni kırılır
-		vec2 uv2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * uv * 0.37 + vec2(0.41, 0.77);
+		vec2 uv2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * uv * 0.29 + vec2(0.41, 0.77);
 		g = mix(g, texture(grass, uv2).rgb, 0.4);
 	}
+	// yakında saman telleri fazla sert görünmesin: ortalama renge doğru yumuşat
+	g = mix(g, textureLod(grass, uv, 8.0).rgb, 0.3);
 	g *= mix(0.84, 1.1, m2);
 	vec3 d = texture(dirt, uv * 1.3).rgb;
 	float patch = smoothstep(0.58, 0.78, m1 + (m2 - 0.5) * 0.5);
@@ -42,12 +44,14 @@ void fragment() {
 	col = mix(col, col * vec3(0.52, 0.62, 0.42), hk * 0.8);
 	// dik yamaç: kaya (üç düzlemli izdüşüm)
 	float slope = 1.0 - clamp(wnrm.y, 0.0, 1.0);
-	float rk = smoothstep(0.22, 0.45, slope + (m1 - 0.5) * 0.15) * smoothstep(1.5, 8.0, wpos.y);
+	float rk = smoothstep(0.30, 0.55, slope + (m1 - 0.5) * 0.2) * smoothstep(1.5, 8.0, wpos.y);
 	if (rk > 0.01) {
 		vec3 bw = pow(abs(wnrm), vec3(4.0));
 		bw /= (bw.x + bw.y + bw.z);
-		vec3 r = texture(rock, wpos.zy * 0.045).rgb * bw.x + texture(rock, wpos.xz * 0.045).rgb * bw.y + texture(rock, wpos.xy * 0.045).rgb * bw.z;
-		col = mix(col, r, rk);
+		vec3 r = texture(rock, wpos.zy * 0.07).rgb * bw.x + texture(rock, wpos.xz * 0.07).rgb * bw.y + texture(rock, wpos.xy * 0.07).rgb * bw.z;
+		// sıcak, gölgeli kireçtaşı; yükseklerde makiyle karışık
+		r *= vec3(0.74, 0.69, 0.6) * mix(1.0, 0.8, hk);
+		col = mix(col, r, rk * 0.85);
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.96;

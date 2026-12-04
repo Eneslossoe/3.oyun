@@ -730,6 +730,43 @@ func add_aqueduct(a: Vector2, b: Vector2, deck_a: float, deck_b: float = -1.0, s
 	_roof(Vector3(b.x, ge - 1.0 + tw_h, b.y), 8.0, 8.0, yaw, ROOF_COLORS[0], col, true)
 	_mark(b, 6.0)
 
+## Roma kent kapısı: iki ayak, ortada kemerli geçit, yan yüzlerde pilastrlar, korniş ve attika.
+func add_gate(p: Vector2, yaw: float, W: float = 22.0, D: float = 6.0) -> void:
+	var gy := height(p.x, p.y)
+	var bs := Basis(Vector3.UP, yaw)
+	var X := bs.x
+	var Z := bs.z
+	var p3 := Vector3(p.x, gy, p.y)
+	var col := Color(0.9, 0.84, 0.74)
+	var R := 3.6
+	var ys := 6.2 # kemer başlangıcı
+	var top := 10.2 # kemer üstü / korniş altı
+	var pw := W * 0.5 - R # ayak genişliği
+	for sd: float in [-1.0, 1.0]:
+		var c := p3 + X * sd * (R + pw * 0.5)
+		box("stone", c + Vector3(0, top * 0.5 - 0.5, 0), Vector3(pw, top + 1.0, D), yaw, col * 0.97, false)
+		# kaide
+		box("stone", c + Vector3(0, 0.45, 0), Vector3(pw + 0.5, 1.4, D + 0.5), yaw, col * 0.86, true)
+		# ön ve arka yüzde iki pilastr
+		for f: float in [-1.0, 1.0]:
+			for k: float in [-0.3, 0.3]:
+				var q := c + X * pw * k + Z * f * (D * 0.5 + 0.2)
+				box("stone", q + Vector3(0, top * 0.5 + 0.2, 0), Vector3(0.9, top - 0.6, 0.4), yaw, col, true)
+	# kemerli geçit ve üst dolgu
+	var left := Vector3(p.x, 0, p.y) - X * R
+	_arch(left, X, Z, R, gy + ys, gy + top, D, col)
+	# kemer anahtar taşı
+	box("stone", p3 + Vector3(0, ys + R + 0.15, 0) + Z * (D * 0.5 + 0.05), Vector3(0.9, 1.3, 0.25), yaw, col * 1.04, true)
+	box("stone", p3 + Vector3(0, ys + R + 0.15, 0) - Z * (D * 0.5 + 0.05), Vector3(0.9, 1.3, 0.25), yaw, col * 1.04, true)
+	# korniş ve attika
+	box("stone", p3 + Vector3(0, top + 0.3, 0), Vector3(W + 1.2, 0.6, D + 1.2), yaw, col * 1.02, true)
+	box("stone", p3 + Vector3(0, top + 1.9, 0), Vector3(W - 0.4, 2.6, D - 0.2), yaw, col * 0.95, true)
+	box("stone", p3 + Vector3(0, top + 3.35, 0), Vector3(W + 0.2, 0.35, D + 0.6), yaw, col, true)
+	# yazıt levhası
+	_quadc("dark", p3 + Vector3(0, top + 1.9, 0) + Z * (D * 0.5 - 0.08), Z, X * 4.5, Vector3(0, 0.75, 0), Color(0.55, 0.5, 0.42))
+	_quadc("dark", p3 + Vector3(0, top + 1.9, 0) - Z * (D * 0.5 - 0.08), -Z, X * 4.5, Vector3(0, 0.75, 0), Color(0.55, 0.5, 0.42))
+	_mark(p, W * 0.6)
+
 ## Yarım daire kemer: `left` açıklığın sol alt köşesi, kemer başlangıcı `ys`, üst düz kenar `top_y`.
 func _arch(left: Vector3, X: Vector3, Z: Vector3, R: float, ys: float, top_y: float, depth: float, col: Color) -> void:
 	var segs := 8
@@ -866,7 +903,7 @@ func build(terrain_size: float = 1200.0, cells: int = 96, ground_half: float = 2
 		"roof": _vc(B.mat("roof_tiles", 0.4), true),
 		"stone": _vc(B.mat("sandstone", 0.3)),
 		"marble": _vc(B.mat("marble", 0.4)),
-		"paving": _vc(B.mat("cobble", 0.3)),
+		"paving": _vc(B.mat("cobble", 0.45)),
 		"dark": _vc(B.color_mat(Color.WHITE, 0.9)),
 		"cloth": _vc(B.color_mat(Color.WHITE, 0.9), true),
 	}
@@ -892,54 +929,13 @@ func build(terrain_size: float = 1200.0, cells: int = 96, ground_half: float = 2
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.95, 0.4, 0.95)
 		root.add_child(_multimesh(caps, bm, B.mat("marble", 0.5)))
-	# ağaçlar
-	if not _cyp.is_empty():
-		var cy := CylinderMesh.new()
-		cy.top_radius = 0.05
-		cy.bottom_radius = 0.75
-		cy.height = 9.0
-		cy.radial_segments = 7
-		cy.rings = 2
-		cy.cap_top = false
-		cy.cap_bottom = false
-		var xs := []
-		for x in _cyp:
-			var t: Transform3D = x
-			xs.append(Transform3D(t.basis, t.origin + Vector3(0, 4.3 * t.basis.get_scale().y, 0)))
-		root.add_child(_multimesh(xs, cy, B.color_mat(Color(0.17, 0.25, 0.13), 0.95)))
-	if not _oli.is_empty():
-		var sp := SphereMesh.new()
-		sp.radius = 1.0
-		sp.height = 1.5
-		sp.radial_segments = 8
-		sp.rings = 4
-		var xs2 := []
-		var tr := []
-		for x in _oli:
-			var t: Transform3D = x
-			var s := t.basis.get_scale().x
-			xs2.append(Transform3D(t.basis.scaled(Vector3(2.6, 2.0, 2.6)), t.origin + Vector3(0, 2.6 * s, 0)))
-			tr.append(Transform3D(t.basis.scaled(Vector3(0.25, 1.9, 0.25)), t.origin + Vector3(0, 0.9 * s, 0)))
-		root.add_child(_multimesh(xs2, sp, B.color_mat(Color(0.4, 0.46, 0.32), 0.95)))
-		var tk := CylinderMesh.new()
-		tk.top_radius = 0.6
-		tk.bottom_radius = 0.9
-		tk.height = 1.0
-		tk.radial_segments = 5
-		tk.rings = 1
-		root.add_child(_multimesh(tr, tk, B.color_mat(Color(0.32, 0.26, 0.2), 0.95)))
-	if not _bush.is_empty():
-		var bsm := SphereMesh.new()
-		bsm.radius = 1.0
-		bsm.height = 1.4
-		bsm.radial_segments = 7
-		bsm.rings = 3
-		var xs3 := []
-		for x in _bush:
-			var t: Transform3D = x
-			var s := t.basis.get_scale().x
-			xs3.append(Transform3D(t.basis.scaled(Vector3(2.2, 1.5, 2.2)), t.origin + Vector3(0, 0.7 * s, 0)))
-		root.add_child(_multimesh(xs3, bsm, B.color_mat(Color(0.3, 0.4, 0.2), 0.95)))
+	# ağaçlar: fotoğraf kesitinden çapraz düzlemler (MultiMesh)
+	for pair in [["cypress", _cyp], ["olive", _oli], ["bush", _bush]]:
+		var xs: Array = pair[1]
+		if not xs.is_empty():
+			var mmi := _multimesh(xs, B.tree_mesh(pair[0]), B.tree_mat(pair[0]))
+			mmi.name = "Trees_" + String(pair[0])
+			root.add_child(mmi)
 	# hazır modeller: 150 m'lik bölgelere ayrılmış MultiMesh (görüş dışı bölgeler çizilmez)
 	for id in _models:
 		var info := model_info(id)

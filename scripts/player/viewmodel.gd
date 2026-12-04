@@ -79,8 +79,8 @@ func _ready() -> void:
 	_leather = StandardMaterial3D.new()
 	_leather.albedo_color = Color(0.36, 0.22, 0.12)
 	_leather.roughness = 0.75
-	_leather.albedo_texture = B.tex("wood")
-	_leather.uv1_scale = Vector3(0.6, 2.0, 1.0)
+	_leather.albedo_texture = B.tex("leather")
+	_leather.uv1_scale = Vector3(2.0, 1.0, 1.0)
 	_strap = StandardMaterial3D.new()
 	_strap.albedo_color = Color(0.2, 0.12, 0.07)
 	_strap.roughness = 0.6
@@ -176,6 +176,21 @@ func _arm(parent: Node3D, is_left: bool) -> void:
 	bulge.material_override = _skin
 	parent.add_child(bulge)
 	bulge.visible = om == null
+	if om:
+		# sargı ve kolluk, organik kolun kendi yüzeyinden dışarı itilmiş kabuklardır: kola tam oturur,
+		# hiçbir yerde içine gömülmez ya da havada kalmaz.
+		if is_left:
+			_band(parent, om, -FL + 0.018, -FL + 0.058, 0.0028, _strap)
+		else:
+			# sağ kol: bilekten dirseğe deri kolluk, bilekte ve üzerinde kayışlar
+			_manica = Node3D.new()
+			parent.add_child(_manica)
+			_band(_manica, om, -FL + 0.016, -0.03, 0.0032, _leather)
+			_band(_manica, om, -FL + 0.018, -FL + 0.036, 0.0058, _strap)
+			for i in 4:
+				var z := -FL + 0.075 + i * 0.05
+				_band(_manica, om, z - 0.006, z + 0.006, 0.0058, _strap)
+		return
 	# bilek sargısı
 	var wrap := MeshInstance3D.new()
 	var wm := CylinderMesh.new()
@@ -218,6 +233,64 @@ func _arm(parent: Node3D, is_left: bool) -> void:
 			st.scale = Vector3(1.0, 1.0, 0.83)
 			st.material_override = _strap
 			_manica.add_child(st)
+
+static var _band_cache := {}
+
+## Çokgeni (köşe: [konum, normal]) z düzleminin bir yanında kırpar. sgn=1: z >= zp tutulur.
+static func _clip_z(poly: Array, zp: float, sgn: float) -> Array:
+	var out: Array = []
+	for i in poly.size():
+		var cur: Array = poly[i]
+		var nxt: Array = poly[(i + 1) % poly.size()]
+		var dc: float = (cur[0].z - zp) * sgn
+		var dn: float = (nxt[0].z - zp) * sgn
+		if dc >= 0.0:
+			out.append(cur)
+		if (dc >= 0.0) != (dn >= 0.0):
+			var k := dc / (dc - dn)
+			out.append([(cur[0] as Vector3).lerp(nxt[0], k), (cur[1] as Vector3).lerp(nxt[1], k)])
+	return out
+
+## Kol yüzeyinin z0..z1 arasındaki kısmını normal boyunca `off` kadar dışarı iterek bant (sargı) üretir.
+## Sınırı aşan üçgenlerin köşeleri sınır düzlemine çekilir: bant kenarları düz kesilir.
+func _band(parent: Node3D, src: Mesh, z0: float, z1: float, off: float, m: Material) -> void:
+	var key := "%s|%s|%s|%s" % [src.resource_path, z0, z1, off]
+	if not _band_cache.has(key):
+		var arr := src.surface_get_arrays(0)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for t in range(0, idx.size(), 3):
+			var a := v[idx[t]]
+			var b := v[idx[t + 1]]
+			var c := v[idx[t + 2]]
+			if maxf(a.z, maxf(b.z, c.z)) < z0 or minf(a.z, minf(b.z, c.z)) > z1:
+				continue
+			# üçgeni z0 ve z1 düzlemlerinde kırp (Sutherland-Hodgman): kenar düz ve çıkıntısız
+			var poly: Array = [[a, n[idx[t]]], [b, n[idx[t + 1]]], [c, n[idx[t + 2]]]]
+			poly = _clip_z(poly, z0, 1.0)
+			poly = _clip_z(poly, z1, -1.0)
+			if poly.size() < 3:
+				continue
+			for k in range(1, poly.size() - 1):
+				for q in [poly[0], poly[k], poly[k + 1]]:
+					var p: Vector3 = q[0]
+					var nn: Vector3 = q[1]
+					var radial := Vector3(p.x, p.y, 0.0).normalized()
+					# kenarlarda hafif içe dönüş: yuvarlatılmış bant ağzı
+					var edge := minf(p.z - z0, z1 - p.z)
+					var o := off * clampf(edge / 0.003, 0.55, 1.0)
+					st.set_normal(nn.normalized())
+					st.set_uv(Vector2(atan2(p.y, p.x) / TAU + 0.5, p.z * 6.0))
+					st.add_vertex(p + radial * o)
+		_band_cache[key] = st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _band_cache[key]
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 ## Silah/kalkan modellerini Game.p'deki teçhizata göre yeniden kur; el pozlarını ayarla.
 func refresh_gear() -> void:

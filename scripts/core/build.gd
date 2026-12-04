@@ -229,7 +229,83 @@ static func ground(parent: Node, size: float, m: Material, y: float = 0.0) -> vo
 	parent.add_child(sb)
 
 ## Meshy objesi yerleştir (boyut normalize, tabanı y=0, isteğe bağlı çarpışma)
+## Fotoğraf kesitinden çapraz düzlemli ağaçlar:
+## [yükseklik m, en/boy, gövde dibinin x oranı, düzlem sayısı, taç merkezi oranı, renk çarpanı, gövde yarıçapı]
+const TREES := {
+	"olive": [5.0, 0.841, 0.585, 3, 0.62, Color(1.12, 1.12, 1.02), 0.22],
+	"cypress": [8.5, 0.183, 0.524, 2, 0.45, Color(1.05, 1.08, 1.0), 0.3],
+	"bush": [1.7, 1.807, 0.515, 3, 0.4, Color(1.08, 1.08, 1.0), 0.0],
+}
+static var _tree_meshes := {}
+static var _tree_mats := {}
+
+static func tree_mesh(kind: String) -> ArrayMesh:
+	if _tree_meshes.has(kind):
+		return _tree_meshes[kind]
+	var t: Array = TREES[kind]
+	var h: float = t[0]
+	var w: float = h * float(t[1])
+	var tc: float = t[2]
+	var n: int = t[3]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n:
+		var a := PI * i / n + 0.3
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var y0 := -0.1
+		var p := [d * (-w * tc) + Vector3(0, y0, 0), d * (w * (1.0 - tc)) + Vector3(0, y0, 0),
+			d * (w * (1.0 - tc)) + Vector3(0, h, 0), d * (-w * tc) + Vector3(0, h, 0)]
+		var uv := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(Vector3(-d.z, 0.0, d.x))
+			st.set_uv(uv[k])
+			st.add_vertex(p[k])
+	var m := st.commit()
+	_tree_meshes[kind] = m
+	return m
+
+static func tree_mat(kind: String) -> ShaderMaterial:
+	if _tree_mats.has(kind):
+		return _tree_mats[kind]
+	var t: Array = TREES[kind]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/foliage.gdshader")
+	m.set_shader_parameter("tex", load("res://assets/textures/trees/%s.png" % kind))
+	m.set_shader_parameter("height", float(t[0]))
+	m.set_shader_parameter("crown", float(t[4]))
+	var c: Color = t[5]
+	m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("sway", 0.012 if kind == "cypress" else 0.02)
+	_tree_mats[kind] = m
+	return m
+
+## Tek ağaç (avlu, bahçe): çapraz düzlemler + gövde çarpışması.
+static func tree(parent: Node, kind: String, pos: Vector3, rot_y: float = 0.0, scale_mul: float = 1.0, collide: String = "") -> Node3D:
+	var mi := MeshInstance3D.new()
+	mi.name = kind.capitalize()
+	mi.mesh = tree_mesh(kind)
+	mi.material_override = tree_mat(kind)
+	mi.position = pos
+	mi.rotation.y = rot_y
+	mi.scale = Vector3.ONE * scale_mul
+	parent.add_child(mi)
+	var r: float = TREES[kind][6]
+	if collide != "none" and r > 0.0:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var cy := CylinderShape3D.new()
+		cy.radius = r
+		cy.height = 2.5
+		cs.shape = cy
+		cs.position.y = 1.25
+		sb.add_child(cs)
+		mi.add_child(sb)
+	mi.set_meta("size", Vector3(1, float(TREES[kind][0]), 1) * scale_mul)
+	return mi
+
 static func prop(parent: Node, id: String, pos: Vector3, rot_y: float = 0.0, scale_mul: float = 1.0, collide_override: String = "") -> Node3D:
+	if TREES.has(id):
+		return tree(parent, id, pos, rot_y, scale_mul, collide_override)
 	var root := Node3D.new()
 	root.name = id.capitalize().replace(" ", "")
 	root.position = pos
@@ -509,6 +585,11 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	if Game.quality() >= 2:
 		env.glow_enabled = true
 		env.glow_intensity = 0.5
+	# renk düzenleme: Akdeniz güneşinde aşırı turuncu/doygun görünmesin
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.86
+	env.adjustment_contrast = 1.06
+	env.adjustment_brightness = 0.98
 	we.environment = env
 	parent.add_child(we)
 	var sun := DirectionalLight3D.new()

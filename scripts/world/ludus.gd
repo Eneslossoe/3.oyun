@@ -22,13 +22,13 @@ var _amb_phase := ""
 func build() -> void:
 	allow_pvp = true
 	lethal_world = false
-	var sand := B.mat("sand", 0.25)
+	var sand := B.mat("sand", 0.6)
 	var dirt := B.mat("dirt", 0.2)
 	var wall := B.mat("sandstone", 0.35)
 	var plaster := B.mat("plaster", 0.3)
 	var roof := B.mat("roof_tiles", 0.4)
 	var wood := B.mat("wood", 0.6)
-	var cobble := B.mat("cobble", 0.3)
+	var cobble := B.mat("cobble", 0.45)
 
 	# --- zemin
 	B.ground(self, 520, B.terrain_mat())
@@ -357,9 +357,9 @@ func _build_city() -> Node3D:
 	c.keep_out.append(Rect2(-17, 199, 34, 30))
 	c.add_model("celsus", Vector2(0, 214), 0.0, Vector2(26, 0), "max")
 	c.keep_out.append(Rect2(-15, 102, 30, 14))
-	c.add_model("city_gate", Vector2(0, 110), 0.0, Vector2(24, 0), "max", 0.02)
+	c.add_gate(Vector2(0, 110), 0.0, 24.0)
 	c.keep_out.append(Rect2(-254, 184, 22, 24))
-	c.add_model("city_gate", Vector2(-243, 196), PI * 0.5, Vector2(22, 0), "max", 0.02)
+	c.add_gate(Vector2(-243, 196), PI * 0.5, 22.0)
 	c.add_colonnade(Vector2(-235, 196), Vector2(18, 196), 11.0)
 	c.add_colonnade(Vector2(0, 118), Vector2(0, 188), 9.0)
 	c.add_district(Rect2(-240, 108, 238, 200), 0.0)

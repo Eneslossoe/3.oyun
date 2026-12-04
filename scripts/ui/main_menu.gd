@@ -42,7 +42,7 @@ func _build_scene() -> void:
 	env.ambient_light_energy = 0.5
 	env.fog_light_color = Color(0.6, 0.35, 0.25)
 	env.fog_density = 0.01
-	B.ground(self, 200, B.mat("sand", 0.25))
+	B.ground(self, 200, B.mat("sand", 0.6))
 	var wall := B.mat("sandstone", 0.35)
 	B.box(self, Vector3(40, 5, 1), Vector3(0, 2.5, -12), wall)
 	for i in 7:
