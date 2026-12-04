@@ -127,6 +127,7 @@ func build() -> void:
 	# oyuncunun yatağı (doğudaki ilk koğuş: son hücre)
 	var my_cell := n_cells - 1
 	var bed_pos: Vector3 = points["cell%d" % my_cell] + Vector3(0, 0, -2.8)
+	points["bed"] = bed_pos
 	Interactable.make(self, bed_pos + Vector3(0, 0.6, 0), "Yatağın: Uyu / Dinlen", _use_bed, 2.2)
 	spawns["default"] = Transform3D(Basis(Vector3.UP, 0.0), points["cell%d" % my_cell] + Vector3(0, 0.1, -0.5))
 	spawns["cell"] = spawns["default"]
@@ -529,6 +530,64 @@ func _refresh_objective() -> void:
 	if Game.gift_pending() != "":
 		t = "Doktore seni çağırıyor! Kürsüye git ve onunla konuş.\n" + t
 	hud.set_objective(t)
+	hud.set_waypoints(_objective_marks(ph))
+
+## Hedef işaretleri: önce ana hedef (Doktore çağrısı, içtima, yemek, yatak), sonra bitmemiş
+## görevlerin yerleri ve sıkışan ihtiyaçlar (tuvalet, mutfak).
+func _objective_marks(ph: String) -> Array:
+	var m: Array = []
+	if Game.gift_pending() != "" and doctore:
+		m.append({"target": doctore, "text": "Doktore", "icon": "helmet"})
+	if Game.is_tournament_day() and int(Game.p["level"]) >= 3 and lanista and int(Game.p.get("tournament_day", -1)) != int(Game.p["day"]) and ph not in ["night", "dawn", "rollcall"]:
+		m.append({"target": lanista, "text": "Lanista — turnuva", "icon": "coin"})
+	match ph:
+		"dawn", "rollcall":
+			if not Game.rollcall_done_today:
+				m.append({"target": Vector3(0, 0, -7.2), "text": "İçtima yeri", "icon": "helmet", "h": 0.6})
+		"training", "work":
+			for tk in Game.p.get("tasks", []):
+				if not tk["done"]:
+					var st := _task_mark(String(tk["id"]))
+					if not st.is_empty():
+						m.append(st)
+		"meal", "supper":
+			if _ate_meal != "%d_%s" % [int(Game.p["day"]), ph]:
+				m.append({"target": Vector3(32.2, 0, -8), "text": "Mutfak — yemek", "icon": "hunger"})
+		"free", "night":
+			if points.has("bed"):
+				m.append({"target": points["bed"], "text": "Yatağın", "icon": "energy", "h": 0.9})
+	if float(Game.p.get("bladder", 0.0)) >= 75.0:
+		m.append({"target": Vector3(32, 0, 18), "text": "Tuvalet", "icon": "bladder"})
+	if float(Game.p.get("hunger", 100.0)) <= 25.0 and ph not in ["meal", "supper"]:
+		m.append({"target": Vector3(32.2, 0, -8), "text": "Mutfak", "icon": "hunger"})
+	return m
+
+func _task_mark(id: String) -> Dictionary:
+	match id:
+		"palus":
+			return {"target": Vector3(-15.2, 0, -3), "text": "Palus", "icon": "attack", "h": 2.4}
+		"pole":
+			return {"target": Vector3(11, 0, -6), "text": "Dönen direk", "icon": "dodge", "h": 2.8}
+		"mill":
+			return {"target": Vector3(9, 0, 22.2), "text": "Değirmen", "icon": "stamina", "h": 2.2}
+		"horses":
+			return {"target": Vector3(25, 0, 23.5), "text": "Ahır", "icon": "interact", "h": 2.3}
+		"stone":
+			return {"target": Vector3(-23, 0, 23), "text": "Kaldırma taşları", "icon": "heavy", "h": 1.6}
+		"spar":
+			# en yakın uyanık okul arkadaşı
+			var best: Node3D = null
+			var bd := INF
+			for c in comrades:
+				if not is_instance_valid(c) or String(c.routine) == "sleep" or String(c.state) in ["yielded", "dead"]:
+					continue
+				var d: float = c.global_position.distance_to(player.global_position) if player else 0.0
+				if d < bd:
+					bd = d
+					best = c
+			if best:
+				return {"target": best, "text": "İdman dövüşü: %s" % best.display_name, "icon": "block"}
+	return {}
 
 ## Seviye atlayınca Doktore bekleyen teçhizat için seslenir.
 func _on_level_up(_lv: int) -> void:
@@ -866,6 +925,8 @@ func _talk_lanista(_by: Node) -> void:
 func _go_arena(mode: String, id: String) -> void:
 	if mode == "exhibition":
 		Game.p["exhibition_day"] = int(Game.p["day"])
+	else:
+		Game.p["tournament_day"] = int(Game.p["day"])
 	Game.save_game()
 	Net.travel("res://scenes/arena.tscn", "%s:%s" % [mode, id])
 

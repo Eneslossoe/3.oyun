@@ -341,9 +341,24 @@ func after_spawn() -> void:
 	hud.set_objective("Efes Agorası. Tezgâhlardan alışveriş yap, halkla konuş. Gece olmadan Ludus'a dön (güney kapısı).")
 	Game.say("", "Efes... Asia eyaletinin incisi. Agora'nın gürültüsü kulaklarını dolduruyor.", 4.0)
 
+var _wp_t := 0.0
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	var h := Game.hour()
+	_wp_t -= delta
+	if _wp_t <= 0.0 and hud:
+		_wp_t = 1.0
+		# akşam olunca Ludus yolu ana hedef; gündüz de kapı soluk bir işaretle görünür
+		var late := h >= 17.0 or h < 5.0
+		var m: Array = []
+		var gate := {"target": Vector3(0, 0, 44), "text": "Ludus'a dön (güney kapısı)", "icon": "travel", "h": 3.0}
+		if late:
+			m.append(gate)
+		else:
+			m.append({"target": Vector3(0, 0, -2), "text": "Agora — tezgâhlar", "icon": "coin", "h": 3.0})
+			m.append(gate)
+		hud.set_waypoints(m)
 	if h >= 20.5 and not _warned:
 		_warned = true
 		Game.say("Kent Nöbetçisi", "Gladyatör! Hava kararıyor. Ludus'una dön, yoksa seni zincirle götürürüz.", 5.0)

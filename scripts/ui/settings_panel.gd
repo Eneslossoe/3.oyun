@@ -2,7 +2,7 @@ class_name SettingsPanel
 ## Ayarlar penceresi (ana menü ve duraklatma menüsünde ortak).
 
 static func open(parent: Node, on_close: Callable = Callable()) -> Control:
-	var m := UIK.modal(parent, "AYARLAR", 640, 520)
+	var m := UIK.modal(parent, "AYARLAR", 680, 560)
 	var root: Control = m["root"]
 	root.process_mode = Node.PROCESS_MODE_ALWAYS
 	var box: VBoxContainer = m["box"]
@@ -54,16 +54,32 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 	tc.toggled.connect(func(v): s["touch"] = v)
 	box.add_child(tc)
 
+	var wc := CheckBox.new()
+	wc.text = "Görev yerlerini işaretle (hedef simgeleri)"
+	wc.button_pressed = bool(s.get("waypoints", true))
+	wc.add_theme_font_size_override("font_size", 22)
+	wc.toggled.connect(func(v): s["waypoints"] = v)
+	box.add_child(wc)
+
 	var note := UIK.label("Grafik ayarı bir sonraki sahnede uygulanır.", 16, UIK.C_DIM)
 	box.add_child(note)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(fill)
-	box.add_child(UIK.button("Kaydet ve Kapat", func():
+	var row := UIK.hbox(10)
+	var edit := UIK.button("Düğmeleri düzenle", func(): TouchLayoutEditor.open(root.get_tree()), 0, 56, 20)
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(edit)
+	var save := UIK.button("Kaydet ve Kapat", func():
 		Game.save_settings()
+		# dokunmatik göster/gizle hemen uygulansın
+		root.get_tree().call_group("touch_controls", "set_editing", false)
 		root.queue_free()
 		if on_close.is_valid():
-			on_close.call()))
+			on_close.call(), 0, 56, 20)
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(save)
+	box.add_child(row)
 	return root
 
 static func _slider_row(title: String, mn: float, mx: float, val: float, cb: Callable) -> Control:

@@ -3,6 +3,19 @@ extends Control
 ## Mobil dokunmatik kontroller: sol sanal joystick, sağda bakış alanı ve eylem düğmeleri.
 ## Düğmeler Input eylemlerini tetikler, böylece oyuncu kodu klavye/fare ile aynı yolu kullanır.
 
+## (id, eylem, ikon, sağ-alt köşeden merkeze uzaklık, yarıçap) — varsayılan yerleşim
+const DEFAULTS := [
+	["attack", "attack", "attack", Vector2(150, 150), 82.0],
+	["block", "block", "block", Vector2(330, 120), 62.0],
+	["dodge", "dodge", "dodge", Vector2(120, 330), 56.0],
+	["jump", "jump", "jump", Vector2(270, 290), 52.0],
+	["sprint", "sprint", "sprint", Vector2(430, 260), 46.0],
+	["interact", "interact", "interact", Vector2(470, 120), 64.0],
+]
+const NAMES := {"attack": "Saldırı", "block": "Kalkan", "dodge": "Kaçınma", "jump": "Zıpla", "sprint": "Koşma", "interact": "Etkileşim", "joy": "Joystick"}
+const JOY_HOME := Vector2(170, 170) # sol-alt köşeden
+const JOY_R0 := 100.0
+
 var hud: Hud
 var move := Vector2.ZERO # x: sağ, y: ileri(-)/geri(+)
 var look_delta := Vector2.ZERO
@@ -36,17 +49,80 @@ func _ready() -> void:
 	_joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_joy_knob.modulate = Color(0.95, 0.8, 0.55, 0.7)
 	add_child(_joy_knob)
-	# (id, eylem, ikon, sağ-alt köşeden uzaklık, yarıçap)
-	_add_button("attack", "attack", "attack", Vector2(150, 150), 82)
-	_add_button("block", "block", "block", Vector2(330, 120), 62)
-	_add_button("dodge", "dodge", "dodge", Vector2(120, 330), 56)
-	_add_button("jump", "jump", "jump", Vector2(270, 290), 52)
-	_add_button("sprint", "sprint", "sprint", Vector2(430, 260), 46)
-	_add_button("interact", "interact", "interact", Vector2(470, 120), 64)
-	_place_joy_home()
-	resized.connect(_layout)
-	_layout()
+	for d in DEFAULTS:
+		_add_button(d[0], d[1], d[2], d[3], d[4])
+	add_to_group("touch_controls")
+	resized.connect(apply_layout)
+	apply_layout()
 	set_interact_visible(false)
+
+# ------------------------------------------------------------------ yerleşim (ayarlardan)
+static func _entry(id: String) -> Dictionary:
+	var lay = Game.settings.get("touch_layout", {})
+	if typeof(lay) != TYPE_DICTIONARY:
+		return {}
+	var e = lay.get(id, {})
+	return e if typeof(e) == TYPE_DICTIONARY else {}
+
+static func default_center(id: String, sz: Vector2) -> Vector2:
+	if id == "joy":
+		return Vector2(JOY_HOME.x, sz.y - JOY_HOME.y)
+	for d in DEFAULTS:
+		if d[0] == id:
+			return sz - (d[3] as Vector2)
+	return sz * 0.5
+
+## Düğmenin ekrandaki merkezi: ayarlarda özelleştirildiyse o, yoksa varsayılan.
+static func center_of(id: String, sz: Vector2) -> Vector2:
+	var e := _entry(id)
+	if e.is_empty():
+		return default_center(id, sz)
+	return decode(e, sz)
+
+static func scale_of(id: String) -> float:
+	return clampf(float(_entry(id).get("s", 1.0)), 0.5, 2.0)
+
+## Konum, en yakın yatay/dikey kenara göre saklanır: farklı ekran oranlarında da kenara yakın kalır.
+static func encode(c: Vector2, sc: float, sz: Vector2) -> Dictionary:
+	var ex := 0 if c.x < sz.x * 0.5 else 1
+	var ey := 0 if c.y < sz.y * 0.5 else 1
+	return {"ex": ex, "x": snappedf(c.x if ex == 0 else sz.x - c.x, 0.1), "ey": ey, "y": snappedf(c.y if ey == 0 else sz.y - c.y, 0.1), "s": snappedf(sc, 0.01)}
+
+static func decode(e: Dictionary, sz: Vector2) -> Vector2:
+	var x := float(e.get("x", 0.0))
+	var y := float(e.get("y", 0.0))
+	var c := Vector2(x if int(e.get("ex", 1)) == 0 else sz.x - x, y if int(e.get("ey", 1)) == 0 else sz.y - y)
+	return c.clamp(Vector2(30, 30), sz - Vector2(30, 30))
+
+static func size_button(holder: Control, r: float) -> void:
+	holder.size = Vector2(r, r) * 2.0
+	var bg := holder.get_child(0) as Control
+	bg.size = holder.size
+	var ic := holder.get_child(1) as Control
+	ic.size = holder.size * 0.55
+	ic.position = holder.size * 0.225
+	holder.pivot_offset = holder.size * 0.5
+
+## Düzenleyici açıkken oyundaki kontroller gizlenir (karışmasın).
+func set_editing(on: bool) -> void:
+	release_all()
+	visible = (not on) and bool(Game.settings.get("touch", Game.is_mobile()))
+
+## Ayarlardaki yerleşimi uygula (düzenleyici kaydedince grup çağrısıyla da gelir).
+func apply_layout() -> void:
+	var sz := get_viewport_rect().size
+	for b in _buttons:
+		b["r"] = float(b["r0"]) * scale_of(b["id"])
+		var n: Control = b["node"]
+		size_button(n, b["r"])
+		n.position = center_of(b["id"], sz) - n.size * 0.5
+	var js := scale_of("joy")
+	_joy_radius = 90.0 * js
+	_joy_base.size = Vector2(200, 200) * js
+	_joy_knob.size = Vector2(90, 90) * js
+	modulate.a = clampf(float(Game.settings.get("touch_alpha", 1.0)), 0.2, 1.0)
+	if _joy_index < 0:
+		_place_joy_home()
 
 func _add_button(id: String, action: String, icon_name: String, off: Vector2, r: float) -> void:
 	var holder := Control.new()
@@ -68,19 +144,11 @@ func _add_button(id: String, action: String, icon_name: String, off: Vector2, r:
 	holder.add_child(ic)
 	holder.pivot_offset = holder.size * 0.5
 	add_child(holder)
-	_buttons.append({"id": id, "action": action, "off": off, "r": r, "node": holder})
-
-func _layout() -> void:
-	var sz := get_viewport_rect().size
-	for b in _buttons:
-		var n: Control = b["node"]
-		n.position = Vector2(sz.x - b["off"].x - b["r"], sz.y - b["off"].y - b["r"])
-	if _joy_index < 0:
-		_place_joy_home()
+	_buttons.append({"id": id, "action": action, "off": off, "r": r, "r0": r, "node": holder})
 
 func _place_joy_home() -> void:
 	var sz := get_viewport_rect().size
-	_joy_center = Vector2(170, sz.y - 170)
+	_joy_center = center_of("joy", sz)
 	_update_joy_visual(Vector2.ZERO)
 
 func _update_joy_visual(v: Vector2) -> void:
@@ -115,7 +183,7 @@ func _input(event: InputEvent) -> void:
 				_btn_touch[t.index] = b
 				_press(b, true)
 				get_viewport().set_input_as_handled()
-			elif t.position.x < sz.x * 0.42 and t.position.y > sz.y * 0.3 and _joy_index < 0:
+			elif _joy_index < 0 and ((t.position.x < sz.x * 0.42 and t.position.y > sz.y * 0.3) or t.position.distance_to(center_of("joy", sz)) < _joy_radius * 1.4):
 				_joy_index = t.index
 				_joy_center = t.position
 				_update_joy_visual(Vector2.ZERO)

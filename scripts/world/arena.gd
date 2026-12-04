@@ -545,6 +545,7 @@ func _apply_victory() -> void:
 	Sfx.play_music("victory", 1.0, -6.0)
 	_exit_gate.enabled = true
 	hud.set_objective("Zafer! Doğu kapısından (Porta Triumphalis) Ludus'a dön.")
+	hud.set_waypoints([{"target": _exit_gate.global_position - Vector3(0, 1.2, 0), "text": "Porta Triumphalis", "icon": "travel", "h": 3.2}])
 	Game.save_game()
 
 func _apply_defeat() -> void:

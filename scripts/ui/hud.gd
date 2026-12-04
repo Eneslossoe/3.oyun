@@ -37,6 +37,7 @@ var _big_t := 0.0
 var _modal: Control
 var _modal_kind := ""
 var _players_lbl: Label
+var _wp: Waypoints
 
 func _ready() -> void:
 	layer = 10
@@ -48,6 +49,9 @@ func _ready() -> void:
 	root.theme = UIK.theme()
 	add_child(root)
 	_build_effects(root)
+	_wp = Waypoints.new()
+	_wp.hud = self
+	root.add_child(_wp)
 	_build_status(root)
 	_build_clock(root)
 	_build_center(root)
@@ -360,6 +364,10 @@ func damage_flash(strength: float = 0.35) -> void:
 
 func set_objective(text: String) -> void:
 	_obj_lbl.text = text
+
+## Görev yeri işaretleri (ilki ana hedef). Boş dizi hepsini kaldırır.
+func set_waypoints(marks: Array) -> void:
+	_wp.set_marks(marks)
 
 func big_message(title: String, sub: String = "", t: float = 3.0) -> void:
 	_big.text = title
