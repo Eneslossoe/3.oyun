@@ -17,6 +17,8 @@ var _npc_sync_t := 0.0
 var _npc_counter := 0
 var _flicker: Array = []
 var _light_t := 0.0
+var nav_region: NavigationRegion3D
+var nav_ready := false
 
 func _ready() -> void:
 	set_meta("gameplay", true)
@@ -93,6 +95,47 @@ func _update_lighting(first: bool) -> void:
 	for l in _flicker:
 		if is_instance_valid(l):
 			(l as OmniLight3D).set_meta("base_e", lerpf(2.6, 1.2, day))
+
+# ------------------------------------------------------------------ yol bulma
+## NPC'ler için gezinme ağı: sahnenin statik çarpışmalarından arka planda pişirilir.
+## Hazır olana dek NPC'ler düz yürür (Actor bunu kendisi denetler).
+func setup_navigation(bounds: AABB) -> void:
+	var map := get_world_3d().navigation_map
+	NavigationServer3D.map_set_cell_size(map, 0.2)
+	NavigationServer3D.map_set_cell_height(map, 0.1)
+	# WorldBoundary zemini ayrıştırılmaz: gezinme için ince bir zemin kutusu
+	var floor_sb := StaticBody3D.new()
+	var fcs := CollisionShape3D.new()
+	var fbs := BoxShape3D.new()
+	fbs.size = Vector3(bounds.size.x, 0.2, bounds.size.z)
+	fcs.shape = fbs
+	floor_sb.add_child(fcs)
+	floor_sb.position = Vector3(bounds.get_center().x, -0.1, bounds.get_center().z)
+	add_child(floor_sb)
+	var nm := NavigationMesh.new()
+	nm.cell_size = 0.2
+	nm.cell_height = 0.1
+	nm.agent_radius = 0.4
+	nm.agent_height = 1.7
+	nm.agent_max_climb = 0.1
+	nm.agent_max_slope = 38.0
+	nm.region_min_size = 4.0
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.filter_baking_aabb = bounds
+	nav_region = NavigationRegion3D.new()
+	nav_region.name = "Nav"
+	add_child(nav_region)
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, self)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, func():
+		_nav_baked.call_deferred(nm))
+
+func _nav_baked(nm: NavigationMesh) -> void:
+	if not is_instance_valid(nav_region):
+		return
+	nav_region.navigation_mesh = nm
+	nav_ready = true
 
 # ------------------------------------------------------------------ NPC kaydı
 func register_npc(a: Actor, key: String = "") -> Actor:

@@ -147,6 +147,7 @@ func build() -> void:
 	ag.add_talk("Arena nöbetçisiyle konuş", func(_b): hud.dialog("Arena Nöbetçisi", Lines.ARENA_GUARD, []))
 	B.box(self, Vector3(6, 0.04, 40), Vector3(-40, -0.005, 0), cobble, false)
 
+	setup_navigation(AABB(Vector3(-60, -1, -30), Vector3(91, 9, 76)))
 	spawns["default"] = Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, 0.1, 40))
 	spawns["from_ludus"] = spawns["default"]
 

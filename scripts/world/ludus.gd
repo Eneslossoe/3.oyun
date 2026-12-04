@@ -89,8 +89,14 @@ func build() -> void:
 	B.prop(self, "weaponrack", Vector3(-18.6, 0, 9), PI * 0.5)
 	B.prop(self, "weaponrack", Vector3(18.6, 0, 9), -PI * 0.5)
 	# Doktore'nin kürsüsü
-	B.box(self, Vector3(5, 0.6, 2.4), Vector3(0, 0.3, -12.3), B.mat("marble_floor", 0.5))
+	var pm := B.mat("marble_floor", 0.5)
+	B.box(self, Vector3(5, 0.6, 2.4), Vector3(0, 0.3, -12.3), pm)
 	B.box(self, Vector3(1.2, 0.3, 0.6), Vector3(0, 0.75, -12.9), wall)
+	# kürsü basamakları (görsel) + üstünde görünmez rampa (NPC'ler ve oyuncu rahat çıksın)
+	for k in 3:
+		var top := 0.2 * (k + 1)
+		B.box(self, Vector3(1.8, top, 0.4), Vector3(0, top * 0.5, -9.9 - 0.2 - 0.4 * k), pm, k == 2)
+	B.ramp(self, Vector3(0, 0, -9.5), Vector3(0, 0.6, -10.7), 1.8)
 	# içtima çizgisi
 	B.box(self, Vector3(16, 0.02, 0.25), Vector3(0, 0.02, -8.0), B.color_mat(Color(0.95, 0.92, 0.85)), false)
 	# avlu köşelerinde mangallar
@@ -241,6 +247,7 @@ func build() -> void:
 
 	# --- surların dışı: ağaçlar, tepeler, uzakta Efes
 	_outside()
+	setup_navigation(AABB(Vector3(-37, -1, -31), Vector3(74, 9, 62)))
 
 	# --- yol noktaları
 	points["platform"] = Vector3(0, 0.6, -12.3)

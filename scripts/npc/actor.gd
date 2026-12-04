@@ -28,6 +28,11 @@ var _has_goal := false
 var _running := false
 var _face_yaw := NAN
 var _stuck_t := 0.0
+var _stuck_total := 0.0
+var _path := PackedVector3Array()
+var _path_i := 0
+var _path_pending := false
+var _goal_dist0 := 0.0
 var _last_pos := Vector3.ZERO
 var _sidestep := Vector3.ZERO
 var _sidestep_t := 0.0
@@ -133,13 +138,32 @@ func is_alive() -> bool:
 	return true
 
 func walk_to(pos: Vector3, run: bool = false) -> void:
+	var same := _has_goal and _goal.distance_to(pos) < 0.6
 	_goal = pos
 	_has_goal = true
 	_running = run
 	_stuck_t = 0.0
+	if same and (not _path.is_empty() or _path_pending):
+		return
+	_stuck_total = 0.0
+	_goal_dist0 = dist_to(pos)
+	_path = PackedVector3Array()
+	_path_i = 0
+	# kısa mesafede (dövüş vb.) düz yürü; uzakta gezinme ağıyla yol bul
+	_path_pending = _goal_dist0 > 2.5
+
+func _compute_path() -> void:
+	var w := get_tree().current_scene
+	if w == null or not bool(w.get("nav_ready")):
+		return # ağ hazır değil: düz yürü, sonra yeniden dene
+	_path_pending = false
+	var map := get_world_3d().navigation_map
+	_path = NavigationServer3D.map_get_path(map, global_position, _goal, true)
+	_path_i = 1 if _path.size() > 1 else 0
 
 func stop() -> void:
 	_has_goal = false
+	_path = PackedVector3Array()
 
 func is_moving() -> bool:
 	return _has_goal
@@ -216,28 +240,51 @@ func _ai(_delta: float) -> void:
 func _locomotion(delta: float) -> void:
 	var hv := Vector3.ZERO
 	if _has_goal:
-		var to := _goal - global_position
+		if _path_pending:
+			_compute_path()
+		var target := _goal
+		while _path_i < _path.size():
+			var wp := _path[_path_i]
+			if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() < 0.45:
+				_path_i += 1
+			else:
+				target = wp
+				break
+		var to := target - global_position
 		to.y = 0
 		var d := to.length()
-		if d < 0.35:
+		var gd := dist_to(_goal)
+		if gd < 0.35:
 			_has_goal = false
+			_path = PackedVector3Array()
 			arrived.emit()
 		else:
+			if d < 0.05:
+				to = _goal - global_position
+				to.y = 0
+				d = maxf(to.length(), 0.01)
 			var spd := run_speed if _running else walk_speed
 			var dir := to / d
 			if _sidestep_t > 0.0:
 				_sidestep_t -= delta
 				dir = (dir + _sidestep).normalized()
-			hv = dir * spd * clampf(d * 2.0, 0.3, 1.0)
+			hv = dir * spd * clampf(gd * 2.0, 0.3, 1.0)
 			_face_yaw = atan2(-dir.x, -dir.z)
-			# takılma kontrolü
+			# takılma kontrolü: yana kaç → yolu yeniden hesapla → son çare ışınlan
 			_stuck_t += delta
 			if _stuck_t > 0.8:
 				var moved := Vector2(global_position.x - _last_pos.x, global_position.z - _last_pos.z).length()
 				if moved < spd * 0.25:
+					_stuck_total += _stuck_t
 					var side := Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
 					_sidestep = side * 1.4
 					_sidestep_t = 0.9
+					if _stuck_total > 2.5 and _path.is_empty() == false:
+						_path_pending = true
+					if _stuck_total > 6.0 and _goal_dist0 > 1.5:
+						_unstick()
+				else:
+					_stuck_total = maxf(0.0, _stuck_total - 0.8)
 				_stuck_t = 0.0
 				_last_pos = global_position
 	velocity.x = lerpf(velocity.x, hv.x, minf(1.0, delta * 8.0))
@@ -250,6 +297,19 @@ func _locomotion(delta: float) -> void:
 	if not is_nan(_face_yaw):
 		rotation.y = lerp_angle(rotation.y, _face_yaw, minf(1.0, delta * 7.0))
 	_update_anim(delta, Vector2(velocity.x, velocity.z).length())
+
+## Uzun süre takılan NPC: oyuncu yakından bakmıyorsa hedefe (ya da yoldaki sonraki noktaya) ışınlanır.
+func _unstick() -> void:
+	var pl := _local_player()
+	var dest := _goal
+	if _path_i < _path.size() - 1:
+		dest = _path[mini(_path_i + 1, _path.size() - 1)]
+	if pl and pl.global_position.distance_to(global_position) < 6.0 and pl.global_position.distance_to(dest) < 6.0 and _stuck_total < 12.0:
+		return
+	global_position = dest + Vector3(0, 0.05, 0)
+	velocity = Vector3.ZERO
+	_stuck_total = 0.0
+	_path_pending = true
 
 func _update_anim(delta: float, hspeed: float) -> void:
 	if body == null:

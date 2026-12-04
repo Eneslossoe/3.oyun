@@ -100,6 +100,24 @@ static func cyl(parent: Node, r: float, h: float, pos: Vector3, m: Material, col
 	return mi
 
 ## Sütun: kaide + gövde + başlık
+## Görünmez rampa çarpışması: `a` (alt) noktasından `b` (üst) noktasına, verilen genişlikte.
+static func ramp(parent: Node, a: Vector3, b: Vector3, width: float) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	var d := b - a
+	var L := d.length()
+	bs.size = Vector3(width, 0.1, L)
+	cs.shape = bs
+	sb.add_child(cs)
+	var fwd := d.normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var up := right.cross(fwd).normalized()
+	# kutunun +Z ekseni aşağı yönde (a'ya doğru)
+	sb.transform = Transform3D(Basis(right, up, -fwd), (a + b) * 0.5 - up * 0.05)
+	parent.add_child(sb)
+	return sb
+
 static func column(parent: Node, pos: Vector3, h: float = 5.0, r: float = 0.35) -> void:
 	var mm := mat("marble", 0.5)
 	cyl(parent, r * 1.35, 0.3, pos + Vector3(0, 0.15, 0), mm, false, 10)
