@@ -264,27 +264,249 @@ static func tree_mesh(kind: String) -> ArrayMesh:
 	_tree_meshes[kind] = m
 	return m
 
-static func tree_mat(kind: String) -> ShaderMaterial:
-	if _tree_mats.has(kind):
-		return _tree_mats[kind]
+static func tree_mat(kind: String, lod_near: float = 0.0) -> ShaderMaterial:
+	var key := "%s/%.0f" % [kind, lod_near]
+	if _tree_mats.has(key):
+		return _tree_mats[key]
 	var t: Array = TREES[kind]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/foliage.gdshader")
+	m.set_shader_parameter("lod_near", lod_near)
 	m.set_shader_parameter("tex", load("res://assets/textures/trees/%s.png" % kind))
 	m.set_shader_parameter("height", float(t[0]))
 	m.set_shader_parameter("crown", float(t[4]))
 	var c: Color = t[5]
 	m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
 	m.set_shader_parameter("sway", 0.012 if kind == "cypress" else 0.02)
-	_tree_mats[kind] = m
+	_tree_mats[key] = m
 	return m
 
-## Tek ağaç (avlu, bahçe): çapraz düzlemler + gövde çarpışması.
+# ------------------------------------------------------------------ 3B ağaçlar
+## Yakında çizilen gerçek hacimli ağaç: dallanan gövde (kabuk dokusu) + taç hacmine dağılmış,
+## kameraya dönük yaprak öbeği kartları (leaves.png atlası). TREE_LOD metreden ötesi eski
+## çapraz düzlemlerle çizilir; geçiş titreşimli karışımla.
+const TREE_LOD := 60.0
+## atlas satırı, kabuk rengi
+const TREE3D := {
+	"olive": [0, Color(0.95, 0.92, 0.88)],
+	"cypress": [1, Color(0.62, 0.5, 0.42)],
+	"bush": [2, Color(0.55, 0.46, 0.38)],
+}
+static var _tree3d := {}
+static var _tree3d_mats := {}
+
+## [kabuk, yaprak] malzemeleri; far: bu mesafeden ötede kaybolur.
+static func tree3d_mats(kind: String, far: float) -> Array:
+	var key := "%s/%.0f" % [kind, far]
+	if _tree3d_mats.has(key):
+		return _tree3d_mats[key]
+	var h: float = TREES[kind][0]
+	var sway := 0.012 if kind == "cypress" else 0.02
+	var bark := ShaderMaterial.new()
+	bark.shader = load("res://assets/shaders/tree_bark.gdshader")
+	bark.set_shader_parameter("tex", load("res://assets/textures/trees/bark.png"))
+	var leaves := ShaderMaterial.new()
+	leaves.shader = load("res://assets/shaders/tree_leaves.gdshader")
+	leaves.set_shader_parameter("tex", load("res://assets/textures/trees/leaves.png"))
+	for m in [bark, leaves]:
+		m.set_shader_parameter("height", h)
+		m.set_shader_parameter("sway", sway)
+		m.set_shader_parameter("lod_far", far)
+	_tree3d_mats[key] = [bark, leaves]
+	return _tree3d_mats[key]
+
+static func tree3d_mesh(kind: String) -> ArrayMesh:
+	if _tree3d.has(kind):
+		return _tree3d[kind]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind) + 77
+	var H: float = TREES[kind][0]
+	var limbs: Array = [] # [a, b, ra, rb]
+	var tips: Array = []
+	var cards: Array = [] # [merkez, boyut(Vector2), dönüş, ton]
+	var center := Vector3.ZERO
+	var radii := Vector3.ONE
+	match kind:
+		"olive":
+			_grow(limbs, tips, rng, Vector3(0, -0.15, 0), Vector3(rng.randf_range(-0.15, 0.15), 1, rng.randf_range(-0.15, 0.15)).normalized(), 1.55, 0.26, 0.17, 0, [3, 2], [0.72, 0.55], 0.72, 0.3)
+		"cypress":
+			limbs.append([Vector3(0, -0.15, 0), Vector3(0, 1.4, 0), 0.17, 0.12])
+			limbs.append([Vector3(0, 1.4, 0), Vector3(0.05, H * 0.92, 0.03), 0.12, 0.02])
+		_:
+			for i in 4:
+				var a := TAU * (i + rng.randf() * 0.6) / 4.0
+				var d := Vector3(cos(a) * 0.7, 1.0, sin(a) * 0.7).normalized()
+				limbs.append([Vector3(0, -0.1, 0), d * 0.9, 0.06, 0.025])
+				tips.append(d * 0.9)
+	# taç hacmi ve kartlar
+	match kind:
+		"olive":
+			var lo := Vector3(1e9, 1e9, 1e9)
+			var hi := -lo
+			for t: Vector3 in tips:
+				lo = lo.min(t)
+				hi = hi.max(t)
+			center = (lo + hi) * 0.5 + Vector3(0, 0.35, 0)
+			radii = Vector3(maxf(1.6, (hi.x - lo.x) * 0.5 + 0.9), 1.35, maxf(1.6, (hi.z - lo.z) * 0.5 + 0.9))
+			for t: Vector3 in tips:
+				for k in 3:
+					var p: Vector3 = t + Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.2, 0.55), rng.randf_range(-0.5, 0.5))
+					cards.append(_card(rng, p, rng.randf_range(1.05, 1.5), 1.0))
+			_fill_cards(cards, rng, center, radii, 46, 1.0, 1.45, 1.0)
+		"cypress":
+			# sütun: 1.1 m'den tepeye; en geniş yeri tabana yakın, tepeye doğru sivrilir
+			var y0 := 1.1
+			var R := H * float(TREES[kind][1]) * 0.5
+			center = Vector3(0, H * 0.5, 0)
+			radii = Vector3(R, H * 0.5, R)
+			for i in 125:
+				var t := pow(rng.randf(), 0.85)
+				var y := y0 + t * (H - y0 - 0.25)
+				var rt := R * pow(1.0 - t, 0.8) * clampf(0.55 + t * 4.0, 0.0, 1.0)
+				var a := rng.randf() * TAU
+				var rr := rt * (0.25 + 0.7 * sqrt(rng.randf()))
+				var p := Vector3(cos(a) * rr, y, sin(a) * rr)
+				var sz := lerpf(0.55, 1.05, clampf(rt / R, 0.0, 1.0) * 0.8 + 0.2)
+				var c := _card(rng, p, sz, 1.3)
+				c[2] = rng.randf_range(-0.25, 0.25)
+				cards.append(c)
+		_:
+			center = Vector3(0, 0.62, 0)
+			radii = Vector3(H * float(TREES[kind][1]) * 0.42, 0.95, H * float(TREES[kind][1]) * 0.42)
+			_fill_cards(cards, rng, center, radii, 42, 0.8, 1.15, 1.0)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bcol: Color = TREE3D[kind][1]
+	for l in limbs:
+		_limb(st, l[0], l[1], l[2], l[3], 7 if float(l[2]) > 0.1 else 5, bcol)
+	var m := st.commit()
+	m.surface_set_material(0, tree3d_mats(kind, TREE_LOD)[0])
+	# yapraklar
+	var row: int = TREE3D[kind][0]
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var maxs := 0.0
+	for c in cards:
+		var p: Vector3 = c[0]
+		var sz: Vector2 = c[1]
+		maxs = maxf(maxs, maxf(sz.x, sz.y))
+		var col := rng.randi_range(0, 3)
+		var flip := rng.randf() < 0.5
+		var u0 := (col * 256.0 + 3.0) / 1024.0
+		var u1 := ((col + 1) * 256.0 - 3.0) / 1024.0
+		if flip:
+			var tmp := u0
+			u0 = u1
+			u1 = tmp
+		var v0 := (row * 256.0 + 3.0) / 768.0
+		var v1 := ((row + 1) * 256.0 - 3.0) / 768.0
+		# ışık normali: taç merkezinden dışa (elipsoit uzayında) + yukarı
+		var q := (p - center) / radii
+		var n := (q.normalized() * 0.75 + Vector3.UP * 0.5).normalized()
+		# iç kısım karanlık (öz gölge), dış kabuk aydınlık; yukarısı biraz daha açık
+		var ao := clampf(0.55 + q.length() * 0.5 + q.y * 0.08, 0.5, 1.08)
+		var tint: Color = c[3] * ao
+		var rot: float = c[2]
+		var cs := cos(rot)
+		var sn := sin(rot)
+		var corners := [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]
+		var uvs := [Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0), Vector2(u0, v0)]
+		for k in [0, 2, 1, 0, 3, 2]:
+			var o: Vector2 = corners[k] * sz
+			st.set_normal(n)
+			st.set_color(tint)
+			st.set_uv(uvs[k])
+			st.set_uv2(Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs))
+			st.add_vertex(p)
+	st.commit(m)
+	m.surface_set_material(1, tree3d_mats(kind, TREE_LOD)[1])
+	# köşeler kart merkezlerinde: görünürlük kutusu kart boyunca genişletilmeli
+	var bb := m.get_aabb().grow(maxs * 0.75 + 0.4)
+	m.custom_aabb = bb
+	_tree3d[kind] = m
+	return m
+
+static func _card(rng: RandomNumberGenerator, p: Vector3, s: float, elong: float) -> Array:
+	var g := rng.randf_range(0.82, 1.1)
+	var tint := Color(g * rng.randf_range(0.95, 1.05), g, g * rng.randf_range(0.9, 1.02))
+	return [p, Vector2(s, s * elong), rng.randf_range(-0.6, 0.6), tint]
+
+## Elipsoit taç hacmine kart serp (çoğu dış kabukta).
+static func _fill_cards(cards: Array, rng: RandomNumberGenerator, c: Vector3, r: Vector3, n: int, s0: float, s1: float, elong: float) -> void:
+	for i in n:
+		var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.7, 1), rng.randf_range(-1, 1)).normalized()
+		var rr := pow(rng.randf(), 0.4) * 0.95
+		var p := c + d * r * rr
+		p.y = maxf(p.y, 0.25)
+		cards.append(_card(rng, p, rng.randf_range(s0, s1), elong))
+
+## Yinelemeli dal: üç parçalı, hafif kıvrık konik silindirler; uçlar `tips`'e.
+static func _grow(limbs: Array, tips: Array, rng: RandomNumberGenerator, p: Vector3, d: Vector3, L: float, r0: float, r1: float, depth: int, splits: Array, spread: Array, shrink: float, gnarl: float) -> void:
+	var cur := p
+	var dir := d
+	for i in 3:
+		var nd := (dir + Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 0.5), rng.randf_range(-1, 1)) * gnarl).normalized()
+		var nxt := cur + nd * (L / 3.0)
+		limbs.append([cur, nxt, lerpf(r0, r1, i / 3.0), lerpf(r0, r1, (i + 1) / 3.0)])
+		cur = nxt
+		dir = nd
+		if depth > 0 and i == 1:
+			tips.append(cur)
+	if depth >= splits.size():
+		tips.append(cur)
+		return
+	var n: int = splits[depth]
+	var ref := Vector3.RIGHT if absf(dir.y) > 0.9 else Vector3.UP
+	var bx := dir.cross(ref).normalized()
+	var bz := dir.cross(bx)
+	var az0 := rng.randf() * TAU
+	for k in n:
+		var az := az0 + TAU * (k + rng.randf_range(-0.2, 0.2)) / n
+		var out := bx * cos(az) + bz * sin(az)
+		var sp: float = float(spread[depth]) * rng.randf_range(0.8, 1.2)
+		var cd := (dir * cos(sp) + out * sin(sp) + Vector3.UP * 0.15).normalized()
+		_grow(limbs, tips, rng, cur, cd, L * shrink * rng.randf_range(0.85, 1.1), r1, r1 * 0.5, depth + 1, splits, spread, shrink, gnarl * 0.8)
+
+## a'dan b'ye konik silindir (kabuk UV'si: u çevre, v uzunluk).
+static func _limb(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int, col: Color) -> void:
+	var d := (b - a).normalized()
+	var ref := Vector3.RIGHT if absf(d.y) > 0.9 else Vector3.UP
+	var x := d.cross(ref).normalized()
+	var z := d.cross(x)
+	var L := a.distance_to(b)
+	var a2 := a - d * ra * 0.5 # eklem boşluğu kalmasın
+	var vlen := (L + ra * 0.5) / (TAU * maxf(ra, 0.05) * 2.0)
+	for i in sides:
+		var t0 := TAU * i / sides
+		var t1 := TAU * (i + 1) / sides
+		var n0 := x * cos(t0) + z * sin(t0)
+		var n1 := x * cos(t1) + z * sin(t1)
+		var u0 := float(i) / sides
+		var u1 := float(i + 1) / sides
+		var p00 := a2 + n0 * ra
+		var p01 := a2 + n1 * ra
+		var p10 := b + n0 * rb
+		var p11 := b + n1 * rb
+		var q := [[p00, n0, Vector2(u0, 0)], [p10, n0, Vector2(u0, vlen)], [p11, n1, Vector2(u1, vlen)], [p01, n1, Vector2(u1, 0)]]
+		# saat yönü ön yüz: dışarıdan bakınca (B-A)x(C-A) içeri bakmalı
+		var order := [0, 1, 2, 0, 2, 3]
+		if ((p10 - p00).cross(p11 - p00)).dot(n0 + n1) > 0.0:
+			order = [0, 2, 1, 0, 3, 2]
+		for k in order:
+			st.set_normal(q[k][1])
+			st.set_color(col)
+			st.set_uv(q[k][2])
+			st.add_vertex(q[k][0])
+
+## Tek ağaç (avlu, bahçe): 3B ağaç + gövde çarpışması.
 static func tree(parent: Node, kind: String, pos: Vector3, rot_y: float = 0.0, scale_mul: float = 1.0, collide: String = "") -> Node3D:
 	var mi := MeshInstance3D.new()
 	mi.name = kind.capitalize()
-	mi.mesh = tree_mesh(kind)
-	mi.material_override = tree_mat(kind)
+	# tek ağaçlar (avlu, bahçe) her mesafede 3B
+	mi.mesh = tree3d_mesh(kind)
+	var ms := tree3d_mats(kind, 100000.0)
+	mi.set_surface_override_material(0, ms[0])
+	mi.set_surface_override_material(1, ms[1])
 	mi.position = pos
 	mi.rotation.y = rot_y
 	mi.scale = Vector3.ONE * scale_mul

@@ -50,3 +50,10 @@ environment/defaults/default_clear_color=Color(0.55, 0.7, 0.85, 1)
 [audio]
 
 general/text_to_speech=true
+
+[shader_globals]
+
+view_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

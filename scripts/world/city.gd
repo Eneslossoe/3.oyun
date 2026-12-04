@@ -929,13 +929,35 @@ func build(terrain_size: float = 1200.0, cells: int = 96, ground_half: float = 2
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.95, 0.4, 0.95)
 		root.add_child(_multimesh(caps, bm, B.mat("marble", 0.5)))
-	# ağaçlar: fotoğraf kesitinden çapraz düzlemler (MultiMesh)
+	# ağaçlar: uzakta fotoğraf kesitinden çapraz düzlemler (tek MultiMesh), yakında (B.TREE_LOD)
+	# 3B ağaçlar; 3B olanlar 40 m'lik bölgelerde, bölge uzaktaysa hiç çizilmez
 	for pair in [["cypress", _cyp], ["olive", _oli], ["bush", _bush]]:
 		var xs: Array = pair[1]
-		if not xs.is_empty():
-			var mmi := _multimesh(xs, B.tree_mesh(pair[0]), B.tree_mat(pair[0]))
-			mmi.name = "Trees_" + String(pair[0])
-			root.add_child(mmi)
+		if xs.is_empty():
+			continue
+		var kind: String = pair[0]
+		var far := _multimesh(xs, B.tree_mesh(kind), B.tree_mat(kind, B.TREE_LOD))
+		far.name = "Trees_" + kind
+		root.add_child(far)
+		var chunks := {}
+		for x in xs:
+			var xf: Transform3D = x
+			var key := Vector2i(floori(xf.origin.x / 40.0), floori(xf.origin.z / 40.0))
+			if not chunks.has(key):
+				chunks[key] = []
+			(chunks[key] as Array).append(xf)
+		for key: Vector2i in chunks:
+			var c := Vector3((key.x + 0.5) * 40.0, 0.0, (key.y + 0.5) * 40.0)
+			var rel := []
+			for x in chunks[key]:
+				var xf: Transform3D = x
+				rel.append(Transform3D(xf.basis, xf.origin - c))
+			var near := _multimesh(rel, B.tree3d_mesh(kind), null)
+			near.name = "Trees3D_" + kind
+			near.position = c
+			near.visibility_range_end = B.TREE_LOD + 32.0
+			near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			root.add_child(near)
 	# hazır modeller: 150 m'lik bölgelere ayrılmış MultiMesh (görüş dışı bölgeler çizilmez)
 	for id in _models:
 		var info := model_info(id)

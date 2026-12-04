@@ -376,6 +376,10 @@ func is_tournament_day() -> bool:
 	return int(p.get("day", 1)) % 3 == 0
 
 func _process(delta: float) -> void:
+	# ağaç LOD'u (yakın 3B / uzak düzlem) için bakış noktası; gölge geçişinde de aynı kalsın
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		RenderingServer.global_shader_parameter_set("view_pos", cam.global_position)
 	if get_tree().paused or paused_time or p.is_empty():
 		return
 	var scene := get_tree().current_scene
