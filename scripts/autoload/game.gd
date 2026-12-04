@@ -29,12 +29,23 @@ var _fade_layer: CanvasLayer
 var _need_timer := 0.0
 
 ## Kapanışta statik önbellekleri boşalt (sunucular kapanmadan; aksi halde çıkışta bellek hatası).
+## Telefonda tam ekran (sürükleyici kip): durum çubuğu ve gezinme çubuğu gizlenir.
+func _immersive() -> void:
+	if OS.has_feature("mobile") and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func _notification(what: int) -> void:
+	# uygulamaya geri dönünce sistem çubukları yeniden açılabilir
+	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_immersive()
+
 func _exit_tree() -> void:
 	City.clear_cache()
 	FPHand._mesh_cache.clear()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_immersive()
 	_setup_input()
 	_load_settings()
 	_fade_layer = CanvasLayer.new()
@@ -103,11 +114,27 @@ func max_stamina() -> float:
 		base *= 0.6 + e / 75.0
 	return base
 
+## Kentte silah taşınmaz: teçhizat kent kapısında emanete bırakılır (kayıtlı teçhizat değişmez).
+var weapons_stowed := false
+
+func set_weapons_stowed(on: bool) -> void:
+	if weapons_stowed == on:
+		return
+	weapons_stowed = on
+	stats_changed.emit()
+
+## Şu an elde olan silah/kalkan kimliği (emanetteyse yumruk / kalkansız).
+func eq_weapon() -> String:
+	return "fists" if weapons_stowed else String(p.get("weapon", "fists"))
+
+func eq_shield() -> String:
+	return "none" if weapons_stowed else String(p.get("shield", "none"))
+
 func weapon() -> Dictionary:
-	return DB.item(p.get("weapon", "fists"))
+	return DB.item(eq_weapon())
 
 func shield() -> Dictionary:
-	return DB.item(p.get("shield", "none"))
+	return DB.item(eq_shield())
 
 func armor_value() -> float:
 	return float(DB.item(p.get("armor", "rags")).get("armor", 0))

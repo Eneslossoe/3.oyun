@@ -65,6 +65,8 @@ func is_alive() -> bool:
 	return state != "dead" and state != "yielded"
 
 func engage(target: Node3D, lethal: bool = false) -> void:
+	if seated:
+		stand_up()
 	opponent = target
 	nonlethal = not lethal
 	state = "fight"

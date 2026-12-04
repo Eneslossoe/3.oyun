@@ -156,6 +156,23 @@ func _fallback(tint: Color) -> void:
 	mi.material_override = mat
 	add_child(mi)
 
+## Animasyonun `t` anında kök kemiğin (ör. Hips) bu düğüme göre konumu; yoksa Vector3.INF.
+## Oturan NPC'yi kalçası sıraya gelecek şekilde yerleştirmek için.
+func pose_bone_pos(anim_name: String, bone: String, t: float = 0.5) -> Vector3:
+	if anim == null or skel == null or not has_anim(anim_name) or not is_inside_tree():
+		return Vector3.INF
+	var a: Animation = anim.get_animation("a/" + anim_name)
+	if skel.find_bone(bone) < 0:
+		return Vector3.INF
+	for i in a.get_track_count():
+		if a.track_get_type(i) != Animation.TYPE_POSITION_3D:
+			continue
+		if not String(a.track_get_path(i)).ends_with(":" + bone):
+			continue
+		var p: Vector3 = a.position_track_interpolate(i, minf(t, a.length))
+		return global_transform.affine_inverse() * (skel.global_transform * p)
+	return Vector3.INF
+
 func has_anim(n: String) -> bool:
 	return anim != null and anim.has_animation("a/" + n)
 

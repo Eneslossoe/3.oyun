@@ -29,6 +29,7 @@ var _target_t := 0.0
 var _progress_box: Control
 var _progress_title: Label
 var _progress_bar: ProgressBar
+var _progress_hint: Label
 var _flash: ColorRect
 var _vignette: TextureRect
 var _big: Label
@@ -240,16 +241,27 @@ func _build_center(root: Control) -> void:
 	_prompt.custom_minimum_size.x = 600
 	root.add_child(_prompt)
 
-	_progress_box = UIK.vbox(4)
-	_progress_box.set_anchors_preset(Control.PRESET_CENTER)
-	_progress_box.position = Vector2(-200, 90)
-	_progress_box.custom_minimum_size.x = 400
-	_progress_title = UIK.label("", 20, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_progress_box.add_child(_progress_title)
-	_progress_bar = UIK.bar(Color(0.85, 0.65, 0.2), 16, 400)
-	_progress_box.add_child(_progress_bar)
+	# iş/idman ilerlemesi: ekranın üst ortasında (düğmelerle ve ipuçlarıyla çakışmaz)
+	var pp := UIK.panel(8, Color(0.07, 0.05, 0.03, 0.72))
+	pp.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	pp.position = Vector2(-230, 104)
+	pp.custom_minimum_size = Vector2(460, 0)
+	pp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_progress_box = pp
+	var pv := UIK.vbox(4)
+	pp.add_child(pv)
+	_progress_title = UIK.label("", 19, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_progress_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_progress_title.custom_minimum_size.x = 440
+	pv.add_child(_progress_title)
+	_progress_bar = UIK.bar(Color(0.85, 0.65, 0.2), 14, 440)
+	pv.add_child(_progress_bar)
+	_progress_hint = UIK.label("", 16, Color(1, 0.95, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+	_progress_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_progress_hint.custom_minimum_size.x = 440
+	pv.add_child(_progress_hint)
 	_progress_box.visible = false
-	root.add_child(_progress_box)
+	_safe.add_child(_progress_box)
 
 	_big = UIK.label("", 72, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
 	_big.set_anchors_preset(Control.PRESET_CENTER)
@@ -397,13 +409,17 @@ func hit_marker() -> void:
 	_hitmark_t = 0.3
 	_cross.queue_redraw()
 
-func set_progress(title: String, frac: float) -> void:
+## İlerleme çubuğu; `hint` altına küçük yazılır (`warn`: kırmızı uyarı).
+func set_progress(title: String, frac: float, hint: String = "", warn: bool = false) -> void:
 	if frac < 0.0:
 		_progress_box.visible = false
 		return
 	_progress_box.visible = true
 	_progress_title.text = title
 	_progress_bar.value = frac * 100.0
+	_progress_hint.text = hint
+	_progress_hint.visible = hint != ""
+	_progress_hint.add_theme_color_override("font_color", Color(1, 0.45, 0.35) if warn else Color(1, 0.95, 0.8))
 
 func damage_flash(strength: float = 0.35) -> void:
 	_flash.color.a = clampf(maxf(_flash.color.a, strength), 0.0, 0.6)

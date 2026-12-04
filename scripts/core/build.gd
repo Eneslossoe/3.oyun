@@ -45,15 +45,27 @@ static func mat(name: String, uv: float = 0.25, tint: Color = Color.WHITE, rough
 	_mats[key] = m
 	return m
 
-## Kent zemini: merkezde toprak sokaklar, dışa doğru kuru çayır.
+## Kent zemini: merkezde toprak sokaklar, dışa doğru kuru çayır (arazi ile aynı malzeme).
 static func ground_mix(center: Vector2, r0: float, r1: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://assets/shaders/ground_mix.gdshader")
-	m.set_shader_parameter("grass", tex("dry_grass"))
-	m.set_shader_parameter("dirt", tex("dirt"))
+	var m := terrain_mat().duplicate() as ShaderMaterial
 	m.set_shader_parameter("center", center)
 	m.set_shader_parameter("r0", r0)
 	m.set_shader_parameter("r1", r1)
+	return m
+
+static var _terrain: ShaderMaterial
+
+## Düz zemin ve tepeler için ortak arazi malzemesi (çayır, toprak lekeleri, maki, kaya).
+static func terrain_mat() -> ShaderMaterial:
+	if _terrain:
+		return _terrain
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/terrain.gdshader")
+	m.set_shader_parameter("grass", tex("dry_grass"))
+	m.set_shader_parameter("dirt", tex("dirt"))
+	m.set_shader_parameter("rock", tex("rock") if tex("rock") else tex("sandstone"))
+	m.set_shader_parameter("hq", Game.quality() >= 1)
+	_terrain = m
 	return m
 
 static func color_mat(c: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
@@ -109,6 +121,69 @@ static func cyl(parent: Node, r: float, h: float, pos: Vector3, m: Material, col
 		sb.add_child(cs)
 		mi.add_child(sb)
 	return mi
+
+## Ahşap masa (uzun kenarı yerel X): tabla 0.78 m yükseklikte; `food` ise gerçek boyutlu ekmek,
+## puls kâseleri, testi ve meyve.
+static func table(parent: Node, pos: Vector3, rot_y: float, length: float = 2.6, food: bool = true) -> Node3D:
+	var h := Node3D.new()
+	h.position = pos
+	h.rotation.y = rot_y
+	parent.add_child(h)
+	var dark := mat("wood", 0.9, Color(0.62, 0.5, 0.4))
+	var depth := 0.92 if length > 2.0 else 0.8
+	box(h, Vector3(length, 0.07, depth), Vector3(0, 0.745, 0), dark)
+	for lx in [-length * 0.5 + 0.15, length * 0.5 - 0.15]:
+		for lz in [-depth * 0.5 + 0.1, depth * 0.5 - 0.1]:
+			box(h, Vector3(0.09, 0.71, 0.09), Vector3(lx, 0.355, lz), dark, false)
+	box(h, Vector3(length - 0.4, 0.06, 0.05), Vector3(0, 0.16, 0), dark, false)
+	if not food:
+		return h
+	var bread := color_mat(Color(0.66, 0.45, 0.22), 0.85)
+	var bowl := mat("sandstone", 2.0, Color(0.72, 0.42, 0.28), 0.6)
+	var puls := color_mat(Color(0.86, 0.8, 0.62), 0.9)
+	var fruit := color_mat(Color(0.55, 0.62, 0.2), 0.55)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x * 7.0 + pos.z * 13.0))
+	var n := maxi(1, int(length / 0.9))
+	for k in n:
+		var bx := -length * 0.5 + (k + 0.5) * length / n
+		for side in [-1.0, 1.0]:
+			var bp := Vector3(bx + rng.randf_range(-0.1, 0.1), 0.808, side * depth * 0.22)
+			cyl(h, 0.06, 0.055, bp, bowl, false, 14, 0.09)
+			cyl(h, 0.078, 0.01, bp + Vector3(0, 0.026, 0), puls, false, 14)
+		var loaf := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.11
+		sm.height = 0.09
+		loaf.mesh = sm
+		loaf.material_override = bread
+		loaf.position = Vector3(bx + 0.3, 0.815, rng.randf_range(-0.05, 0.05))
+		h.add_child(loaf)
+	cyl(h, 0.06, 0.2, Vector3(-length * 0.15, 0.88, 0.0), bowl, false, 12, 0.035)
+	for k in 5:
+		var f := MeshInstance3D.new()
+		var fm := SphereMesh.new()
+		fm.radius = 0.035
+		fm.height = 0.07
+		f.mesh = fm
+		f.material_override = fruit
+		f.position = Vector3(length * 0.36 + rng.randf_range(-0.07, 0.07), 0.815, rng.randf_range(-0.07, 0.07))
+		h.add_child(f)
+	return h
+
+## Ahşap sıra (uzun kenarı yerel X); oturak yüzeyi `seat_h` yüksekliğinde.
+static func bench(parent: Node, pos: Vector3, rot_y: float, length: float, seat_h: float = 0.47) -> Node3D:
+	var h := Node3D.new()
+	h.position = pos
+	h.rotation.y = rot_y
+	parent.add_child(h)
+	var w := mat("wood", 0.6)
+	box(h, Vector3(length, 0.06, 0.3), Vector3(0, seat_h - 0.03, 0), w)
+	var n := maxi(2, int(length / 1.2) + 1)
+	for k in n:
+		var x := -length * 0.5 + 0.15 + (length - 0.3) * float(k) / float(n - 1)
+		box(h, Vector3(0.07, seat_h - 0.06, 0.24), Vector3(x, (seat_h - 0.06) * 0.5, 0), w, false)
+	return h
 
 ## Sütun: kaide + gövde + başlık
 ## Görünmez rampa çarpışması: `a` (alt) noktasından `b` (üst) noktasına, verilen genişlikte.
@@ -428,7 +503,7 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.76, 0.78, 0.8)
-	env.fog_density = 0.0024
+	env.fog_density = 0.0012
 	env.fog_sky_affect = 0.1
 	env.fog_aerial_perspective = 0.55
 	if Game.quality() >= 2:

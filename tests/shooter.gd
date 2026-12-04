@@ -19,6 +19,8 @@ func _initialize() -> void:
 		hour = float(a[3])
 	if a.size() > 4 and a[4] == "touch":
 		root.get_node("Game").settings["touch"] = true
+	if a.size() > 5:
+		wait = float(a[5]) # ilk çekimden önce bekleme (NPC'ler yerine varsın)
 	root.get_node("Game").p["intro_seen"] = true
 	change_scene_to_file(a[0])
 
@@ -27,7 +29,7 @@ var total := 0.0
 func _process(delta: float) -> bool:
 	t += delta
 	total += delta
-	if total > 45.0:
+	if total > maxf(45.0, wait + 30.0):
 		quit(1)
 		return true
 	var game = root.get_node("Game")

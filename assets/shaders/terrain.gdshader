@@ -1,0 +1,55 @@
+shader_type spatial;
+// Arazi + düz zemin için ortak malzeme (aynı dünya UV'si: zemin ile tepeler arasında renk sınırı olmaz).
+// Kuru çayır iki ölçekte örneklenir (tekrar görünmesin), geniş toprak lekeleri, isteğe bağlı kent
+// merkezi (sıkışmış toprak), yükseldikçe koyulaşan maki yeşili ve dik yamaçlarda kireçtaşı kaya.
+uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec2 center = vec2(0.0);
+uniform float r0 = -1.0; // < 0: kent merkezi yok
+uniform float r1 = 0.0;
+uniform float uv_scale = 0.11;
+uniform bool hq = true;
+varying vec3 wpos;
+varying vec3 wnrm;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec2 uv = wpos.xz * uv_scale;
+	vec3 g = texture(grass, uv).rgb;
+	float m1 = texture(dirt, wpos.xz * 0.0042 + vec2(0.31, 0.17)).r;
+	float m2 = texture(grass, wpos.xz * 0.0067 + vec2(0.53, 0.29)).g;
+	if (hq) {
+		// ikinci, döndürülmüş ölçek: döşeme deseni kırılır
+		vec2 uv2 = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * uv * 0.37 + vec2(0.41, 0.77);
+		g = mix(g, texture(grass, uv2).rgb, 0.4);
+	}
+	g *= mix(0.84, 1.1, m2);
+	vec3 d = texture(dirt, uv * 1.3).rgb;
+	float patch = smoothstep(0.58, 0.78, m1 + (m2 - 0.5) * 0.5);
+	vec3 col = mix(g, d, patch * 0.55);
+	if (r0 >= 0.0) {
+		float n = texture(grass, wpos.xz * 0.011).g + texture(dirt, wpos.xz * 0.027).r - 1.0;
+		float k = 1.0 - smoothstep(r0, r1, length(wpos.xz - center) + n * 40.0);
+		col = mix(col, d, k);
+	}
+	// yükseldikçe maki: koyu zeytin yeşili ve gölgeli
+	float hk = smoothstep(4.0, 55.0, wpos.y);
+	col = mix(col, col * vec3(0.52, 0.62, 0.42), hk * 0.8);
+	// dik yamaç: kaya (üç düzlemli izdüşüm)
+	float slope = 1.0 - clamp(wnrm.y, 0.0, 1.0);
+	float rk = smoothstep(0.22, 0.45, slope + (m1 - 0.5) * 0.15) * smoothstep(1.5, 8.0, wpos.y);
+	if (rk > 0.01) {
+		vec3 bw = pow(abs(wnrm), vec3(4.0));
+		bw /= (bw.x + bw.y + bw.z);
+		vec3 r = texture(rock, wpos.zy * 0.045).rgb * bw.x + texture(rock, wpos.xz * 0.045).rgb * bw.y + texture(rock, wpos.xy * 0.045).rgb * bw.z;
+		col = mix(col, r, rk);
+	}
+	ALBEDO = col;
+	ROUGHNESS = 0.96;
+	SPECULAR = 0.12;
+}

@@ -273,6 +273,10 @@ func apply_hit(target: Node, dmg: float, heavy: bool, attacker: Node3D) -> Strin
 		return "hit"
 	if target is Actor:
 		var a: Actor = target
+		# okul arkadaşları yalnızca onlarla idman dövüşündeyken vurulabilir
+		if a.has_method("hittable_by") and not (Net.online and not Net.is_host()) and not a.hittable_by(attacker):
+			a.friendly_bump(attacker)
+			return ""
 		_show_target(a, dmg)
 		if Net.online and not Net.is_host():
 			_req_hit.rpc_id(1, a.net_name, dmg, heavy, attacker.global_position, player.display_name)
@@ -301,6 +305,9 @@ func _req_hit(key: String, dmg: float, heavy: bool, from_pos: Vector3, attacker_
 	if a == null or not a.has_method("take_hit"):
 		return
 	var sender := multiplayer.get_remote_sender_id()
+	if a.has_method("hittable_by") and not a.hittable_by(remotes.get(sender)):
+		a.friendly_bump(remotes.get(sender))
+		return
 	var res: String = a.take_hit(dmg, from_pos, heavy, attacker_name, lethal_world, remotes.get(sender))
 	on_npc_hit_by_player(a, res, sender)
 	if res == "parried":

@@ -31,7 +31,7 @@ func build() -> void:
 	var cobble := B.mat("cobble", 0.3)
 
 	# --- zemin
-	B.ground(self, 520, B.mat("dry_grass", 0.08))
+	B.ground(self, 520, B.terrain_mat())
 	B.box(self, Vector3(72, 0.04, 60), Vector3(0, -0.01, 0), dirt, false)
 	B.box(self, Vector3(40, 0.04, 28), Vector3(0, 0.0, 0), sand, false)
 	B.box(self, Vector3(6, 0.04, 90), Vector3(0, -0.005, 75), cobble, false)
@@ -147,20 +147,23 @@ func build() -> void:
 	rk.rotation.z = deg_to_rad(-6)
 	B.prop(self, "cauldron", Vector3(33, 0, -8))
 	B.fire(self, Vector3(33, 0.25, -8), 0.9)
-	B.prop(self, "table", Vector3(29.5, 0, -11.5), PI * 0.5, 0.8)
+	B.table(self, Vector3(29.5, 0, -11.5), PI * 0.5, 2.2, true)
 	B.prop(self, "amphorae", Vector3(34.6, 0, -12.6), -PI * 0.5)
 	B.prop(self, "crates", Vector3(34.4, 0, -3.6))
 	B.sign(self, "CVLINA", "Mutfak", Vector3(24.8, 0, -12.6), B.face_yaw(Vector3(24.8, 0, -12.6), Vector3(0, 0, -6)))
 	Interactable.make(self, Vector3(32.2, 1.0, -8), "Kazandan yemek al (puls)", _use_kitchen, 2.6)
 	points["kitchen_stand"] = Vector3(27, 0, -6)
 	points["cook"] = Vector3(31.5, 0, -6.5)
+	# yemek masaları: iki yanında sıra; oturma yeri = sıranın üst yüzü
 	var seats: Array = []
 	for tz in [1.5, 7.0]:
-		B.prop(self, "table", Vector3(29, 0, tz), 0.0, 0.85)
+		_dining_table(Vector3(29, 0, tz), wood)
 		for sx in [-1.0, 0.0, 1.0]:
-			seats.append(Vector3(29 + sx * 0.9, 0, tz - 1.25))
-			seats.append(Vector3(29 + sx * 0.9, 0, tz + 1.25))
+			seats.append(Vector3(29 + sx * 0.85, SEAT_H, tz - 0.66))
+			seats.append(Vector3(29 + sx * 0.85, SEAT_H, tz + 0.66))
 	points["seats"] = seats
+	# dinlenme sırası (kışlanın önü)
+	_bench(Vector3(-14, 0, 14.75), 7.2, wood)
 	B.prop(self, "well", Vector3(26, 0, 12))
 	Interactable.make(self, Vector3(26, 1.0, 12), "Kuyudan su iç", _use_well, 2.2)
 	B.sign(self, "PVTEVS", "Kuyu", Vector3(24.4, 0, 13.6), B.face_yaw(Vector3(24.4, 0, 13.6), Vector3(0, 0, 4)), "post", 0.8)
@@ -207,18 +210,24 @@ func build() -> void:
 	Interactable.make(self, Vector3(-10, 1.0, 25), "Nemesis'e dua et", _use_shrine, 2.4)
 
 	# --- taş kaldırma alanı (güneybatı)
-	var stone_m := B.mat("sandstone", 1.2, Color(0.8, 0.75, 0.7))
+	# atlas taşları: yuvarlak granit (40 / 65 / 90 kg)
+	var stone_m := _granite_mat()
+	_stones.clear()
 	for i in 3:
 		var sp := Vector3(-26 + i * 3.0, 0, 23)
 		var st := MeshInstance3D.new()
 		var sm := SphereMesh.new()
-		sm.radius = 0.35 + i * 0.08
-		sm.height = sm.radius * 1.6
+		sm.radius = 0.2 + i * 0.035
+		sm.height = sm.radius * 1.75
+		sm.radial_segments = 24
+		sm.rings = 12
 		st.mesh = sm
 		st.material_override = stone_m
-		st.position = sp + Vector3(0, sm.radius * 0.7, 0)
+		st.position = sp + Vector3(0, sm.height * 0.5 - 0.01, 0)
+		st.rotation = Vector3(0.2 * i, 1.3 * i, 0.1)
 		add_child(st)
-		Interactable.make(self, sp + Vector3(0, 0.6, 0), "Taş kaldır (%d kg)" % (40 + i * 25), _use_stone.bind(i), 1.8)
+		_stones.append(st)
+		Interactable.make(self, sp + Vector3(0, 0.5, 0), "Taş kaldır (%d kg)" % (40 + i * 25), _use_stone.bind(i), 1.8)
 	B.sign(self, "LAPIDES", "Kaldırma Taşları", Vector3(-28.6, 0, 21.0), B.face_yaw(Vector3(-28.6, 0, 21.0), Vector3(0, 0, 4)), "post", 0.85)
 
 	# --- silahhane (batı)
@@ -239,7 +248,7 @@ func build() -> void:
 	rv.rotation.z = deg_to_rad(6)
 	B.prop(self, "bed", Vector3(-34, 0, 2.5), PI * 0.5, 0.95)
 	B.prop(self, "bed", Vector3(-34, 0, 8.5), PI * 0.5, 0.95)
-	B.prop(self, "table", Vector3(-30.5, 0, 9.5), 0.0, 0.6)
+	B.table(self, Vector3(-30.5, 0, 9.5), 0.0, 1.8, false)
 	B.prop(self, "amphorae", Vector3(-35, 0, 5.5), PI * 0.5, 0.7)
 	B.sign(self, "VALETVDINARIVM", "Revir", Vector3(-25.2, 0, 10.2), B.face_yaw(Vector3(-25.2, 0, 10.2), Vector3(0, 0, 4)), "post", 0.85)
 	points["medicus"] = Vector3(-31.5, 0, 5.5)
@@ -295,7 +304,7 @@ func _outside() -> void:
 		while placed < grove and tries < 200:
 			tries += 1
 			var gp := Vector2(side * r.randf_range(15.0, 82.0), r.randf_range(38.0, 96.0))
-			if gp.distance_to(Vector2(0, 10)) > 94.0:
+			if gp.distance_to(Vector2(0, 8)) > 83.0:
 				continue
 			var ok := true
 			for q in forest_pts:
@@ -339,7 +348,9 @@ func _build_city() -> Node3D:
 	c.add_hill(320, -130, 110, 90, 75, 0.5)
 	c.add_mountain_ring(Vector2(0, 0), 540, 15, PI * 0.72, PI * 1.28)
 	c.flatten.append([Rect2(-320, 112, 330, 190), 0.2])
-	c.add_crags(100.0)
+	c.flatten.append([Rect2(-178, -98, 56, 56), 0.0]) # Artemis Tapınağı düz zeminde
+	# dağlarda yarım kalan yapı olmasın: evler yalnız düz zemine, tepelere yapı/kaya yok
+	c.max_drop = 1.4
 	# düşük kalitede (zayıf telefon) daha az hazır model
 	c.model_p = 0.45 if Game.quality() >= 1 else 0.15
 	# Celsus Kütüphanesi kuzey-güney caddesinin ucunda, ludusa bakar; şehir kapısı yolun girişinde
@@ -349,35 +360,20 @@ func _build_city() -> Node3D:
 	c.add_model("city_gate", Vector2(0, 110), 0.0, Vector2(24, 0), "max", 0.02)
 	c.keep_out.append(Rect2(-254, 184, 22, 24))
 	c.add_model("city_gate", Vector2(-243, 196), PI * 0.5, Vector2(22, 0), "max", 0.02)
-	c.add_theater(Vector2(88, 190), Vector2(-1, 0.05))
 	c.add_colonnade(Vector2(-235, 196), Vector2(18, 196), 11.0)
 	c.add_colonnade(Vector2(0, 118), Vector2(0, 188), 9.0)
 	c.add_district(Rect2(-240, 108, 238, 200), 0.0)
-	c.max_drop = 10.0
 	c.add_district(Rect2(8, 106, 150, 200), 0.0, Vector2(30, 22), 5.0, 0.85)
-	c.max_drop = 7.0
-	# surlar: Bülbül sırtı boyunca ve Panayır'ın üstünden
-	var pts: Array = []
-	for i in 12:
-		var t := -230.0 + i * 40.0
-		pts.append(Vector2(-80, 420) + Vector2(cos(-0.35), sin(-0.35)) * t + Vector2(-sin(-0.35), cos(-0.35)) * -40.0)
-	c.add_wall(pts)
-	var pts2: Array = []
-	for i in 7:
-		var t2 := -120.0 + i * 40.0
-		pts2.append(Vector2(185, 205) + Vector2(cos(0.3), sin(0.3)) * t2 + Vector2(-sin(0.3), cos(0.3)) * 30.0)
-	c.add_wall(pts2)
-	c.add_aqueduct(Vector2(355, 20), Vector2(150, 100), 50.0, 24.0)
-	# çiftlikler: kuzey ve doğu ovası
+	# çiftlikler: kuzey ve doğu ovası (yalnız düz yerde)
 	for i in 16:
 		var a := c.rng.randf_range(-PI * 0.95, PI * 0.15)
 		var d := c.rng.randf_range(125, 330)
 		var fp := Vector2(cos(a), sin(a)) * d
-		if c.height(fp.x, fp.y) < 8.0:
+		if c.height(fp.x, fp.y) < 4.0:
 			c.add_farm(fp, c.rng.randf() * TAU)
-	c.scatter_rocks(170 if Game.quality() >= 1 else 80, 104, 560)
 	c.scatter_trees(1100, 110, 580)
-	c.add_boundary(Vector2(0, 10), 100.0)
+	# oyuncu okulun çevresinde kalır (şehir kapısına ve evlere giremez)
+	c.add_boundary(Vector2(0, 8), 86.0)
 	var node := c.build(1250.0, 100, 260.0)
 	print("[şehir] ludus: %d ev, %s, %d ms" % [c.house_count, c.model_counts(), Time.get_ticks_msec() - t0])
 	return node
@@ -430,6 +426,17 @@ func bed_pose(i: int) -> Dictionary:
 		return {"feet": c + Vector3(0, 0, sz.z * 0.5 - 0.22), "head_dir": Vector3(0, 0, -1)}
 	return {"feet": c + Vector3(sz.x * 0.5 - 0.22, 0, 0), "head_dir": Vector3(-1, 0, 0)}
 
+const SEAT_H := 0.47
+
+## Uzun yemek masası + iki yanında sıra.
+func _dining_table(c: Vector3, wood: Material) -> void:
+	B.table(self, c, 0.0, 2.9, true)
+	for side in [-1.0, 1.0]:
+		B.bench(self, c + Vector3(0, 0, side * 0.66), 0.0, 2.8, SEAT_H)
+
+func _bench(c: Vector3, length: float, _wood: Material) -> void:
+	B.bench(self, c, 0.0, length, SEAT_H)
+
 func comrade_spot(f: Comrade, routine: String) -> Dictionary:
 	var i := f.idx
 	match routine:
@@ -450,12 +457,16 @@ func comrade_spot(f: Comrade, routine: String) -> Dictionary:
 			return {"pos": Vector3(-23, 0, 21.5), "look": Vector3(-23, 0, 23)}
 		"run":
 			return {"pos": run_lap[0], "look": run_lap[1]}
-		"eat", "rest":
+		"eat":
 			var seats: Array = points["seats"]
-			var s: Vector3 = seats[(i * 2) % seats.size()]
-			if routine == "rest":
-				s = Vector3(-17 + i * 1.5, 0, 14.2)
-			return {"pos": s, "look": Vector3(29, 0, s.z + (1.0 if s.z < 4.25 else -1.0)) if routine == "eat" else s + Vector3(0, 0, -3)}
+			var st: Vector3 = seats[(i * 2 + int(i / 3.0)) % seats.size()]
+			var tz := 1.5 if st.z < 4.25 else 7.0
+			var out := signf(st.z - tz)
+			# sıranın dış yanına yürü, sonra oturup masaya dön
+			return {"pos": Vector3(st.x, 0, tz + out * 1.3), "look": Vector3(st.x, 0, tz), "seat": st}
+		"rest":
+			var sx := -17.0 + i * 1.5
+			return {"pos": Vector3(sx, 0, 13.6), "look": Vector3(sx, 0, 10.0), "seat": Vector3(sx, SEAT_H, 14.75)}
 		"mill":
 			return {"pos": points["mill"] + Vector3(2.2, 0, 0), "look": points["mill"]}
 		"horses":
@@ -620,6 +631,7 @@ func _after_gift() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	_update_stone_lift(delta)
 	# tembellik kontrolü (yerel)
 	if Game.phase() == "training" and player and not player.downed:
 		_lazy_t -= delta
@@ -709,14 +721,14 @@ func _use_horse(_by: Node) -> void:
 	if Game.phase() == "night":
 		Game.toast("Atlar uyuyor.", Color(0.8, 0.8, 0.8))
 		return
-	player.start_activity("Atı tımarlıyorsun (fırçala!)", 5.0, 4.0, func():
+	player.start_activity("Atı tımarlıyorsun", 5.0, 4.0, func():
 		Sfx.play("horse")
 		Game.task_progress("horses")
 		Game.train_stat("end", 0.6)
 		Game.change_need("energy", -2.0), 0.4)
 
 func _use_mill(_by: Node) -> void:
-	player.start_activity("Değirmen taşını itiyorsun (hızlı bas!)", 7.0, 7.0, func():
+	player.start_activity("Değirmen taşını itiyorsun", 7.0, 7.0, func():
 		_mill_spin = 0.0
 		Sfx.play("stone_grind")
 		Game.task_progress("mill")
@@ -726,18 +738,80 @@ func _use_mill(_by: Node) -> void:
 		Game.toast("Değirmen bir tur döndü.", Color(0.9, 0.85, 0.6)), 0.5)
 	_mill_spin = 7.0
 
-func _use_stone(i: int) -> void:
+func _use_stone(_by: Node, i: int) -> void:
 	var need := 3 + i * 3
 	if int(Game.p["str"]) < need:
 		Game.toast("Bu taş için Güç %d gerekli." % need, Color(1, 0.6, 0.4))
 		return
-	player.start_activity("Taşı kaldırıyorsun... (hızlı bas!)", 4.0 + i, 12.0 + i * 3.0, func():
+	if player.in_activity():
+		return
+	var st: MeshInstance3D = _stones[i] if i < _stones.size() else null
+	var base_y := st.position.y if st else 0.0
+	player.start_activity("Taşı kaldırıyorsun (%d kg)" % (40 + i * 25), 4.0 + i, 12.0 + i * 3.0, func():
 		Sfx.play("effort")
 		Sfx.play("stone_drop", -2.0)
 		Game.task_progress("stone")
 		Game.train_stat("str", 0.8 + i * 0.5)
 		Game.change_need("energy", -1.5)
 		player.shake(0.5), 0.45)
+	# taş ilerlemeyle birlikte göğüs hizasına kalkar; bitince ya da bırakınca yere düşer
+	_lift_stone = {"node": st, "y0": base_y}
+
+var _stones: Array = []
+var _lift_stone := {}
+
+func _update_stone_lift(delta: float) -> void:
+	if _lift_stone.is_empty():
+		return
+	var st: MeshInstance3D = _lift_stone["node"]
+	if st == null or not is_instance_valid(st):
+		_lift_stone = {}
+		return
+	var y0: float = _lift_stone["y0"]
+	if player and player.in_activity():
+		var f: float = player.activity_frac()
+		var target := y0 + 1.05 * smoothstep(0.0, 0.7, f)
+		st.position.y = lerpf(st.position.y, target, 1.0 - exp(-delta * 6.0))
+	else:
+		st.position.y = maxf(y0, st.position.y - delta * 5.0)
+		if st.position.y <= y0 + 0.001:
+			_lift_stone = {}
+
+var _granite: StandardMaterial3D
+
+## Gri granit: gürültü dokulu, hafif pürüzlü.
+func _granite_mat() -> StandardMaterial3D:
+	if _granite:
+		return _granite
+	var m := StandardMaterial3D.new()
+	var nt := NoiseTexture2D.new()
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.09
+	fn.fractal_octaves = 4
+	nt.noise = fn
+	nt.width = 256
+	nt.height = 256
+	nt.seamless = true
+	var g := Gradient.new()
+	g.set_color(0, Color(0.36, 0.35, 0.33))
+	g.set_color(1, Color(0.66, 0.64, 0.6))
+	g.add_point(0.55, Color(0.5, 0.49, 0.46))
+	nt.color_ramp = g
+	m.albedo_texture = nt
+	var nn := NoiseTexture2D.new()
+	nn.noise = fn
+	nn.width = 256
+	nn.height = 256
+	nn.seamless = true
+	nn.as_normal_map = true
+	nn.bump_strength = 6.0
+	m.normal_enabled = true
+	m.normal_texture = nn
+	m.normal_scale = 0.6
+	m.roughness = 0.82
+	m.uv1_scale = Vector3(2, 2, 2)
+	_granite = m
+	return m
 
 func _use_shrine(_by: Node) -> void:
 	var d := int(Game.p["day"])

@@ -15,7 +15,8 @@ func build() -> void:
 	var roof := B.mat("roof_tiles", 0.4)
 	var stone := B.mat("sandstone", 0.35)
 
-	B.ground(self, 520, B.ground_mix(Vector2(-10, 0), 75.0, 120.0))
+	_ground_mat = B.ground_mix(Vector2(-10, 0), 75.0, 120.0)
+	B.ground(self, 520, _ground_mat)
 	B.box(self, Vector3(120, 0.04, 120), Vector3(0, -0.01, 0), cobble, false)
 	B.box(self, Vector3(52, 0.06, 44), Vector3(0, -0.01, 0), marble, false)
 
@@ -55,12 +56,8 @@ func build() -> void:
 	B.prop(self, "crates", Vector3(22, 0, 8), 0.2)
 	B.prop(self, "amphorae", Vector3(22.5, 0, -15), 1.0)
 	B.prop(self, "crates", Vector3(-22.5, 0, -14), 1.7)
-	B.prop(self, "table", Vector3(-8, 0, 14), 0.3, 0.9)
-	B.prop(self, "table", Vector3(8, 0, -12), -0.2, 0.9)
-	# tenteler (renkli kumaş)
-	for p in [Vector3(20, 3.2, -10), Vector3(20, 3.2, 2), Vector3(-20, 3.2, -6), Vector3(-20, 3.2, 8)]:
-		var aw := B.box(self, Vector3(4.4, 0.06, 3.6), p + Vector3(-1.2 * signf(p.x), 0, 0), B.mat("cloth_red", 0.6), false)
-		aw.rotation.z = deg_to_rad(12) * signf(p.x)
+	B.table(self, Vector3(-8, 0, 14), 0.3, 2.4, true)
+	B.table(self, Vector3(8, 0, -12), -0.2, 2.4, true)
 
 	# --- evler (güney ve çevre)
 	var r := rng
@@ -205,9 +202,12 @@ func build() -> void:
 
 ## Agora'nın çevresi: kuzeyde Celsus'a, güneyde Magnesia Kapısı'na uzanan sütunlu caddeler,
 ## doğuda Panayır yamacında tiyatro, güneyde Bülbül sırtında surlar.
+var _ground_mat: Material
+
 func _build_city() -> Node3D:
 	var t0 := Time.get_ticks_msec()
 	var c := City.new(311)
+	c.terrain_material = _ground_mat
 	c.flat_center = Vector2(-20, 0)
 	c.flat_r = 165.0
 	c.flat_fade = 90.0
@@ -218,12 +218,12 @@ func _build_city() -> Node3D:
 	c.add_hill(-60, 340, 280, 120, 125, -0.3) # Bülbül (Koressos)
 	c.add_hill(120, -330, 100, 90, 60, 0.4)
 	c.add_mountain_ring(Vector2(0, 0), 560, 15, PI * 0.72, PI * 1.28)
-	c.add_crags(100.0)
+	# dağlarda yarım kalan yapı olmasın: evler yalnız düz zemine, tepelere yapı/kaya yok
+	c.max_drop = 1.4
 	# düşük kalitede (zayıf telefon) daha az hazır model
 	c.model_p = 0.45 if Game.quality() >= 1 else 0.15
 	c.keep_out.append(Rect2(-52, -66, 104, 118)) # agora
 	c.keep_out.append(Rect2(-140, -45, 112, 90)) # amfitiyatro ve batı yolu
-	c.add_theater(Vector2(215, -10), Vector2(-1, 0.0))
 	c.add_colonnade(Vector2(0, 52), Vector2(0, 168), 11.0)
 	c.add_colonnade(Vector2(0, -68), Vector2(0, -238), 11.0)
 	c.add_colonnade(Vector2(56, 0), Vector2(150, 0), 9.0)
@@ -233,20 +233,12 @@ func _build_city() -> Node3D:
 	c.add_model("city_gate", Vector2(0, 177), 0.0, Vector2(24, 0), "max", 0.02)
 	# küçük, sıkı bir şehir: agoradan Celsus'a ve kapıya kadar
 	c.add_district(Rect2(-250, -262, 500, 512), 0.0, Vector2(34, 26), 6.0, 0.9, 3, Vector2(58, 248))
-	# surlar: Bülbül sırtı boyunca
-	var pts: Array = []
-	for i in 12:
-		var t := -260.0 + i * 40.0
-		pts.append(Vector2(-60, 340) + Vector2(cos(-0.3), sin(-0.3)) * t + Vector2(-sin(-0.3), cos(-0.3)) * -45.0)
-	c.add_wall(pts)
-	c.add_aqueduct(Vector2(430, 110), Vector2(190, 70), 52.0, 26.0)
 	for i in 18:
 		var a := c.rng.randf_range(-PI * 0.95, PI * 0.2)
 		var d := c.rng.randf_range(200, 380)
 		var fp := Vector2(cos(a), sin(a)) * d
-		if c.height(fp.x, fp.y) < 8.0:
+		if c.height(fp.x, fp.y) < 4.0:
 			c.add_farm(fp, c.rng.randf() * TAU)
-	c.scatter_rocks(170 if Game.quality() >= 1 else 80, 150, 560)
 	c.scatter_trees(1100, 80, 580)
 	c.add_boundary(Vector2(-10, 0), 78.0)
 	var node := c.build(1250.0, 100, 260.0)
@@ -331,7 +323,17 @@ func find_chat_partner(me: Townsfolk) -> Townsfolk:
 			best = f
 	return best
 
+## Kentte silah taşımak yasak: teçhizat kapıda emanete kalır, Ludus'a dönünce geri gelir.
+func _enter_tree() -> void:
+	Game.set_weapons_stowed(true)
+
+func _exit_tree() -> void:
+	Game.set_weapons_stowed(false)
+
 func after_spawn() -> void:
+	if Game.p.get("weapon", "fists") != "fists" or Game.p.get("shield", "none") != "none":
+		get_tree().create_timer(1.2).timeout.connect(func():
+			Game.say("Kent Nöbetçisi", "Kent içinde silah taşımak yasak. Silahın da kalkanın da kapıda emanet. Dönüşte geri alırsın.", 5.0))
 	Sfx.play_music("town", 2.0, -10.0)
 	market_center = Vector2(0, -2)
 	market_r = Vector2(26.0, 85.0)

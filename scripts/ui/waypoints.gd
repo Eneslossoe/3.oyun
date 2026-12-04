@@ -5,7 +5,7 @@ extends Control
 ## İşaret: {"target": Vector3 | Node3D, "text": String, "icon": String, "main": bool, "h": float}
 
 const EDGE := 46.0
-const TOP_EDGE := 150.0 # üstte durum paneli ve saat var
+const TOP_EDGE := 222.0 # üstte durum paneli, saat ve görev yazısı var
 const BOTTOM_EDGE := 70.0 # ekrandaki iğne için; kenara yapışan simge ekranın üst %60'ında kalır
 
 var hud: Node

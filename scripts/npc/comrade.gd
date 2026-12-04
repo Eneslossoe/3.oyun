@@ -13,11 +13,29 @@ var _rt := 0.0
 var _act_t := 0.0
 var _spot := Vector3.ZERO
 var _look := Vector3.ZERO
+var _seat := Vector3.INF
 var _arrived := false
 var vs_player := false
 var _spar_cd := 0.0
 var _spar_time := 0.0
 const AI_SPAR_MAX := 45.0
+
+var _bump_t := 0.0
+
+## Oyuncu bu arkadaşa vurabilir mi? Yalnızca onunla süren bir idman dövüşündeyken.
+func hittable_by(attacker: Node) -> bool:
+	return attacker != null and vs_player and opponent == attacker and state not in ["idle", "yielded", "dead"]
+
+## İdman dışında vurulmaya çalışıldı: hasar yok, sadece tepki.
+func friendly_bump(attacker: Node) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _bump_t < 4.0:
+		return
+	_bump_t = now
+	if attacker is Node3D and not seated and not sleeping:
+		face((attacker as Node3D).global_position)
+	if not sleeping:
+		say(["Hey! Dövüşmek istiyorsan önce idman teklif et.", "Dikkat et, kardeşim! İdmanda değiliz.", "Doktore görse ikimizi de kırbaçlatır. Kılıcını indir."][randi() % 3], 3.0)
 
 func _ai(delta: float) -> void:
 	if state != "idle":
@@ -75,6 +93,7 @@ func _choose_routine(ph: String) -> void:
 	var pts: Dictionary = w.comrade_spot(self, r)
 	_spot = pts.get("pos", global_position)
 	_look = pts.get("look", _spot + Vector3(0, 0, -1))
+	_seat = pts.get("seat", Vector3.INF)
 	walk_to(_spot, global_position.distance_to(_spot) > 15.0)
 
 func _do_routine(delta: float) -> void:
@@ -92,8 +111,11 @@ func _do_routine(delta: float) -> void:
 				else:
 					lie_down(bp["feet"], bp["head_dir"])
 			"eat", "rest":
-				body.play("sit", 0.4)
-				idle_anim = "sit"
+				if _seat != Vector3.INF:
+					sit_on(_seat, _look, _spot)
+				else:
+					body.play("sit", 0.4)
+					idle_anim = "sit"
 			"chat":
 				body.play("talk", 0.4)
 				idle_anim = "talk"

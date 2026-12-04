@@ -40,7 +40,7 @@ func my_id() -> int:
 func my_info() -> Dictionary:
 	var p: Dictionary = Game.p
 	return {"name": p.get("name", "Gladyatör"), "level": p.get("level", 1), "armor": p.get("armor", "rags"),
-		"weapon": p.get("weapon", "fists"), "shield": p.get("shield", "none"), "origin": p.get("origin", "trak")}
+		"weapon": Game.eq_weapon(), "shield": Game.eq_shield(), "origin": p.get("origin", "trak")}
 
 func player_count() -> int:
 	return players.size() if online else 1

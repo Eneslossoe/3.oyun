@@ -21,6 +21,9 @@ var run_speed := 4.2
 var idle_anim := "idle"
 var talk_point: Interactable
 var sleeping := false
+## Sırada/taburede oturuyor (yürüme ve çarpışma kapalı; kalkınca _stand_pos'a döner).
+var seated := false
+var _stand_pos := Vector3.ZERO
 var voice := ""
 var _body_shape: CollisionShape3D
 
@@ -127,6 +130,47 @@ func get_up(stand_pos: Vector3) -> void:
 	if _name_tag:
 		_name_tag.visible = true
 
+## Sıraya otur: kalça `seat` noktasına (oturak yüzeyi) gelir, yüz `look` noktasına döner.
+## Kalkınca `stand_pos`a çıkar.
+func sit_on(seat: Vector3, look: Vector3, stand_pos: Vector3) -> void:
+	seated = true
+	_stand_pos = stand_pos
+	_has_goal = false
+	_path = PackedVector3Array()
+	velocity = Vector3.ZERO
+	if _body_shape:
+		_body_shape.disabled = true
+	var d := look - seat
+	if Vector2(d.x, d.z).length() > 0.01:
+		rotation.y = atan2(-d.x, -d.z)
+	_face_yaw = rotation.y
+	idle_anim = "sit"
+	var off := Vector3(-0.2, 0.63, 0.4) # tiro ölçüsünde yaklaşık değer
+	if body:
+		body.set_foot_fix(false)
+		var o := body.pose_bone_pos("sit", "Hips", 0.5)
+		if o != Vector3.INF:
+			off = body.transform * o
+		body.play("sit", 0.35)
+	# kalça kemiği oturak yüzeyinin ~14 cm üstünde
+	var w := global_transform.basis * off
+	global_position = Vector3(seat.x - w.x, seat.y + 0.14 - off.y, seat.z - w.z)
+
+## Oturduğu yerden kalk.
+func stand_up() -> void:
+	if not seated:
+		return
+	seated = false
+	global_position = _stand_pos + Vector3(0, 0.05, 0)
+	velocity = Vector3.ZERO
+	if _body_shape:
+		_body_shape.disabled = false
+	if idle_anim == "sit":
+		idle_anim = "idle"
+	if body:
+		body.set_foot_fix(true)
+		body.play("idle", 0.3)
+
 ## Etkileşim (konuşma) noktası ekle.
 func add_talk(prompt: String, cb: Callable) -> Interactable:
 	talk_point = Interactable.make(self, Vector3(0, 1.2, 0), prompt, cb, 2.6)
@@ -140,6 +184,8 @@ func is_alive() -> bool:
 	return true
 
 func walk_to(pos: Vector3, run: bool = false) -> void:
+	if seated:
+		stand_up()
 	var same := _has_goal and _goal.distance_to(pos) < 0.6
 	_goal = pos
 	_has_goal = true
@@ -234,7 +280,7 @@ func _physics_process(delta: float) -> void:
 		_puppet_update(delta)
 		return
 	_ai(delta)
-	if sleeping:
+	if sleeping or seated:
 		return
 	_locomotion(delta)
 

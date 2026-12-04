@@ -94,10 +94,10 @@ func refresh_gear() -> void:
 	vm.refresh_gear()
 
 func current_weapon_id() -> String:
-	return Game.p.get("weapon", "fists")
+	return Game.eq_weapon()
 
 func current_shield_id() -> String:
-	return Game.p.get("shield", "none")
+	return Game.eq_shield()
 
 func is_alive() -> bool:
 	return not downed
@@ -535,7 +535,7 @@ func _find_interactable() -> void:
 	_interact_target = best
 	if hud:
 		if not _activity.is_empty():
-			hud.set_prompt("Hızlı bas: daha çabuk!")
+			hud.set_prompt("")
 		elif best and not downed:
 			hud.set_prompt(best.prompt)
 		else:
@@ -559,20 +559,29 @@ func cancel_activity() -> void:
 func in_activity() -> bool:
 	return not _activity.is_empty()
 
+## Süren işin ilerlemesi (0..1); iş yoksa -1.
+func activity_frac() -> float:
+	if _activity.is_empty():
+		return -1.0
+	return clampf(float(_activity["prog"]) / maxf(0.01, float(_activity["dur"])), 0.0, 1.0)
+
 func _process_activity(delta: float) -> void:
 	if _activity.is_empty():
 		return
 	var st: float = _activity["st"]
 	if st > 0.0:
 		if float(Game.p["stamina"]) <= 1.0:
-			hud.set_progress(String(_activity["title"]) + " — çok yorgunsun, soluklan!", float(_activity["prog"]) / float(_activity["dur"]))
+			hud.set_progress(String(_activity["title"]), float(_activity["prog"]) / float(_activity["dur"]), "Çok yorgunsun, soluklan!", true)
 			Game.change_need("stamina", 6.0 * delta)
 			return
 		Game.change_need("stamina", -st * delta)
 		_stam_delay = 0.5
 	_activity["prog"] = float(_activity["prog"]) + delta
 	var frac := float(_activity["prog"]) / float(_activity["dur"])
-	hud.set_progress(String(_activity["title"]), frac)
+	var hint := ""
+	if st > 0.0:
+		hint = "El düğmesine hızlı hızlı bas!" if (hud.touch and hud.touch.visible) else "[E] tuşuna hızlı hızlı bas!"
+	hud.set_progress(String(_activity["title"]), frac, hint)
 	_shake = maxf(_shake, 0.03)
 	if frac >= 1.0:
 		var cb: Callable = _activity["done"]

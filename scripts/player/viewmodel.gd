@@ -133,7 +133,7 @@ func _ready() -> void:
 var _gear_key := ""
 ## Dükkândan alınan ya da Doktore'nin verdiği teçhizat anında ele geçsin.
 func _on_stats_changed() -> void:
-	if "%s|%s" % [Game.p.get("weapon", "fists"), Game.p.get("shield", "none")] != _gear_key:
+	if "%s|%s" % [Game.eq_weapon(), Game.eq_shield()] != _gear_key:
 		refresh_gear()
 
 ## Ön kol: dirsekten bileğe incelen kas, dirsek tarafında kas kabarıklığı, bilekte deri sargı;
@@ -225,8 +225,8 @@ func refresh_gear() -> void:
 		c.queue_free()
 	for c in shield_holder.get_children():
 		c.queue_free()
-	var wid: String = Game.p.get("weapon", "fists")
-	var sid: String = Game.p.get("shield", "none")
+	var wid: String = Game.eq_weapon()
+	var sid: String = Game.eq_shield()
 	_gear_key = "%s|%s" % [wid, sid]
 	unarmed = wid == "fists" or not DB.ITEMS.has(wid)
 	shieldless = sid == "none" or not DB.ITEMS.has(sid)

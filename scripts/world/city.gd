@@ -54,6 +54,8 @@ var _oli: Array = []
 var _bush: Array = []
 var _colmn: Array = [] # [Vector3 taban, yükseklik]
 var house_count := 0
+## Arazi malzemesi (boşsa ortak B.terrain_mat): sahnenin düz zeminiyle aynı olmalı.
+var terrain_material: Material = null
 ## Hazır (Meshy) modeller: id -> Array[Transform3D]; derlemede bölge bölge MultiMesh olur.
 var _models := {}
 ## Yakın, düz parsellerdeki evlerin bu oranı hazır ev modeliyle kurulur.
@@ -857,7 +859,7 @@ func _multimesh(xfs: Array, mesh: Mesh, m: Material) -> MultiMeshInstance3D:
 func build(terrain_size: float = 1200.0, cells: int = 96, ground_half: float = 260.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "City"
-	var tm := _vc(B.mat("dry_grass", 0.08))
+	var tm: Material = terrain_material if terrain_material else B.terrain_mat()
 	root.add_child(build_terrain(terrain_size, cells, ground_half, tm))
 	var mats := {
 		"plaster": _vc(B.mat("plaster", 0.3)),

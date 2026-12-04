@@ -40,7 +40,7 @@ func build() -> void:
 	var sand := B.mat("sand", 0.22)
 	var stone := B.mat("sandstone", 0.3)
 	var marble := B.mat("marble", 0.4)
-	B.ground(self, 600, B.mat("dry_grass", 0.06))
+	B.ground(self, 600, B.terrain_mat())
 	# arena zemini (elips)
 	var floor_mi := MeshInstance3D.new()
 	floor_mi.mesh = _ellipse_disc(A0 + 0.5, B0 + 0.5, 64)
@@ -80,8 +80,8 @@ func build() -> void:
 	_gate_w = _gate(Vector3(-A0 - 0.4, 0, 0), PI, "Porta Libitinensis")
 	# editör locası (kuzey)
 	_pulvinar()
-	# velarium direkleri ve tenteler
-	_velarium(outer_a, outer_b)
+	# sancaklar (eskiden havada duran tente şeritleri vardı)
+	_banners(outer_a, outer_b)
 	# meşaleler podyum üstünde
 	for i in 8:
 		var t := float(i) / 8.0 * TAU + PI / 8.0
@@ -119,10 +119,11 @@ func _ellipse_disc(a: float, b: float, seg: int) -> ArrayMesh:
 	for i in seg:
 		var t0 := float(i) / seg * TAU
 		var t1 := float(i + 1) / seg * TAU
+		# Godot'da ön yüz saat yönünde: yukarıdan bakınca görünsün (eskiden ters dönüktü, kum görünmüyordu)
 		st.set_normal(Vector3.UP)
 		st.add_vertex(Vector3.ZERO)
-		st.add_vertex(Vector3(cos(t1) * a, 0, sin(t1) * b))
 		st.add_vertex(Vector3(cos(t0) * a, 0, sin(t0) * b))
+		st.add_vertex(Vector3(cos(t1) * a, 0, sin(t1) * b))
 	return st.commit()
 
 func _in_gate(t: float) -> bool:
@@ -280,29 +281,43 @@ func _pulvinar() -> void:
 		spawn_actor(base, Actor, "guard", "", base.global_position + Vector3(x, 1.6, 0.6), 0.0, Color.WHITE, "eguard%d" % int(x))
 	B.sign(base, "PVLVINAR", "Prokonsül Locası", Vector3(0, 0.95, 1.6), 0.0, "plaque", 0.8)
 
-func _velarium(a: float, b: float) -> void:
-	var wood := B.mat("wood", 0.5)
+## Flamalar: podyum duvarında ve en üst sıranın arkasındaki duvarda asılı kızıl SPQR sancakları.
+func _banners(outer_a: float, outer_b: float) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = B.tex("banner")
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.9
+	var low := QuadMesh.new()
+	low.size = Vector2(1.5, 3.0)
+	var high := QuadMesh.new()
+	high.size = Vector2(1.7, 3.4)
 	var top_y := PODIUM_H + STEPS * STEP_H + 3.5
-	var n := 16
-	var cloth_a := B.mat("cloth_red", 0.5)
-	var cloth_b := B.color_mat(Color(0.92, 0.86, 0.74), 0.9)
+	var n := 14
 	for i in n:
-		var t := float(i) / n * TAU
-		var p := Vector3(cos(t) * (a + 0.6), top_y, sin(t) * (b + 0.6))
-		B.cyl(self, 0.18, 9.0, p + Vector3(0, 4.5, 0), wood, false, 6)
-		# tente şeridi içeri doğru
-		var inner := Vector3(cos(t) * (a - 9.0), top_y + 5.0, sin(t) * (b - 9.0))
-		var mid := (p + Vector3(0, 8.5, 0) + inner) * 0.5
-		var len := (p + Vector3(0, 8.5, 0)).distance_to(inner)
-		var strip := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(5.5, 0.05, len)
-		strip.mesh = bm
-		strip.material_override = cloth_a if i % 2 == 0 else cloth_b
-		strip.position = mid
-		strip.look_at_from_position(mid, inner, Vector3.UP)
-		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(strip)
+		var t := (float(i) + 0.5) / n * TAU
+		var deg := rad_to_deg(wrapf(t, -PI, PI))
+		# kapıların ve locanın önünü kapatma
+		if absf(deg) < 12.0 or absf(absf(deg) - 180.0) < 12.0 or absf(deg + 90.0) < 16.0:
+			continue
+		var dir := Vector3(cos(t), 0, sin(t))
+		# podyum duvarı (arenaya bakan yüz)
+		var p1 := Vector3(cos(t) * (A0 - 0.06), PODIUM_H - 0.25 - 1.5, sin(t) * (B0 - 0.06))
+		_banner_at(low, m, p1, dir)
+		# en üstteki duvar
+		var p2 := Vector3(cos(t) * (outer_a + 0.45), top_y - 0.2 - 1.7, sin(t) * (outer_b + 0.45))
+		_banner_at(high, m, p2, dir)
+
+func _banner_at(q: QuadMesh, m: Material, p: Vector3, out_dir: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	# dörtgenin önü (+Z) arenanın merkezine baksın
+	mi.basis = Basis.looking_at(out_dir, Vector3.UP)
+	mi.position = p
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func _populate_crowd() -> void:
 	var seats: Array = []
@@ -333,7 +348,7 @@ func _populate_crowd() -> void:
 				meshy.append([p, yaw])
 			else:
 				seats.append([p, yaw])
-	crowd.populate(seats, meshy)
+	crowd.populate(seats, meshy, STEP_H, STEP_D)
 
 # ------------------------------------------------------------------ akış
 func after_spawn() -> void:
