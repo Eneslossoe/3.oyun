@@ -26,6 +26,19 @@ var _target_box: Control
 var _target_name: Label
 var _target_bar: ProgressBar
 var _target_t := 0.0
+var _target_poise: ProgressBar
+var _star: CombatStar
+var _focus: Node3D
+var _focus_t := 0.0
+var _ctext: Label
+var _ctext_t := 0.0
+var _banner: PanelContainer
+var _banner_title: Label
+var _banner_sub: Label
+var _banner_t := 0.0
+var _round_lbl: Label
+var _goals: VBoxContainer
+const FIGHT_STATES := ["fight", "windup", "recover", "block", "stagger"]
 var _progress_box: Control
 var _progress_title: Label
 var _progress_bar: ProgressBar
@@ -71,6 +84,7 @@ func _ready() -> void:
 	root.add_child(touch)
 	touch.visible = bool(Game.settings.get("touch", Game.is_mobile()))
 	Game.notify.connect(toast)
+	Game.banner.connect(banner)
 	Game.subtitle.connect(subtitle)
 	Game.stats_changed.connect(refresh)
 	Net.players_changed.connect(_refresh_players)
@@ -198,6 +212,18 @@ func _build_clock(root: Control) -> void:
 	_obj_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_obj_lbl.custom_minimum_size.x = 316
 	box.add_child(_obj_lbl)
+	# açık gökyüzünde de okunsun
+	_outline(_time_lbl, 5)
+	_outline(_phase_lbl, 4)
+	_outline(_obj_lbl, 4)
+	# yan hedefler (arena): yıldız yanınca tamam
+	_goals = UIK.vbox(2)
+	_goals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_goals)
+
+func _outline(l: Label, w: int) -> void:
+	l.add_theme_constant_override("outline_size", w)
+	l.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.01, 0.9))
 
 func _icon_button(icon_name: String, cb: Callable) -> Button:
 	var b := Button.new()
@@ -217,17 +243,38 @@ func _build_center(root: Control) -> void:
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_toasts)
 
-	_target_box = UIK.vbox(2)
-	_target_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_target_box.position = Vector2(-170, 150)
-	_target_box.custom_minimum_size.x = 340
-	_target_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_target_name = UIK.label("", 18, Color(1, 0.8, 0.7), HORIZONTAL_ALIGNMENT_CENTER, true)
-	_target_box.add_child(_target_name)
-	_target_bar = UIK.bar(Color(0.75, 0.12, 0.08), 10, 340)
-	_target_box.add_child(_target_bar)
+	# rakip: ekranın üst ortasında adı, seviyesi, canı ve dengesi
+	var tp := UIK.panel(8, Color(0.06, 0.04, 0.03, 0.6))
+	tp.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	tp.position = Vector2(-215, 8)
+	tp.custom_minimum_size = Vector2(430, 0)
+	tp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_target_box = tp
+	var tv := UIK.vbox(3)
+	tp.add_child(tv)
+	_target_name = UIK.label("", 20, Color(1, 0.86, 0.72), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_target_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_target_name.custom_minimum_size.x = 410
+	tv.add_child(_target_name)
+	_target_bar = UIK.bar(Color(0.75, 0.12, 0.08), 14, 410)
+	tv.add_child(_target_bar)
+	_target_poise = UIK.bar(Color(0.95, 0.85, 0.55), 5, 410)
+	tv.add_child(_target_poise)
 	_target_box.visible = false
 	root.add_child(_target_box)
+
+	_star = CombatStar.new()
+	root.add_child(_star)
+
+	# arena tur sayacı: rakip çubuğunun hemen altında
+	_round_lbl = UIK.label("", 21, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_round_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_round_lbl.position = Vector2(-200, 82)
+	_round_lbl.custom_minimum_size.x = 400
+	_round_lbl.add_theme_constant_override("outline_size", 6)
+	_round_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.03, 0.0, 0.95))
+	_round_lbl.visible = false
+	root.add_child(_round_lbl)
 
 	_cross = Control.new()
 	_cross.set_anchors_preset(Control.PRESET_CENTER)
@@ -277,6 +324,37 @@ func _build_center(root: Control) -> void:
 	_big_sub.custom_minimum_size.x = 1000
 	_big_sub.modulate.a = 0.0
 	root.add_child(_big_sub)
+
+	# vuruş yazısı (KOMBO!, USTACA VURUŞ!...): nişangâhın hemen altında
+	_ctext = UIK.label("", 30, Color(1, 0.9, 0.6), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_ctext.set_anchors_preset(Control.PRESET_CENTER)
+	_ctext.position = Vector2(-300, 74)
+	_ctext.custom_minimum_size.x = 600
+	_ctext.add_theme_constant_override("outline_size", 7)
+	_ctext.add_theme_color_override("font_outline_color", Color(0.12, 0.03, 0.0, 0.95))
+	_ctext.pivot_offset = Vector2(300, 20)
+	_ctext.modulate.a = 0.0
+	root.add_child(_ctext)
+
+	# şerit duyuru: "Antrenman Tamamlandı!  +20 Deneyim", yeni yetenek...
+	_banner = PanelContainer.new()
+	_banner.add_theme_stylebox_override("panel", UIK.sb(Color(0.08, 0.05, 0.03, 0.86), UIK.C_BRONZE, 2, 4, 14))
+	_banner.set_anchors_preset(Control.PRESET_CENTER)
+	_banner.position = Vector2(-330, -238)
+	_banner.custom_minimum_size = Vector2(660, 0)
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bv := UIK.vbox(2)
+	_banner.add_child(bv)
+	_banner_title = UIK.label("", 38, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	_banner_title.add_theme_constant_override("outline_size", 5)
+	_banner_title.add_theme_color_override("font_outline_color", Color(0.2, 0.05, 0.0))
+	bv.add_child(_banner_title)
+	_banner_sub = UIK.label("", 22, UIK.C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_banner_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bv.add_child(_banner_sub)
+	_banner.modulate.a = 0.0
+	_banner.visible = false
+	root.add_child(_banner)
 
 func _draw_cross() -> void:
 	var c := Color(1, 1, 1, 0.75)
@@ -346,10 +424,28 @@ func _process(delta: float) -> void:
 		_sub_t -= delta
 		if _sub_t <= 0.0:
 			_sub.visible = false
+	_update_focus(delta)
 	if _target_t > 0.0:
 		_target_t -= delta
 		if _target_t <= 0.0:
 			_target_box.visible = false
+	# bildirimler üstteki rakip çubuğunun ve iş çubuğunun altına iner
+	var ty := 14.0
+	if _target_box.visible:
+		ty = 84.0
+	if _round_lbl.visible:
+		ty = 118.0
+	if _progress_box.visible:
+		ty = 200.0
+	_toasts.position.y = lerpf(_toasts.position.y, ty, minf(1.0, delta * 10.0))
+	if _ctext_t > 0.0:
+		_ctext_t -= delta
+		_ctext.modulate.a = clampf(_ctext_t * 3.0, 0.0, 1.0)
+	if _banner_t > 0.0:
+		_banner_t -= delta
+		_banner.modulate.a = clampf(minf(_banner_t * 1.5, (3.6 - _banner_t) * 4.0), 0.0, 1.0)
+		if _banner_t <= 0.0:
+			_banner.visible = false
 	if _hitmark_t > 0.0:
 		_hitmark_t -= delta
 		_cross.queue_redraw()
@@ -401,9 +497,77 @@ func set_prompt(text: String) -> void:
 
 func set_target(tname: String, frac: float) -> void:
 	_target_box.visible = true
-	_target_name.text = tname
+	if _focus == null or not is_instance_valid(_focus) or _focus.get("display_name") != tname:
+		_target_name.text = tname
+		_target_poise.visible = false
 	_target_bar.value = clampf(frac, 0.0, 1.0) * 100.0
 	_target_t = 3.0
+
+## Dövüşte odaktaki rakip: üst çubuk ve nişangâh yıldızı her kare ondan beslenir.
+func _update_focus(delta: float) -> void:
+	_focus_t -= delta
+	if _focus_t <= 0.0:
+		_focus_t = 0.1
+		_focus = null
+		if player and is_instance_valid(player) and player.has_method("focus_enemy") and not is_ui_open():
+			_focus = player.focus_enemy()
+	var f: Node3D = _focus if (_focus != null and is_instance_valid(_focus)) else null
+	var engaged := false
+	if f != null and str(f.get("state")) in FIGHT_STATES:
+		# istemcide rakibin hedefi eşitlenmez: yakın ve dövüşüyorsa yeter
+		engaged = f.get("opponent") == player or (Net.online and not Net.is_host())
+	_star.update_from(player, f if engaged else null, delta)
+	if not engaged:
+		return
+	_target_box.visible = true
+	_target_t = maxf(_target_t, 0.6)
+	var lv = f.get("level")
+	_target_name.text = ("%s  ·  Sv. %d" % [f.get("display_name"), int(lv)]) if lv != null else str(f.get("display_name"))
+	var frac := clampf(float(f.get("hp")) / maxf(1.0, float(f.get("max_hp"))), 0.0, 1.0)
+	_target_bar.value = lerpf(_target_bar.value, frac * 100.0, minf(1.0, delta * 12.0))
+	_target_poise.visible = f.has_method("poise_frac")
+	if _target_poise.visible:
+		_target_poise.value = lerpf(_target_poise.value, f.poise_frac() * 100.0, minf(1.0, delta * 12.0))
+
+## Arena tur sayacı ("TUR 1/3 · 01:45"); boş metin gizler. `warn`: son saniyeler kırmızı.
+func set_round_info(text: String, warn: bool = false) -> void:
+	_round_lbl.visible = text != ""
+	_round_lbl.text = text
+	_round_lbl.add_theme_color_override("font_color", Color(1, 0.4, 0.3) if warn else UIK.C_GOLD)
+
+## Yan hedef listesi: [{"text", "done"}...]; boş dizi gizler.
+func set_goals(goals: Array) -> void:
+	for c in _goals.get_children():
+		c.queue_free()
+	for g in goals:
+		var done := bool(g.get("done", false))
+		var hb := UIK.hbox(6)
+		hb.alignment = BoxContainer.ALIGNMENT_END
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := UIK.label(str(g.get("text", "")), 15, UIK.C_GREEN if done else UIK.C_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		_outline(l, 4)
+		hb.add_child(l)
+		hb.add_child(UIK.icon_rect("star", 16, UIK.C_GOLD if done else Color(0.5, 0.45, 0.4, 0.8)))
+		_goals.add_child(hb)
+
+## Vuruş sonucu yazısı (KOMBO!, MÜKEMMEL SAVUNMA!...)
+func combat_text(text: String, c: Color = Color(1, 0.9, 0.6), t: float = 1.0) -> void:
+	_ctext.text = text
+	_ctext.add_theme_color_override("font_color", c)
+	_ctext.modulate.a = 1.0
+	_ctext_t = t
+	_ctext.scale = Vector2(1.3, 1.3)
+	var tw := _ctext.create_tween()
+	tw.tween_property(_ctext, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## Şerit duyuru: başlık + alt yazı, ~3.6 sn.
+func banner(title: String, sub: String = "") -> void:
+	_banner_title.text = title
+	_banner_sub.text = sub
+	_banner_sub.visible = sub != ""
+	_banner.visible = true
+	_banner_t = 3.6
+	_banner.modulate.a = 0.0
 
 func hit_marker() -> void:
 	_hitmark_t = 0.3
@@ -468,15 +632,43 @@ func close_modal() -> void:
 		player.recapture_mouse()
 
 ## Diyalog: options = [[etiket, Callable], ...]
+## Konuşanın portresi: okul arkadaşı adı, sahnedeki aynı adlı NPC'nin modeli ya da unvanı.
+func _portrait_key(speaker: String) -> String:
+	var low := speaker.to_lower()
+	for c in DB.COMRADES:
+		if low.begins_with(String(c["name"]).to_lower()):
+			return String(c["name"]).to_lower()
+	var sc := get_tree().current_scene
+	var npcs = sc.get("npcs") if sc else null
+	if typeof(npcs) == TYPE_DICTIONARY:
+		for k in npcs:
+			var a = npcs[k]
+			if is_instance_valid(a) and a.display_name == speaker and a.body:
+				return a.body.model_id
+	for kw in [["doktore", "doctore"], ["lanista", "lanista"], ["prokonsül", "lanista"], ["filozof", "lanista"], ["nöbetçi", "guard"], ["silahtar", "guard"], ["hekim", "townsman"], ["aşçı", "townsman"], ["praeco", "townsman"]]:
+		if low.find(kw[0]) >= 0:
+			return kw[1]
+	return ""
+
 func dialog(speaker: String, text: String, options: Array = []) -> void:
-	var box := _open_modal("dialog", "", 860, 0)
+	var box := _open_modal("dialog", "", 940, 0)
 	Voice.speak(Voice.voice_for_name(speaker), text)
+	var row := UIK.hbox(16)
+	box.add_child(row)
+	var tex := UIK.portrait(_portrait_key(speaker))
+	if tex:
+		var fr := UIK.portrait_frame(tex, 150)
+		fr.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(fr)
+	var col := UIK.vbox(6)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(col)
 	var nm := UIK.label(speaker, 30, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
-	box.add_child(nm)
+	col.add_child(nm)
 	var tl := UIK.label(text, 24, UIK.C_TEXT)
 	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tl.custom_minimum_size.x = 820
-	box.add_child(tl)
+	tl.custom_minimum_size.x = 900 - (172 if tex else 0)
+	col.add_child(tl)
 	box.add_child(UIK.vbox(4))
 	if options.is_empty():
 		options = [["Tamam", Callable()]]
@@ -598,8 +790,11 @@ func open_character() -> void:
 	var task_tab := UIK.vbox(6)
 	task_tab.name = "Görevler"
 	tabs.add_child(task_tab)
+	var roster_tab := UIK.vbox(6)
+	roster_tab.name = "Gladyatörler"
+	tabs.add_child(roster_tab)
 	R["f"] = func():
-		for t in [stats_tab, gear_tab, bag_tab, task_tab]:
+		for t in [stats_tab, gear_tab, bag_tab, task_tab, roster_tab]:
 			for c in t.get_children():
 				c.queue_free()
 		var rf: Callable = R["f"]
@@ -607,15 +802,28 @@ func open_character() -> void:
 		_fill_gear(gear_tab, rf)
 		_fill_bag(bag_tab, rf)
 		_fill_tasks(task_tab)
+		_fill_roster(roster_tab)
 	R["f"].call()
 	box.add_child(UIK.button("Kapat", close_modal, 0, 50))
 
-func _fill_stats(t: VBoxContainer, rf: Callable) -> void:
+func _fill_stats(tab: VBoxContainer, rf: Callable) -> void:
 	var p: Dictionary = Game.p
 	var o: Dictionary = DB.ORIGINS.get(p["origin"], {})
-	t.add_child(UIK.label("%s — %s, %s" % [p["name"], o.get("tr", ""), Game.rank_name()], 26, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
-	t.add_child(UIK.label("Seviye %d   ·   TP %d / %d   ·   Şöhret %d   ·   Doktore'nin güveni %d/100" % [int(p["level"]), int(p["xp"]), DB.xp_needed(int(p["level"])), int(p["fame"]), int(p["trust"])], 18, UIK.C_DIM))
-	t.add_child(UIK.label("Galibiyet %d  ·  Mağlubiyet %d  ·  İdman zaferi %d  ·  Turnuva %d" % [int(p["wins"]), int(p["losses"]), int(p["spar_wins"]), p["tournaments_won"].size()], 18, UIK.C_DIM))
+	var sc := UIK.scroll(470)
+	tab.add_child(sc)
+	var t := UIK.vbox(8)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(t)
+	var head := UIK.hbox(14)
+	t.add_child(head)
+	var ptex := UIK.portrait(String(o.get("model", "tiro")))
+	if ptex:
+		head.add_child(UIK.portrait_frame(ptex, 112))
+	var hv := UIK.vbox(4)
+	head.add_child(hv)
+	hv.add_child(UIK.label("%s — %s, %s" % [p["name"], o.get("tr", ""), Game.rank_name()], 26, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+	hv.add_child(UIK.label("Seviye %d   ·   TP %d / %d   ·   Şöhret %d   ·   Doktore'nin güveni %d/100" % [int(p["level"]), int(p["xp"]), DB.xp_needed(int(p["level"])), int(p["fame"]), int(p["trust"])], 18, UIK.C_DIM))
+	hv.add_child(UIK.label("Galibiyet %d  ·  Mağlubiyet %d  ·  İdman zaferi %d  ·  Turnuva %d" % [int(p["wins"]), int(p["losses"]), int(p["spar_wins"]), p["tournaments_won"].size()], 18, UIK.C_DIM))
 	if int(p["points"]) > 0:
 		t.add_child(UIK.label("Dağıtılacak nitelik puanı: %d" % int(p["points"]), 20, UIK.C_GREEN))
 	var names := {"str": ["Güç", "Hasar, ağır saldırı, taş kaldırma"], "agi": ["Çeviklik", "Saldırı hızı, dayanıklılık (stamina)"], "end": ["Dayanıklılık", "Azami can ve stamina"], "tec": ["Teknik", "Kalkan savunması, savuşturma"]}
@@ -641,8 +849,80 @@ func _fill_stats(t: VBoxContainer, rf: Callable) -> void:
 	t.add_child(UIK.label("Can %d  ·  Stamina %d  ·  Hasar %.0f  ·  Zırh %%%d  ·  Kalkan %%%d" % [int(Game.max_hp()), int(Game.max_stamina()), float(Game.weapon().get("dmg", 8)) * (1.0 + float(p["str"]) * 0.07), int(Game.damage_reduction() * 100), int(Game.block_factor() * 100)], 18, UIK.C_GOLD))
 	var tip := UIK.label("Nitelikler kullandıkça gelişir: palusa vur (Güç), kaç ve zıpla (Çeviklik), koş ve çalış (Dayanıklılık), savuştur (Teknik).", 15, UIK.C_DIM)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.custom_minimum_size.x = 900
+	tip.custom_minimum_size.x = 880
 	t.add_child(tip)
+	# yetenekler: nitelik eşiğine ulaşınca kendiliğinden açılır
+	t.add_child(UIK.label("Yetenekler", 22, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+	for pk in DB.PERKS:
+		var have := Game.has_perk(pk["id"])
+		var pr := UIK.hbox(8)
+		pr.add_child(UIK.icon_rect("star", 18, UIK.C_GOLD if have else Color(0.45, 0.4, 0.36)))
+		var nl := UIK.label(String(pk["tr"]), 18, UIK.C_GREEN if have else UIK.C_TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+		nl.custom_minimum_size.x = 190
+		pr.add_child(nl)
+		var req := UIK.label("%s %d" % [DB.STAT_TR[pk["stat"]], int(pk["lv"])], 15, UIK.C_GREEN if have else UIK.C_DIM)
+		req.custom_minimum_size.x = 120
+		pr.add_child(req)
+		var dl := UIK.label(String(pk["desc"]), 15, UIK.C_TEXT if have else UIK.C_DIM)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.custom_minimum_size.x = 540
+		pr.add_child(dl)
+		t.add_child(pr)
+
+const ROUTINE_TR := {"sleep": "Uyuyor", "line": "Yoklamada", "spar": "İdman dövüşünde", "palus": "Palusa vuruyor", "stone": "Taş kaldırıyor", "run": "Koşuyor", "eat": "Yemekte", "mill": "Değirmende", "horses": "Atlara bakıyor", "chat": "Sohbet ediyor", "rest": "Dinleniyor"}
+
+## Okul arkadaşları: portre, sınıf, seviye, can, şu anki işi ve nitelik çubukları.
+func _fill_roster(t: VBoxContainer) -> void:
+	var sc := UIK.scroll(470)
+	t.add_child(sc)
+	var list := UIK.vbox(8)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(list)
+	var live: Array = []
+	var scn := get_tree().current_scene
+	if scn and scn.get("comrades") != null:
+		live = scn.get("comrades")
+	for i in DB.COMRADES.size():
+		var c: Dictionary = DB.COMRADES[i]
+		var node = live[i] if i < live.size() and is_instance_valid(live[i]) else null
+		var card := UIK.panel(8, Color(0.1, 0.07, 0.05, 0.85))
+		list.add_child(card)
+		var row := UIK.hbox(14)
+		card.add_child(row)
+		var tex := UIK.portrait(String(c["name"]).to_lower())
+		if tex:
+			row.add_child(UIK.portrait_frame(tex, 96))
+		var v := UIK.vbox(3)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(v)
+		var lv := int(node.level) if node else int(c["lv"])
+		v.add_child(UIK.label("%s  ·  %s  ·  Sv. %d" % [c["name"], c["class"], lv], 22, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true))
+		var info := String(c["origin"])
+		if node:
+			info += "   ·   Can %d/%d" % [int(node.hp), int(node.max_hp)]
+			var r := String(node.get("routine"))
+			if node.get("sleeping"):
+				r = "sleep"
+			if ROUTINE_TR.has(r):
+				info += "   ·   " + String(ROUTINE_TR[r])
+		v.add_child(UIK.label(info, 16, UIK.C_DIM))
+		var bars := UIK.hbox(12)
+		v.add_child(bars)
+		var keys := ["str", "agi", "end", "tec"]
+		for k in 4:
+			var hb := UIK.hbox(4)
+			var nl := UIK.label("%s %d" % [String(DB.STAT_TR[keys[k]]).substr(0, 3), int(c["stats"][k])], 15, UIK.C_TEXT)
+			nl.custom_minimum_size.x = 64
+			hb.add_child(nl)
+			var b := UIK.bar(Color(0.78, 0.58, 0.3), 8, 110)
+			b.max_value = 10
+			b.value = int(c["stats"][k])
+			hb.add_child(b)
+			bars.add_child(hb)
+	var note := UIK.label("Ludus yönetimi (kadro, eğitim programı, arena kayıtları) bir sonraki adımda geliyor.", 15, UIK.C_DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = 880
+	list.add_child(note)
 
 func _fill_gear(t: VBoxContainer, rf: Callable) -> void:
 	var sc := UIK.scroll(440)

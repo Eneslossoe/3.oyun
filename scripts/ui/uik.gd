@@ -40,6 +40,31 @@ static func icon(name: String) -> Texture2D:
 		_icons[name] = load(path) if ResourceLoader.exists(path) else null
 	return _icons[name]
 
+## Pişirilmiş karakter portresi (tools/bake_portraits.gd); yoksa null.
+static func portrait(key: String) -> Texture2D:
+	if key == "":
+		return null
+	var k := "portrait/" + key
+	if not _icons.has(k):
+		var path := "res://assets/textures/portraits/%s.png" % key
+		_icons[k] = load(path) if ResourceLoader.exists(path) else null
+	return _icons[k]
+
+## Portre çerçevesi: koyu sıcak zemin + bronz kenar.
+static func portrait_frame(tex: Texture2D, sz: float) -> PanelContainer:
+	var f := PanelContainer.new()
+	var st := sb(Color(0.2, 0.14, 0.1, 1.0), C_BRONZE, 2, 6, 2)
+	f.add_theme_stylebox_override("panel", st)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.texture = tex
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.custom_minimum_size = Vector2(sz, sz)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.add_child(tr)
+	return f
+
 static func sb(bg: Color, border: Color = C_BRONZE, bw: int = 2, radius: int = 6, pad: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg

@@ -22,6 +22,10 @@ var hud: Hud
 var move := Vector2.ZERO # x: sağ, y: ileri(-)/geri(+)
 var look_delta := Vector2.ZERO
 var sprint_on := false
+## Saldırı düğmesine basılıyken parmağın kaydığı yön (piksel, basış noktasından): saldırı yönünü seçer.
+var attack_swipe := Vector2.ZERO
+var _atk_touch := -1
+var _atk_start := Vector2.ZERO
 
 var _joy_center := Vector2.ZERO
 var _joy_index := -1
@@ -183,6 +187,10 @@ func _input(event: InputEvent) -> void:
 			var b := _button_at(t.position)
 			if not b.is_empty():
 				_btn_touch[t.index] = b
+				if b["id"] == "attack":
+					_atk_touch = t.index
+					_atk_start = t.position
+					attack_swipe = Vector2.ZERO
 				_press(b, true)
 				get_viewport().set_input_as_handled()
 			elif _joy_index < 0 and ((t.position.x < sz.x * 0.42 and t.position.y > sz.y * 0.3) or t.position.distance_to(center_of("joy", sz)) < _joy_radius * 1.4):
@@ -199,6 +207,10 @@ func _input(event: InputEvent) -> void:
 			if _btn_touch.has(t.index):
 				_press(_btn_touch[t.index], false)
 				_btn_touch.erase(t.index)
+			if t.index == _atk_touch:
+				_atk_touch = -1
+				# yön, bırakıştan hemen sonraki vuruşta da okunabilsin diye kısa süre tutulur
+				get_tree().create_timer(0.15).timeout.connect(_clear_swipe)
 			if t.index == _joy_index:
 				_joy_index = -1
 				move = Vector2.ZERO
@@ -208,7 +220,10 @@ func _input(event: InputEvent) -> void:
 				_look_index = -1
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
-		if d.index == _joy_index:
+		if d.index == _atk_touch:
+			attack_swipe = d.position - _atk_start
+			get_viewport().set_input_as_handled()
+		elif d.index == _joy_index:
 			var v := (d.position - _joy_center) / _joy_radius
 			if v.length() > 1.0:
 				# taban parmağı takip eder (yüzen joystick)
@@ -236,6 +251,10 @@ func _press(b: Dictionary, down: bool) -> void:
 	else:
 		Input.action_release(action)
 
+func _clear_swipe() -> void:
+	if _atk_touch < 0:
+		attack_swipe = Vector2.ZERO
+
 func consume_look() -> Vector2:
 	var d := look_delta
 	look_delta = Vector2.ZERO
@@ -245,6 +264,8 @@ func release_all() -> void:
 	for idx in _btn_touch:
 		_press(_btn_touch[idx], false)
 	_btn_touch.clear()
+	_atk_touch = -1
+	attack_swipe = Vector2.ZERO
 	_joy_index = -1
 	_look_index = -1
 	move = Vector2.ZERO

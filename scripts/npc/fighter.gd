@@ -30,6 +30,15 @@ var _poise := 0.0
 var _poise_t := 0.0
 ## Darbe aldıktan sonra kısa süre gardını yükseltir (seri saldırıya karşı).
 var _guard_t := 0.0
+## Yönlü dövüş (KCD tarzı): kalkanın/silahın kapattığı yön. Bu yöne gelen saldırı çoğunlukla
+## bloklanır; açık yöne gelen saldırı nadiren. Oyuncunun ekranındaki yıldızda gösterilir.
+const DIRS := ["left", "right", "top", "thrust"]
+var guard_dir := "left"
+var _guard_change_t := 1.5
+## Hazırlanan saldırının oyuncu ekranındaki geliş yönü ve vuruşa kalan süre (mükemmel blok ipucu)
+var atk_dir := ""
+var windup_total := 0.5
+var _net_poise := -1.0
 
 func setup_fighter(model_id: String, dname: String, lv: int, mult: Dictionary = {}, tint: Color = Color.WHITE) -> void:
 	setup_actor(model_id, dname, tint)
@@ -99,6 +108,11 @@ func _ai(delta: float) -> void:
 	_st -= delta
 	_guard_t -= delta
 	_poise_t -= delta
+	if state in ["fight", "recover", "block"]:
+		_guard_change_t -= delta
+		if _guard_change_t <= 0.0:
+			_guard_change_t = randf_range(1.1, 2.6) / clampf(aggression, 0.8, 1.5)
+			guard_dir = DIRS[randi() % DIRS.size()]
 	if _poise_t <= 0.0:
 		_poise = maxf(0.0, _poise - delta * 10.0)
 	match state:
@@ -166,8 +180,11 @@ func _begin_attack() -> void:
 	_atk_heavy = randf() < 0.22 + level * 0.01
 	var opts := ["attack", "slash", "sword_attack"]
 	_atk_anim = "heavy" if _atk_heavy else opts[randi() % opts.size()]
+	# oyuncunun ekranında darbenin geldiği taraf (rakibin sağı = oyuncunun solu)
+	atk_dir = {"attack": "thrust", "slash": "right", "sword_attack": "left", "heavy": "top"}[_atk_anim]
 	var length := body.anim_length(_atk_anim)
 	var windup := (0.85 if _atk_heavy else 0.5) / clampf(aggression, 0.8, 1.4)
+	windup_total = windup
 	# vuruş anı animasyonun ~%45'i civarında: hızı buna göre ayarla
 	var spd := clampf((length * 0.45) / windup, 0.6, 2.2)
 	oneshot(_atk_anim, "combat_idle", spd)
@@ -176,7 +193,12 @@ func _begin_attack() -> void:
 	if _atk_heavy:
 		Sfx.play_at("grunt", global_position + Vector3.UP * 1.6, -2.0, 18.0)
 
+## Vuruşa kalan süre (hazırlık yoksa -1).
+func time_to_strike() -> float:
+	return _st if state == "windup" else -1.0
+
 func _strike() -> void:
+	atk_dir = ""
 	state = "recover"
 	_st = 0.55 if not _atk_heavy else 0.8
 	_atk_cd = randf_range(1.2, 2.6)
@@ -226,6 +248,19 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 	var bc := block_chance * (0.5 if heavy else 1.0)
 	if _guard_t > 0.0:
 		bc = minf(0.85, bc * 2.0 + 0.15)
+	# yönlü saldırı: gardın kapattığı yöne vurulursa çoğunlukla bloklanır, açık yöne nadiren
+	var adir: String = String(attacker.get("last_attack_dir")) if attacker and attacker.get("last_attack_dir") != null else ""
+	if adir == "master":
+		bc = 0.0 # ustaca vuruş: savuşturmanın ardından gelen karşılık bloklanamaz
+	elif adir != "":
+		if adir == guard_dir:
+			bc = minf(0.92, bc * 2.2 + 0.25)
+		else:
+			bc *= 0.3
+		# vurulan taraf öğrenilir: bir dahaki sefere orayı kapatmaya meyleder
+		if randf() < 0.45:
+			guard_dir = adir
+			_guard_change_t = randf_range(0.8, 1.8)
 	if facing and state in ["fight", "block"] and randf() < bc:
 		state = "block"
 		_st = 0.45
@@ -281,6 +316,9 @@ func _check_down(_by: String) -> void:
 	defeated.emit(self)
 
 func _update_anim(delta: float, hspeed: float) -> void:
+	# dövüşte adı ekranın üstündeki rakip çubuğunda yazar; baş üstü yazısı görüşü kapatmasın
+	if _name_tag and not sleeping:
+		_name_tag.visible = not (state in ["fight", "windup", "recover", "block", "stagger"])
 	if state in ["windup", "stagger", "block", "dead", "yielded"]:
 		return
 	if state in ["fight", "recover"]:
@@ -300,7 +338,20 @@ func net_state() -> Array:
 	s.append(state)
 	s.append(weapon_id)
 	s.append(shield_id)
+	# yön yıldızı ve üst çubuk istemcide de doğru görünsün
+	s.append(guard_dir)
+	s.append(atk_dir)
+	s.append(snappedf(time_to_strike(), 0.01))
+	s.append(snappedf(windup_total, 0.01))
+	s.append(level)
+	s.append(snappedf(poise_frac(), 0.01))
 	return s
+
+## Kalan denge oranı (1 = dimdik, 0 = sendelemek üzere).
+func poise_frac() -> float:
+	if _net_poise >= 0.0:
+		return _net_poise
+	return clampf(1.0 - _poise / maxf(1.0, poise_max), 0.0, 1.0)
 
 func apply_net_state(s: Array) -> void:
 	super.apply_net_state(s)
@@ -312,3 +363,10 @@ func apply_net_state(s: Array) -> void:
 		state = ns
 	if s.size() > 8 and (s[7] != weapon_id or s[8] != shield_id):
 		arm(s[7], s[8])
+	if s.size() > 14:
+		guard_dir = s[9]
+		atk_dir = s[10]
+		_st = maxf(0.0, float(s[11]))
+		windup_total = s[12]
+		level = int(s[13])
+		_net_poise = float(s[14])

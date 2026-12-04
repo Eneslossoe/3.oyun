@@ -57,6 +57,13 @@ func _process(delta: float) -> bool:
 			pl.yaw = atan2(-d.x, -d.z)
 			if d.length() > 1.9:
 				pl.global_position += d.normalized() * delta * 4.0
+			# gerçek oyuncu gibi rakibin açık yanına vur (yön yıldızı)
+			var g: String = foe.guard_dir
+			var dirs := {"left": Vector2(-0.5, 0), "right": Vector2(0.5, 0), "top": Vector2(0, -0.5), "thrust": Vector2.ZERO}
+			for k in ["left", "right", "top", "thrust"]:
+				if k != g and (int(t * 1.3) + k.length()) % 2 == 0:
+					pl._look_acc = dirs[k]
+					break
 			if fmod(t, 0.5) < 0.12:
 				Input.action_press("attack")
 			else:

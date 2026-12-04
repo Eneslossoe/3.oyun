@@ -51,6 +51,11 @@ var P_R_WIND2 := _pose(Vector3(0.3, -0.26, -0.36), Vector3(0.36, -0.46, -0.14), 
 var P_R_SLASH2 := _pose(Vector3(-0.08, -0.1, -0.46), Vector3(0.08, -0.3, -0.3), 45.0, Vector3(-30, -20, 0))
 var P_R_HIGH := _pose(Vector3(0.24, 0.0, -0.34), Vector3(0.34, -0.22, -0.2), -10.0, Vector3(65, 0, 0))
 var P_R_CHOP := _pose(Vector3(0.16, -0.27, -0.5), Vector3(0.26, -0.3, -0.26), 0.0, Vector3(-105, -6, 0))
+# yönlü vuruşlar: soldan sağa kesik, saplama için geri çekiş ve ileri saplama
+var P_R_WIND_L := _pose(Vector3(-0.08, -0.08, -0.36), Vector3(0.14, -0.3, -0.2), 100.0, Vector3(-20, -10, 0))
+var P_R_SLASH_L := _pose(Vector3(0.34, -0.26, -0.44), Vector3(0.38, -0.42, -0.2), -60.0, Vector3(-10, 25, 0))
+var P_R_DRAW := _pose(Vector3(0.24, -0.22, -0.3), Vector3(0.33, -0.36, -0.08), 8.0, Vector3(-95, -6, 0))
+var P_R_THRUST := _pose(Vector3(0.07, -0.17, -0.64), Vector3(0.18, -0.3, -0.38), 8.0, Vector3(-105, -4, 0))
 # --- sol el kalkan
 var P_L_REST := _pose(Vector3(-0.3, -0.4, -0.44), Vector3(-0.36, -0.54, -0.2), -8.0, Vector3(0, 0, 0))
 var P_L_BLOCK := _pose(Vector3(-0.14, -0.3, -0.44), Vector3(-0.22, -0.4, -0.18), -10.0, Vector3(0, 0, 0))
@@ -63,6 +68,7 @@ var P_R_JAB := _pose(Vector3(0.05, -0.12, -0.6), Vector3(0.14, -0.22, -0.34), 85
 var P_R_CROSS := _pose(Vector3(-0.04, -0.13, -0.56), Vector3(0.16, -0.24, -0.32), 90.0, Vector3(0, 0, 0))
 var P_R_COCK := _pose(Vector3(0.26, -0.25, -0.34), Vector3(0.32, -0.38, -0.1), 75.0, Vector3(0, 0, 0))
 var P_R_LOW := _pose(Vector3(0.2, -0.36, -0.38), Vector3(0.26, -0.52, -0.14), 60.0, Vector3(0, 0, 0))
+var P_R_HOOK := _pose(Vector3(-0.02, -0.12, -0.5), Vector3(0.24, -0.16, -0.38), 15.0, Vector3(0, 0, 0))
 var P_R_UPPER := _pose(Vector3(0.02, -0.08, -0.5), Vector3(0.1, -0.4, -0.38), -15.0, Vector3(0, 20, 0))
 
 func _ready() -> void:
@@ -410,6 +416,51 @@ func swing_light(duration: float, variant: int = 0) -> void:
 	_to(_tw_r, right, hand_r, wind, duration * 0.3, Tween.TRANS_SINE, Tween.EASE_OUT)
 	_to(_tw_r, right, hand_r, hit2, duration * 0.25, Tween.TRANS_EXPO, Tween.EASE_IN)
 	_to(_tw_r, right, hand_r, _r_rest, duration * 0.45)
+
+## Yönlü saldırı (KCD tarzı): "left" soldan, "right" sağdan, "top" tepeden, "thrust" saplama.
+## Ağır saldırıda hazırlık daha uzun ve vuruş daha geniş.
+func swing_dir(dir: String, duration: float, heavy: bool = false) -> void:
+	_kill_r()
+	_tw_r = create_tween()
+	var wind: Array
+	var hit: Array
+	if unarmed:
+		match dir:
+			"left":
+				wind = P_R_COCK
+				hit = P_R_HOOK
+			"right":
+				wind = P_R_COCK
+				hit = P_R_CROSS
+			"top":
+				wind = P_R_LOW
+				hit = P_R_UPPER
+			_:
+				wind = _r_rest
+				hit = P_R_JAB
+	else:
+		match dir:
+			"left":
+				wind = P_R_WIND_L
+				hit = P_R_SLASH_L
+			"right":
+				wind = P_R_WIND
+				hit = P_R_SLASH
+			"top":
+				wind = P_R_HIGH
+				hit = P_R_CHOP
+			_:
+				wind = P_R_DRAW
+				hit = P_R_THRUST
+	var w := 0.34 if heavy else 0.28
+	_to(_tw_r, right, hand_r, wind, duration * w, Tween.TRANS_SINE, Tween.EASE_OUT)
+	_to(_tw_r, right, hand_r, hit, duration * 0.2, Tween.TRANS_EXPO, Tween.EASE_IN)
+	_tw_r.tween_interval(duration * 0.08)
+	_to(_tw_r, right, hand_r, _r_rest, duration * (0.72 - w))
+
+## Ustaca vuruş: kalkanla savuşturmanın hemen ardından kısa ve sert bir saplama.
+func master_strike(duration: float) -> void:
+	swing_dir("thrust", duration, false)
 
 ## Ağır saldırı şarjı: kılıç başın üstüne kalkar (silahsızken yumruk geriye çekilir).
 func charge(frac: float) -> void:

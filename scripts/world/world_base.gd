@@ -194,10 +194,10 @@ func spawn_actor(parent: Node, script_res, model: String, dname: String, pos: Ve
 	register_npc(a, key)
 	return a
 
-func spawn_fighter(parent: Node, model: String, dname: String, lv: int, pos: Vector3, mult: Dictionary = {}, weapon := "rudis", shield := "wicker", key: String = "", script_res = null) -> Fighter:
+func spawn_fighter(parent: Node, model: String, dname: String, lv: int, pos: Vector3, mult: Dictionary = {}, weapon := "rudis", shield := "wicker", key: String = "", script_res = null, tint: Color = Color.WHITE) -> Fighter:
 	var f: Fighter = (script_res.new() if script_res else Fighter.new())
 	parent.add_child(f)
-	f.setup_fighter(model, dname, lv, mult)
+	f.setup_fighter(model, dname, lv, mult, tint)
 	f.global_position = pos
 	f.arm(weapon, shield)
 	register_npc(f, key)
@@ -250,6 +250,8 @@ func send_player_state(pos: Vector3, yaw: float, pitch: float, anim: String, blo
 
 @rpc("any_peer", "unreliable_ordered")
 func _pstate(pos: Vector3, yaw: float, pitch: float, anim: String, blocking: bool, hpf: float) -> void:
+	if not is_inside_tree():
+		return # sahne değişirken gelen son paket
 	var id := multiplayer.get_remote_sender_id()
 	var r: RemotePlayer = remotes.get(id)
 	if r:

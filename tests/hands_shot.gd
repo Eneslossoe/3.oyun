@@ -22,6 +22,11 @@ var shots := [
 	["p_high", "rudis", "wicker", "pose:P_R_HIGH"],
 	["p_chop", "rudis", "wicker", "pose:P_R_CHOP"],
 	["p_cock", "fists", "none", "pose:P_R_COCK"],
+	["p_wind_l", "rudis", "wicker", "pose:P_R_WIND_L"],
+	["p_slash_l", "rudis", "wicker", "pose:P_R_SLASH_L"],
+	["p_draw", "rudis", "wicker", "pose:P_R_DRAW"],
+	["p_thrust", "rudis", "wicker", "pose:P_R_THRUST"],
+	["p_hook", "fists", "none", "pose:P_R_HOOK"],
 	["p_upper", "fists", "none", "pose:P_R_UPPER"],
 ]
 var i := 0

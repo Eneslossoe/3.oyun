@@ -400,7 +400,7 @@ func _spawn_people() -> void:
 	var i := 0
 	for c in DB.COMRADES:
 		var cell: Vector3 = points["cell%d" % i]
-		var f: Comrade = spawn_fighter(self, c["model"], c["name"], int(c["lv"]), cell + Vector3(0, 0.1, 2.0), {}, "rudis", "wicker", "c%d" % i, COMRADE_SCRIPT)
+		var f: Comrade = spawn_fighter(self, c["model"], c["name"], int(c["lv"]), cell + Vector3(0, 0.1, 2.0), {}, "rudis", "wicker", "c%d" % i, COMRADE_SCRIPT, c.get("tint", Color.WHITE))
 		f.idx = i
 		f.world = self
 		f.origin_text = c["origin"]
@@ -897,6 +897,7 @@ func _start_spar(f: Comrade) -> void:
 	request("spar", [f.net_name, Game.p.get("weapon", "fists"), Game.p.get("shield", "none")])
 	hud.big_message("İDMAN DÖVÜŞÜ", "%s ile. Canı biten pes eder." % f.display_name, 2.5)
 	Sfx.play("horn_short", -4.0)
+	Game.combat_hint()
 
 func on_request(peer: int, kind: String, args: Array) -> void:
 	match kind:

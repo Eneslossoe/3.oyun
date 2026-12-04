@@ -47,6 +47,9 @@ func _tts_init() -> void:
 		return
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
+	# masaüstü Linux'ta konuşma sunucusu yoksa motor hata basar; telefon sesleri için yeter
+	if not OS.has_feature("mobile"):
+		return
 	for v in DisplayServer.tts_get_voices():
 		var lang := String(v.get("language", "")).to_lower()
 		if lang.begins_with("tr"):

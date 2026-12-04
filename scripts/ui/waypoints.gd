@@ -64,7 +64,7 @@ func _draw() -> void:
 		var wp: Vector3 = e[2]
 		var main: bool = m["main"]
 		var local := cam.global_transform.affine_inverse() * wp
-		var behind := local.z > 0.0
+		var behind := local.z > -0.05 # kamera düzlemindeki nokta izdüşürülemez
 		var sp := cam.unproject_position(wp) if not behind else Vector2.ZERO
 		var inside := not behind and sp.x > EDGE and sp.x < vs.x - EDGE and sp.y > TOP_EDGE and sp.y < vs.y - BOTTOM_EDGE
 		var dir := Vector2.ZERO

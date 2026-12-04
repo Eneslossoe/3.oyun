@@ -23,6 +23,15 @@ var _gate_w: Node3D
 var _announcer_pos := Vector3(0, 0, -B0 + 2.5)
 var _crowd_t := 0.0
 var _result_applied := false
+## Tur süresi: dolarsa canı (oranca) daha çok kalan taraf turu alır.
+const ROUND_TIME := 120.0
+var _round_t := 0.0
+var _clock_on := false
+## Yan hedefler (bu makinedeki oyuncu için): ödülü zaferde verilir.
+var _combos := 0
+var _masters := 0
+var _won := false
+const BONUS := {"kombo": [2, 8, 1], "ustaca": [1, 12, 2]} # gereken, denarius, ün
 
 func build() -> void:
 	allow_pvp = false
@@ -359,6 +368,7 @@ func after_spawn() -> void:
 	_st = 3.0
 	state = "intro"
 	hud.set_objective(("%s — Tur 1/%d" % [tour["tr"], rounds]) if mode == "tournament" else "Gösteri dövüşü")
+	_refresh_goals()
 	crowd.cheer(0.8)
 	Sfx.play("horn", 0.0)
 
@@ -370,6 +380,10 @@ func _process(delta: float) -> void:
 		Sfx.play("crowd_shout", -10.0, 0.2)
 		if randf() < 0.15:
 			crowd.do_wave(5.0)
+	if _clock_on:
+		_round_t = maxf(0.0, _round_t - delta)
+		var sec := int(ceil(_round_t))
+		hud.set_round_info("TUR %d/%d   ·   %02d:%02d" % [round_i + 1, rounds, sec / 60, sec % 60], _round_t < 15.0)
 	if not (not Net.online or Net.is_host()):
 		return
 	_st -= delta
@@ -382,6 +396,8 @@ func _process(delta: float) -> void:
 				_start_round()
 		"fight":
 			_check_fight()
+			if state == "fight" and _clock_on and _round_t <= 0.0:
+				_round_timeout()
 		"round_won":
 			if _st <= 0.0:
 				if round_i + 1 < rounds:
@@ -490,6 +506,59 @@ func _check_fight() -> void:
 		_st = 7.0
 		broadcast_event("defeat", [])
 
+## Süre doldu (ev sahibinde): canı oranca çok kalan taraf kazanır; rakipler pes eder ya da halk
+## rakibi üstün sayar.
+func _round_timeout() -> void:
+	var pf := clampf(float(Game.p["hp"]) / maxf(1.0, Game.max_hp()), 0.0, 1.0)
+	var ef := 0.0
+	var n := 0
+	for e in enemies:
+		if is_instance_valid(e) and e.is_alive():
+			ef += e.hp / maxf(1.0, e.max_hp)
+			n += 1
+	ef = ef / maxf(1, n)
+	if pf >= ef:
+		broadcast_event("timeout", [true])
+		for e in enemies:
+			if is_instance_valid(e) and e.is_alive():
+				e.nonlethal = true
+				e.hp = 0.0
+				e._check_down("")
+		_check_fight()
+	else:
+		for e in enemies:
+			if is_instance_valid(e) and e.is_alive():
+				e.disengage()
+		broadcast_event("timeout", [false])
+		state = "defeat_wait"
+		_st = 7.0
+		broadcast_event("defeat", [])
+
+func _refresh_goals() -> void:
+	var g: Array = []
+	if mode == "tournament":
+		g.append({"text": "%d turu da kazan" % rounds, "done": _won})
+	else:
+		g.append({"text": "Rakibini yen", "done": _won})
+	var k: Array = BONUS["kombo"]
+	var m: Array = BONUS["ustaca"]
+	g.append({"text": "Kombo yap (%d/%d)  +%d den." % [mini(_combos, k[0]), k[0], k[1]], "done": _combos >= k[0]})
+	g.append({"text": "Ustaca vuruş (%d/%d)  +%d den." % [mini(_masters, m[0]), m[0], m[1]], "done": _masters >= m[0]})
+	hud.set_goals(g)
+
+## Oyuncu kancaları (player.gd): yan hedefler ve kalabalık coşkusu.
+func on_player_combo(_p: Node) -> void:
+	_combos += 1
+	crowd.cheer(0.8)
+	Sfx.play("cheer", -4.0, 0.1)
+	_refresh_goals()
+
+func on_player_master_strike(_p: Node, _res: String) -> void:
+	_masters += 1
+	crowd.cheer(1.0)
+	Sfx.play("crowd_roar", -4.0)
+	_refresh_goals()
+
 func _on_enemy_defeated(_f: Fighter) -> void:
 	crowd.cheer(1.0)
 	Sfx.play("crowd_roar", 0.0)
@@ -509,14 +578,28 @@ func on_event(kind: String, args: Array) -> void:
 			Sfx.play("horn_short", -4.0)
 			crowd.cheer(0.7)
 		"fight_start":
+			round_i = args[0]
+			_round_t = ROUND_TIME
+			_clock_on = true
 			hud.big_message("PVGNATE!", "Dövüşün!", 2.0)
+			Game.combat_hint()
 			Sfx.play("horn", 0.0)
 			crowd.cheer(0.9)
+		"timeout":
+			_clock_on = false
+			if args[0]:
+				hud.big_message("SÜRE DOLDU", "Halk seni üstün buldu: rakip pes etti!", 3.0)
+			else:
+				hud.big_message("SÜRE DOLDU", "Halk rakibini üstün buldu...", 3.0)
+			Sfx.play("horn_short", 0.0)
 		"next_round":
 			var r: int = args[0]
+			round_i = r
 			hud.set_objective("%s — Tur %d/%d" % [tour.get("tr", ""), r + 1, rounds])
 			hud.big_message("TUR %d" % (r + 1), "Bir sonraki rakip geliyor...", 2.5)
 		"round_won":
+			_clock_on = false
+			hud.set_round_info("")
 			Game.add_xp(25 + int(Game.p["level"]) * 4, "Tur kazanıldı")
 			Game.add_fame(2)
 			Game.p["wins"] = int(Game.p["wins"]) + 1
@@ -531,6 +614,8 @@ func on_event(kind: String, args: Array) -> void:
 		"victory":
 			_apply_victory()
 		"defeat":
+			_clock_on = false
+			hud.set_round_info("")
 			_apply_defeat()
 
 func _apply_victory() -> void:
@@ -554,6 +639,21 @@ func _apply_victory() -> void:
 		Game.add_fame(3)
 		Game.add_xp(30 + int(p["level"]) * 5, "Gösteri dövüşü")
 		hud.big_message("ZAFER!", "Gösteri dövüşü kazanıldı. +%d denarius" % reward, 4.0)
+	_won = true
+	# yan hedef ödülleri
+	var bonus := 0
+	var bfame := 0
+	if _combos >= int(BONUS["kombo"][0]):
+		bonus += int(BONUS["kombo"][1])
+		bfame += int(BONUS["kombo"][2])
+	if _masters >= int(BONUS["ustaca"][0]):
+		bonus += int(BONUS["ustaca"][1])
+		bfame += int(BONUS["ustaca"][2])
+	if bonus > 0:
+		Game.add_money(bonus)
+		Game.add_fame(bfame)
+		Game.notify.emit("Yan hedef ödülü: +%d denarius, +%d ün" % [bonus, bfame], UIK.C_GOLD)
+	_refresh_goals()
 	crowd.cheer(1.0)
 	crowd.do_wave(10.0)
 	Sfx.play("crowd_roar", 2.0)

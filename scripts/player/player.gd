@@ -52,6 +52,15 @@ var _move_locked := false
 var _last_hit_by := ""
 var activity_level := 0.0 # Doktore tembellik kontrolü için
 var _train_t := 0.0
+## Yönlü dövüş (KCD tarzı): son saldırının yönü (rakip bunu kendi gardıyla karşılaştırır),
+## bakış/kaydırma hareketinden seçilen hedef yön, kombo geçmişi ve ustaca vuruş.
+var last_attack_dir := ""
+var aim_dir := "thrust"
+var _look_acc := Vector2.ZERO
+var _combo: Array = [] # [yön, zaman]
+var _master_target: Node3D
+var _master_t := -1.0
+const PERFECT_WIN := 0.25
 
 func _ready() -> void:
 	add_to_group("combatant")
@@ -115,6 +124,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		recapture_mouse()
 
 func _look(rel: Vector2) -> void:
+	_look_acc += rel
 	var s: float = float(Game.settings.get("sens", 1.0))
 	var inv := -1.0 if bool(Game.settings.get("invert_y", false)) else 1.0
 	yaw -= rel.x * s
@@ -135,6 +145,8 @@ func _physics_process(delta: float) -> void:
 	# --- zamanlayıcılar
 	_stagger = maxf(0.0, _stagger - delta)
 	_iframes = maxf(0.0, _iframes - delta)
+	_look_acc *= exp(-delta * 7.0)
+	aim_dir = _pick_dir()
 	_stam_delay = maxf(0.0, _stam_delay - delta)
 	activity_level = maxf(0.0, activity_level - delta * 0.02)
 
@@ -205,6 +217,8 @@ func _physics_process(delta: float) -> void:
 			Game.train_stat("end", 0.4)
 	elif _stam_delay <= 0.0 and _activity.is_empty():
 		var regen := 20.0 if not blocking else 7.0
+		if Game.has_perk("nefes"):
+			regen *= 1.25
 		if float(p["hunger"]) < 15.0:
 			regen *= 0.6
 		Game.change_need("stamina", regen * delta)
@@ -291,11 +305,12 @@ func _try_dodge(dir: Vector3) -> void:
 		return
 	if dir.length() < 0.1:
 		dir = transform.basis.z # geri
-	if not _use_stamina(18.0):
+	var cevik := Game.has_perk("cevik")
+	if not _use_stamina(11.7 if cevik else 18.0):
 		return
 	_dodge_vel = dir.normalized() * 8.5
 	_dodge_t = 0.22
-	_iframes = 0.3
+	_iframes = 0.38 if cevik else 0.3
 	_atk = ""
 	var side := (transform.basis.x).dot(dir.normalized())
 	vm.dodge_tilt(signf(side) if absf(side) > 0.3 else 0.0)
@@ -304,8 +319,53 @@ func _try_dodge(dir: Vector3) -> void:
 	activity_level += 0.2
 
 # ------------------------------------------------------------------ savaş
+## Saldırı yönü: dokunmatikte saldırı düğmesinde kaydırma, yoksa son bakış hareketi
+## (KCD'deki gibi fareyi o yöne oynatmak). Hareket yoksa saplama (gladius'un asıl vuruşu).
+func _pick_dir() -> String:
+	var v := Vector2.ZERO
+	if hud and hud.touch and hud.touch.visible:
+		v = hud.touch.attack_swipe * 0.004
+	if v.length() < 0.06:
+		v = _look_acc
+	if v.length() < 0.06:
+		return "thrust"
+	if v.y < -absf(v.x) * 0.8:
+		return "top"
+	if v.y > absf(v.x) * 1.3:
+		return "thrust"
+	return "left" if v.x < 0.0 else "right"
+
+## Odaktaki rakip: bana saldıran ya da önümdeki en yakın dövüşçü (üst çubuk ve yön yıldızı için).
+func focus_enemy() -> Node3D:
+	var best: Node3D = null
+	var bs := 1e9
+	var fwd := -global_basis.z
+	for n in get_tree().get_nodes_in_group("combatant"):
+		if not (n is Node3D) or n == self or not is_instance_valid(n):
+			continue
+		if n.has_method("is_alive") and not n.is_alive():
+			continue
+		var to: Vector3 = (n as Node3D).global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > 9.0:
+			continue
+		var engaged: bool = n.get("opponent") == self
+		var ang := fwd.dot(to.normalized()) if d > 0.01 else 1.0
+		if not engaged and (ang < 0.75 or d > 6.0):
+			continue
+		var score := d - (6.0 if engaged else 0.0) - ang * 2.0
+		if score < bs:
+			bs = score
+			best = n
+	return best
+
 func _combat(delta: float) -> void:
 	var p: Dictionary = Game.p
+	if _master_t >= 0.0:
+		_master_t -= delta
+		if _master_t < 0.0:
+			_do_master_strike()
 	# kalkan
 	var want_block := Input.is_action_pressed("block") and _atk in ["", "charge"] and _stagger <= 0.0 and _activity.is_empty()
 	if want_block and not blocking:
@@ -358,15 +418,16 @@ func _start_attack(heavy: bool, spd: float) -> void:
 	_atk_t = 0.0
 	_atk_hit_done = false
 	_atk_variant += 1
+	last_attack_dir = aim_dir
 	if heavy:
 		_atk_dur = 0.85 / spd
-		_atk_hit_at = _atk_dur * 0.34
-		vm.swing_heavy(_atk_dur)
+		_atk_hit_at = _atk_dur * 0.4
+		vm.swing_dir(last_attack_dir, _atk_dur, true)
 		Sfx.play("swing_fist" if vm.unarmed else "swing_heavy", -3.0)
 	else:
 		_atk_dur = 0.5 / spd
 		_atk_hit_at = _atk_dur * 0.42
-		vm.swing_light(_atk_dur, _atk_variant)
+		vm.swing_dir(last_attack_dir, _atk_dur, false)
 		Sfx.play("swing_fist" if vm.unarmed else "swing", -4.0)
 	activity_level += 0.1
 
@@ -398,10 +459,42 @@ func _do_hit(heavy: bool) -> void:
 	targets.sort_custom(func(a, b): return a[0] < b[0])
 	var count := 2 if heavy else 1
 	var dmg := Game.attack_damage(heavy)
+	if heavy and Game.has_perk("kemik"):
+		dmg *= 1.15
+	var now := Time.get_ticks_msec() / 1000.0
+	_combo = _combo.filter(func(c): return now - float(c[1]) < 2.6)
 	for i in range(min(count, targets.size())):
 		var t: Node = targets[i][1]
-		var res: String = world.apply_hit(t, dmg * (1.0 if i == 0 else 0.6), heavy, self) if world else ""
+		var gd = t.get("guard_dir")
+		var open_side: bool = gd != null and last_attack_dir != "" and String(gd) != last_attack_dir
+		var mult := 1.0 if i == 0 else 0.6
+		if open_side:
+			mult *= 1.25 if Game.has_perk("okuyucu") else 1.12
+		# kombo: farklı yönlerden art arda üç isabet
+		var combo := false
+		if i == 0 and _combo.size() >= 2:
+			var dirs := {last_attack_dir: true}
+			for c in _combo.slice(-2):
+				dirs[c[0]] = true
+			combo = dirs.size() >= 2
+			if combo:
+				mult *= 1.7 if Game.has_perk("kombo") else 1.4
+		var res: String = world.apply_hit(t, dmg * mult, heavy, self) if world else ""
 		hud.hit_marker()
+		if i == 0 and res in ["hit", "dead"]:
+			if combo:
+				_combo.clear()
+				hud.combat_text("KOMBO!", Color(1, 0.75, 0.25))
+				Game.train_stat("agi", 1.0)
+				if world and world.has_method("on_player_combo"):
+					world.on_player_combo(self)
+			else:
+				_combo.append([last_attack_dir, now])
+				if open_side:
+					hud.combat_text("Açık bölge!", Color(1, 0.9, 0.6), 0.7)
+					Game.train_stat("tec", 0.25)
+		elif i == 0 and res == "blocked":
+			_combo.clear()
 		if res == "parried":
 			_stagger = 0.9
 			vm.recoil()
@@ -432,13 +525,23 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 	var p: Dictionary = Game.p
 	if blocking and facing:
 		var now := Time.get_ticks_msec() / 1000.0
-		if now - _block_start < 0.25 and not heavy:
+		var win := PERFECT_WIN * (1.5 if Game.has_perk("genis") else 1.0)
+		if now - _block_start < win:
+			# mükemmel savunma (KCD'deki "master block"): saldıran sendeler
 			Sfx.play("parry", 0.0)
-			hud.toast("SAVUŞTURMA!", Color(1, 0.95, 0.5))
-			Game.change_need("stamina", 10.0)
+			Game.change_need("stamina", 10.0 if not heavy else -6.0)
 			Game.train_stat("tec", 1.2)
-			vm.block_impact(false)
+			vm.block_impact(heavy)
 			_shake = 0.15
+			if Game.has_perk("ustaca") and _atk in ["", "charge"]:
+				_master_target = _attacker_at(from_pos)
+				if _master_target:
+					_master_t = 0.08
+					_atk = "master"
+					vm.master_strike(0.42)
+					Sfx.play("swing_fist" if vm.unarmed else "swing", -2.0)
+			if _master_t < 0.0:
+				hud.combat_text("MÜKEMMEL SAVUNMA!", Color(1, 0.95, 0.5))
 			return "parried"
 		var through := dmg * (1.0 - Game.block_factor()) * (1.6 if heavy else 1.0)
 		var cost := dmg * (1.4 if heavy else 0.9)
@@ -456,9 +559,9 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 			through += dmg * 0.35
 			Sfx.play("guard_break", 0.0)
 			hud.toast("Gardın kırıldı!", Color(1, 0.5, 0.3))
-		_apply_damage(through * (1.0 - Game.damage_reduction()), lethal)
+		_apply_damage(through * (1.0 - Game.damage_reduction()) * (0.9 if Game.has_perk("tas") else 1.0), lethal)
 		return "blocked"
-	var real := dmg * (1.0 - Game.damage_reduction())
+	var real := dmg * (1.0 - Game.damage_reduction()) * (0.9 if Game.has_perk("tas") else 1.0)
 	_apply_damage(real, lethal)
 	_stagger = 0.45 if heavy else 0.22
 	if _atk == "charge" or (_atk == "light" and not heavy):
@@ -470,6 +573,39 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 	Sfx.play("flesh_hit", -2.0)
 	hud.damage_flash(0.45 if heavy else 0.3)
 	return "hit"
+
+## Darbenin geldiği yerdeki saldırgan (ustaca vuruşun hedefi).
+func _attacker_at(pos: Vector3) -> Node3D:
+	for n in get_tree().get_nodes_in_group("combatant"):
+		if n is Node3D and (n as Node3D).global_position.distance_to(pos) < 0.6:
+			return n
+	return null
+
+## Ustaca vuruş: savuşturmanın hemen ardından bloklanamaz, sert bir saplama.
+func _do_master_strike() -> void:
+	var t := _master_target
+	_master_target = null
+	# vuruş animasyonu bitene dek saldırı durumunda kal (hafif saldırı yolu bitişi ve sırayı yönetir)
+	_atk = "light"
+	_atk_t = 0.08
+	_atk_dur = 0.42
+	_atk_hit_done = true
+	_queued = false
+	if t == null or not is_instance_valid(t) or (t.has_method("is_alive") and not t.is_alive()):
+		return
+	if t.global_position.distance_to(global_position) > float(Game.weapon().get("reach", 2.1)) + 1.2:
+		return
+	var prev := last_attack_dir
+	last_attack_dir = "master"
+	var res: String = world.apply_hit(t, Game.attack_damage(true) * 1.15, true, self) if world else ""
+	last_attack_dir = prev
+	hud.hit_marker()
+	hud.combat_text("USTACA VURUŞ!", Color(1, 0.6, 0.2), 1.4)
+	_shake = maxf(_shake, 0.35)
+	Game.train_stat("tec", 2.0)
+	Game.train_stat("str", 0.4)
+	if world and world.has_method("on_player_master_strike"):
+		world.on_player_master_strike(self, res)
 
 func _apply_damage(n: float, lethal: bool) -> void:
 	if n <= 0.0:

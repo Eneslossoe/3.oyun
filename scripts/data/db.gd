@@ -81,13 +81,26 @@ const ENEMY_TYPES := [
 	{"model": "tiro", "tr": "Thraex", "hp": 0.9, "dmg": 1.05, "speed": 1.15, "block": 0.2},
 ]
 
-# Okul arkadaşları
+# Yapa yapa öğrenilen yetenekler: nitelik belli bir düzeye ulaşınca açılır.
+const PERKS := [
+	{"id": "ustaca", "stat": "tec", "lv": 4, "tr": "Ustaca Vuruş", "desc": "Tam zamanında kalkan kaldırınca (mükemmel savunma) anında bloklanamaz bir karşı vuruş yaparsın."},
+	{"id": "kombo", "stat": "agi", "lv": 6, "tr": "Kombo Ustası", "desc": "Farklı yönlerden art arda üç isabet: kombo hasarı %40 yerine %70 artar."},
+	{"id": "kemik", "stat": "str", "lv": 6, "tr": "Kemik Kıran", "desc": "Ağır saldırıların %15 daha sert vurur."},
+	{"id": "genis", "stat": "tec", "lv": 7, "tr": "Geniş Savuşturma", "desc": "Mükemmel savunma için zaman aralığı %50 uzar."},
+	{"id": "cevik", "stat": "agi", "lv": 7, "tr": "Çevik Adım", "desc": "Kaçınmalar %35 daha az stamina harcar ve biraz daha uzun korur."},
+	{"id": "nefes", "stat": "end", "lv": 6, "tr": "Demir Ciğer", "desc": "Stamina %25 daha hızlı yenilenir."},
+	{"id": "tas", "stat": "end", "lv": 8, "tr": "Taş Gövde", "desc": "Aldığın tüm hasar %10 azalır."},
+	{"id": "okuyucu", "stat": "tec", "lv": 9, "tr": "Rakibi Oku", "desc": "Rakibin açık bölgesine vuruşların %12 yerine %25 daha sert."},
+]
+const STAT_TR := {"str": "Güç", "agi": "Çeviklik", "end": "Dayanıklılık", "tec": "Teknik"}
+
+# Okul arkadaşları (sınıf ve nitelikleri kadro ekranında görünür)
 const COMRADES := [
-	{"name": "Brennus", "origin": "Galyalı", "model": "murmillo", "lv": 3},
-	{"name": "Sitalkes", "origin": "Trakyalı", "model": "hoplo", "lv": 2},
-	{"name": "Juba", "origin": "Nubyalı", "model": "tiro", "lv": 4},
-	{"name": "Lykos", "origin": "Miletli", "model": "tiro", "lv": 1},
-	{"name": "Dorkas", "origin": "Kapadokyalı", "model": "murmillo", "lv": 5},
+	{"name": "Brennus", "origin": "Galyalı", "model": "murmillo", "lv": 3, "class": "Murmillo", "stats": [7, 3, 6, 4], "tint": Color(1.0, 0.92, 0.86)},
+	{"name": "Sitalkes", "origin": "Trakyalı", "model": "hoplo", "lv": 2, "class": "Hoplomachus", "stats": [4, 6, 4, 5], "tint": Color(1.0, 0.96, 0.9)},
+	{"name": "Juba", "origin": "Nubyalı", "model": "tiro", "lv": 4, "class": "Thraex", "stats": [7, 5, 5, 4], "tint": Color(0.7, 0.58, 0.5)},
+	{"name": "Lykos", "origin": "Miletli", "model": "tiro", "lv": 1, "class": "Tiro", "stats": [3, 5, 3, 3], "tint": Color(1.0, 1.0, 1.0)},
+	{"name": "Dorkas", "origin": "Kapadokyalı", "model": "murmillo", "lv": 5, "class": "Murmillo", "stats": [8, 4, 7, 6], "tint": Color(0.9, 0.87, 0.83)},
 ]
 
 static func rank_for_level(lv: int) -> Dictionary:
@@ -99,6 +112,12 @@ static func rank_for_level(lv: int) -> Dictionary:
 
 static func xp_needed(lv: int) -> int:
 	return int(80.0 * pow(float(lv), 1.45))
+
+static func perk(id: String) -> Dictionary:
+	for x in PERKS:
+		if x["id"] == id:
+			return x
+	return {}
 
 static func item(id: String) -> Dictionary:
 	return ITEMS.get(id, {})

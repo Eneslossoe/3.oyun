@@ -7,6 +7,8 @@ signal subtitle(speaker: String, text: String, time: float)
 signal level_up(new_level: int)
 signal day_started(day: int)
 signal phase_changed(phase: String)
+## Büyük ekran duyurusu ("Antrenman Tamamlandı! +20 Deneyim", "Yeni Yetenek")
+signal banner(title: String, sub: String)
 
 const SAVE_PATH := "user://ludus_save.json"
 const SETTINGS_PATH := "user://ludus_settings.json"
@@ -186,15 +188,27 @@ func train_stat(stat: String, amount: float) -> void:
 	if sx[stat] >= need:
 		sx[stat] -= need
 		p[stat] += 1
-		var names := {"str": "Güç", "agi": "Çeviklik", "end": "Dayanıklılık", "tec": "Teknik"}
-		notify.emit("%s arttı: %d" % [names[stat], p[stat]], Color(0.5, 1, 0.5))
+		notify.emit("%s arttı: %d" % [DB.STAT_TR[stat], p[stat]], Color(0.5, 1, 0.5))
 		Sfx.play("stat_up")
+		for pk in DB.PERKS:
+			if pk["stat"] == stat and int(pk["lv"]) == int(p[stat]):
+				banner.emit("YENİ YETENEK: " + String(pk["tr"]).to_upper(), pk["desc"])
 	stats_changed.emit()
+
+## Yetenek açık mı (ilgili nitelik gereken düzeyde mi).
+func has_perk(id: String) -> bool:
+	var pk := DB.perk(id)
+	if pk.is_empty() or p.is_empty():
+		return false
+	return int(p.get(pk["stat"], 0)) >= int(pk["lv"])
 
 func spend_point(stat: String) -> void:
 	if p["points"] > 0:
 		p["points"] -= 1
 		p[stat] += 1
+		for pk in DB.PERKS:
+			if pk["stat"] == stat and int(pk["lv"]) == int(p[stat]):
+				banner.emit("YENİ YETENEK: " + String(pk["tr"]).to_upper(), pk["desc"])
 		stats_changed.emit()
 
 func add_money(n: int) -> void:
@@ -312,9 +326,10 @@ func task_progress(id: String, amount: int = 1) -> void:
 			if t["prog"] >= t["goal"]:
 				t["done"] = true
 				var d: Dictionary = DB.TASKS[id]
-				notify.emit("GÖREV TAMAM: " + t["text"], Color(0.4, 1, 0.6))
 				Sfx.play("task_done")
-				add_xp(int(d["xp"]) + int(p["level"]) * 3)
+				var gain := int(d["xp"]) + int(p["level"]) * 3
+				banner.emit("Antrenman Tamamlandı!", "%s   ·   +%d Deneyim" % [t["text"], gain])
+				add_xp(gain)
 				add_trust(3)
 	stats_changed.emit()
 
@@ -509,6 +524,15 @@ func say(speaker: String, text: String, t: float = 4.0, voiced: bool = true) -> 
 	subtitle.emit(speaker, text, t)
 	if voiced:
 		Voice.speak(Voice.voice_for_name(speaker), text)
+
+## İlk dövüşte bir kez: yön yıldızının nasıl okunacağı (Doktore'den).
+func combat_hint() -> void:
+	if bool(p.get("hint_combat", false)):
+		return
+	p["hint_combat"] = true
+	await get_tree().create_timer(2.6).timeout
+	var how := "Saldırı düğmesine bas ve parmağını o yana kaydır" if bool(settings.get("touch", is_mobile())) else "Bakışını o yana oynatıp vur"
+	say("Doktore", "Nişangâhın etrafına bak: mavi yay rakibin gardı, oraya vurma. %s; altın ok açık yanı gösterince vur! Kırmızı halka yeşile dönünce kalkanı kaldır." % how, 10.0)
 
 func toast(text: String, c: Color = Color.WHITE) -> void:
 	notify.emit(text, c)
