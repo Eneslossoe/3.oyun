@@ -16,13 +16,27 @@ var _look := Vector3.ZERO
 var _arrived := false
 var vs_player := false
 var _spar_cd := 0.0
+var _spar_time := 0.0
+const AI_SPAR_MAX := 45.0
 
 func _ai(delta: float) -> void:
 	if state != "idle":
 		super._ai(delta)
 		if state == "idle" and vs_player:
 			vs_player = false
+		# arkadaşlar arası idman sınırlı sürer; evre değişince biter
+		if not vs_player and opponent is Comrade and state in ["fight", "windup", "recover", "stagger", "block"]:
+			_spar_time += delta
+			if _spar_time > AI_SPAR_MAX or Game.phase() != _phase:
+				var o: Comrade = opponent
+				disengage()
+				if is_instance_valid(o) and o.opponent == self:
+					o.disengage()
+				if _player_near(14.0):
+					say(["Yeter bugünlük!", "İyi idmandı, kardeşim.", "Nefeslenelim biraz."][randi() % 3], 2.5)
 		return
+	_spar_time = 0.0
+	hp = minf(max_hp, hp + delta * 0.8)
 	_spar_cd = maxf(0.0, _spar_cd - delta)
 	var ph := Game.phase()
 	_rt -= delta

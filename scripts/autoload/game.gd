@@ -112,6 +112,9 @@ func attack_damage(heavy: bool) -> float:
 	var d: float = float(w.get("dmg", 8)) * (1.0 + float(p["str"]) * 0.07)
 	if heavy:
 		d *= 1.8
+	# yorgun kol zayıf vurur
+	if float(p.get("stamina", 100.0)) < 15.0:
+		d *= 0.7
 	return d * randf_range(0.9, 1.1)
 
 func attack_speed() -> float:

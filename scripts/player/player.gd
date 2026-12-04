@@ -404,6 +404,7 @@ func _do_hit(heavy: bool) -> void:
 		elif res == "blocked":
 			vm.recoil()
 			_shake = 0.2
+			Game.change_need("stamina", -5.0)
 		else:
 			_shake = maxf(_shake, 0.25 if heavy else 0.12)
 		if t.has_method("training_target") or t.is_in_group("combatant"):

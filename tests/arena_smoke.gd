@@ -1,0 +1,73 @@
+extends SceneTree
+## Geliştirme: arena akışı duman testi. Argüman: win | lose | tour
+## godot --headless --path . --script res://tests/arena_smoke.gd -- win
+
+var t := 0.0
+var game: Node
+var pl: Node3D
+var mode := "win"
+var _last_state := ""
+var _last_print := 0.0
+var _left := false
+
+func _initialize() -> void:
+	var a := OS.get_cmdline_user_args()
+	mode = a[0] if a.size() > 0 else "win"
+	game = root.get_node("Game")
+	game.p["intro_seen"] = true
+	if mode == "win" or mode == "tour":
+		game.p["str"] = 40
+	game.spawn_tag = "exhibition:"
+	change_scene_to_file("res://scenes/arena.tscn")
+
+func _process(delta: float) -> bool:
+	t += delta
+	var sc = current_scene
+	if t > 150.0:
+		print("[arena] ZAMAN AŞIMI state=", sc.get("state") if sc else "?")
+		quit(1)
+		return true
+	if sc == null:
+		return false
+	if sc.get("hud") and sc.hud.is_ui_open():
+		sc.hud.close_modal()
+	if sc.name != "Arena":
+		print("[arena] sahne değişti -> ", sc.name, " spawn_tag=", game.spawn_tag, " hp=", game.p["hp"], " wins=", game.p["wins"], " losses=", game.p["losses"], " money=", game.p["denarii"])
+		if t > 3.0 + _last_print:
+			quit()
+			return true
+		return false
+	var st: String = sc.state
+	if st != _last_state:
+		_last_state = st
+		print("[arena] t=%.1f durum=%s tur=%d" % [t, st, sc.round_i])
+	if pl == null:
+		for n in root.get_tree().get_nodes_in_group("local_player"):
+			pl = n
+		return false
+	if st == "fight" and mode != "lose":
+		var foe: Node3D = null
+		for e in sc.enemies:
+			if is_instance_valid(e) and e.is_alive():
+				foe = e
+				break
+		if foe:
+			var d: Vector3 = foe.global_position - pl.global_position
+			d.y = 0
+			pl.yaw = atan2(-d.x, -d.z)
+			if d.length() > 1.9:
+				pl.global_position += d.normalized() * delta * 4.0
+			if fmod(t, 0.5) < 0.12:
+				Input.action_press("attack")
+			else:
+				Input.action_release("attack")
+			if t - _last_print > 3.0:
+				_last_print = t
+				print("[arena]   %s lv%d hp=%.0f state=%s | oyuncu hp=%.0f" % [foe.display_name, foe.level, foe.hp, foe.state, game.p["hp"]])
+	if st == "victory" and not _left:
+		_left = true
+		Input.action_release("attack")
+		print("[arena] zafer: money=", game.p["denarii"], " fame=", game.p.get("fame"), " xp=", game.p["xp"], " level=", game.p["level"], " exit_enabled=", sc._exit_gate.enabled)
+		_last_print = t
+		sc._leave(null)
+	return false

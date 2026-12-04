@@ -38,6 +38,12 @@ func _find(dir: String, name: String) -> AudioStream:
 		if ResourceLoader.exists(dir + name + ext):
 			s = load(dir + name + ext)
 			break
+	# müzik ve ortam sesleri döngülü (zafer fanfarı hariç)
+	if s and dir != SFX_DIR and name != "victory":
+		if s is AudioStreamOggVorbis:
+			(s as AudioStreamOggVorbis).loop = true
+		elif s is AudioStreamMP3:
+			(s as AudioStreamMP3).loop = true
 	_cache[key] = s
 	return s
 
@@ -101,6 +107,8 @@ func play_music(name: String, fade: float = 1.5, vol_db: float = -4.0) -> void:
 	var old := _music_cur
 	var nxt := _music_b if _music_cur == _music_a else _music_a
 	_music_cur = nxt
+	if not old.playing and s == null:
+		return
 	var tw := create_tween().set_parallel(true)
 	if old.playing:
 		tw.tween_property(old, "volume_db", -60.0, fade)

@@ -24,6 +24,12 @@ var _circle_t := 0.0
 var _yield_t := 0.0
 var _armed := false
 var _target_name_for_hud := ""
+## Denge (poise): hafif darbeler ancak birikince sendeletir; ağır darbe her zaman sendeletir.
+var poise_max := 22.0
+var _poise := 0.0
+var _poise_t := 0.0
+## Darbe aldıktan sonra kısa süre gardını yükseltir (seri saldırıya karşı).
+var _guard_t := 0.0
 
 func setup_fighter(model_id: String, dname: String, lv: int, mult: Dictionary = {}, tint: Color = Color.WHITE) -> void:
 	setup_actor(model_id, dname, tint)
@@ -35,6 +41,7 @@ func setup_fighter(model_id: String, dname: String, lv: int, mult: Dictionary = 
 	dmg = (7.0 + lv * 2.2) * float(mult.get("dmg", 1.0))
 	block_chance = clampf(0.18 + lv * 0.025 + float(mult.get("block", 0.0)) * 0.5, 0.1, 0.65)
 	aggression = clampf(0.7 + lv * 0.04, 0.7, 1.6) * float(mult.get("speed", 1.0))
+	poise_max = (18.0 + lv * 4.0) * float(mult.get("hp", 1.0))
 	run_speed = 4.0 * float(mult.get("speed", 1.0))
 	walk_speed = 1.5
 	idle_anim = "idle"
@@ -95,6 +102,10 @@ func _opponent_valid() -> bool:
 
 func _ai(delta: float) -> void:
 	_st -= delta
+	_guard_t -= delta
+	_poise_t -= delta
+	if _poise_t <= 0.0:
+		_poise = maxf(0.0, _poise - delta * 10.0)
 	match state:
 		"idle":
 			pass
@@ -214,24 +225,39 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 	# aksi halde boşta duran bir NPC'ye saldırılırsa savaşa girer
 	if attacker and state == "idle" and attacker is Node3D:
 		engage(attacker, false)
-	if facing and state in ["fight", "recover", "block"] and randf() < block_chance * (0.5 if heavy else 1.0):
+	var bc := block_chance * (0.5 if heavy else 1.0)
+	if _guard_t > 0.0:
+		bc = minf(0.85, bc * 2.0 + 0.15)
+	if facing and state in ["fight", "block"] and randf() < bc:
 		state = "block"
 		_st = 0.45
 		oneshot("block", "combat_idle")
 		var through := amount * (0.35 if heavy else 0.12)
 		hp -= through
+		_guard_t = 1.0
 		Sfx.play_at("block", global_position + Vector3.UP * 1.3, 0.0, 20.0)
+		# blok sonrası karşı saldırı fırsatı
+		_atk_cd = minf(_atk_cd, randf_range(0.0, 0.4))
 		_check_down(attacker_name)
 		return "blocked"
 	hp -= amount
+	_poise += amount * (2.0 if heavy else 1.0)
+	_poise_t = 1.2
+	_guard_t = 1.6
 	Sfx.play_at("flesh_hit", global_position + Vector3.UP * 1.3, 0.0, 20.0)
 	if state == "windup" and not heavy and _atk_heavy:
 		pass # ağır saldırı zırhı: kesilmez
-	else:
+	elif heavy or _poise >= poise_max or state == "idle":
+		_poise = 0.0
 		state = "stagger"
-		_st = 0.55 if heavy else 0.32
+		_st = 0.6 if heavy else 0.4
 		oneshot("hit" if randf() < 0.6 else "hit_head", "combat_idle")
 		velocity += -to.normalized() * (3.0 if heavy else 1.2)
+	else:
+		# sendelemeden darbeyi yer, çoğu zaman hemen karşılık verir
+		velocity += -to.normalized() * 0.6
+		if state == "fight" and randf() < 0.5:
+			_atk_cd = minf(_atk_cd, 0.15)
 	_check_down(attacker_name)
 	return "hit" if is_alive() else "dead"
 
