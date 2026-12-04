@@ -425,7 +425,7 @@ func _refresh_objective() -> void:
 		"rollcall":
 			t = "İÇTİMA! Avlunun kuzeyinde, beyaz çizginin önünde sıraya gir."
 		"training":
-			t = "İdman vakti. Doktore'nin görevlerini yap (C: görevler)."
+			t = "İdman vakti. Doktore'nin görevlerini yap (%s: görevler)." % ("miğfer düğmesi" if hud.touch.visible else "C")
 		"meal", "supper":
 			t = "Yemek vakti! Doğudaki mutfaktan yemeğini al."
 		"work":
@@ -770,6 +770,9 @@ func _talk_armorer(_by: Node) -> void:
 func _talk_guard(_by: Node) -> void:
 	if int(Game.p["level"]) < 3:
 		hud.dialog("Nöbetçi", Lines.GUARD_BLOCK, [])
+		return
+	if int(Game.p["trust"]) < 20:
+		hud.dialog("Nöbetçi", "Doktore sana henüz güvenmiyor. İçtimaya çık, görevlerini yap, raporunu ver. (Doktore'nin güveni: %d/20)" % int(Game.p["trust"]), [])
 		return
 	var h := Game.hour()
 	if h >= 21.0 or h < 5.0:

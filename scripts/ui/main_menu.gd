@@ -210,7 +210,7 @@ func _show_help() -> void:
 [b][color=#f0c060]Bilgisayarda:[/color][/b] WASD, fare, Sol tık saldırı (basılı = ağır), Sağ tık kalkan, Boşluk zıpla, Shift koş, Q kaçın, E etkileşim, C karakter, Esc menü.
 
 [b][color=#f0c060]Ludus hayatı:[/color][/b] 07:00 içtima, sonra Doktore'nin görevleri (palus, dönen direk, taş, değirmen, atlar, idman dövüşü). Yemeğini mutfakta ye, tuvaleti kullan, gece yatağında uyu (oyun kaydedilir). Açlık, enerji ve tuvalet ihtiyacını ihmal etme.
-[b][color=#f0c060]Gelişim:[/color][/b] Nitelikler kullandıkça gelişir; seviye atladıkça puan dağıtırsın. Seviye 3'te kasabaya çıkabilir ve turnuvalara katılabilirsin. Turnuvalar her 3 günde bir. Silah ve zırhlar seviyeyle açılır — Spartalı zırhı için seviye 16!
+[b][color=#f0c060]Gelişim:[/color][/b] Nitelikler kullandıkça gelişir; seviye atladıkça puan dağıtırsın. Seviye 3'te turnuvalara katılabilirsin; Doktore'nin güvenini (20) de kazanınca kasabaya çıkabilirsin. Turnuvalar her 3 günde bir. Silah ve zırhlar seviyeyle açılır — Spartalı zırhı için seviye 16!
 [b][color=#f0c060]Co-op:[/color][/b] Aynı Wi-Fi ağındaki 4 kişiye kadar oyuncu. Biri oda kurar, diğerleri listeden ya da IP ile katılır."""
 	v.add_child(txt)
 	v.add_child(UIK.button("Geri", _show_main, 0, 52))

@@ -17,6 +17,8 @@ func _initialize() -> void:
 		poses.append([Vector3(float(f[0]), float(f[1]), float(f[2])), float(f[3]), float(f[4])])
 	if a.size() > 3:
 		hour = float(a[3])
+	if a.size() > 4 and a[4] == "touch":
+		root.get_node("Game").settings["touch"] = true
 	root.get_node("Game").p["intro_seen"] = true
 	change_scene_to_file(a[0])
 

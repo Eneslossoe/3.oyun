@@ -401,9 +401,11 @@ func _start_round() -> void:
 	var base_lv: int = int(tour.get("base_lv", maxi(1, int(Game.p["level"]) - 1))) if mode == "tournament" else maxi(1, int(Game.p["level"]) + randi_range(-1, 0))
 	var lv := base_lv + round_i + (2 if final else 0)
 	var enames: Array = []
+	var pool: Array = DB.ENEMY_NAMES.duplicate()
+	pool.shuffle()
 	for i in n:
 		var et: Dictionary = DB.ENEMY_TYPES[randi() % DB.ENEMY_TYPES.size()]
-		var nm: String = DB.ENEMY_NAMES[randi() % DB.ENEMY_NAMES.size()]
+		var nm: String = pool[i % pool.size()]
 		if final and i == 0:
 			nm = nm + " (Şampiyon)"
 		var weapons := ["gladius", "gladius", "sica", "spatha", "kopis"]
