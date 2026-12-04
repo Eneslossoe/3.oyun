@@ -71,7 +71,7 @@ const TOURNAMENTS := [
 	{"id": "imparator", "tr": "İmparatorluk Oyunları", "lv": 16, "rounds": 4, "base_lv": 15, "reward": 700, "fame": 80, "desc": "İmparator'un elçisi Efes'te. Şampiyonluk tacı."},
 ]
 
-const ENEMY_NAMES := ["Kaeso", "Brennus", "Marcus Attilius", "Spiculus", "Priscus", "Verus", "Flamma", "Carpophorus", "Tetraites", "Hermes", "Narkissos", "Kalendio", "Felix", "Astyanax", "Myrmex", "Oktavius", "Bato", "Commodianus", "Leonteus", "Drakon"]
+const ENEMY_NAMES := ["Kaeso", "Ursius", "Marcus Attilius", "Spiculus", "Priscus", "Verus", "Flamma", "Carpophorus", "Tetraites", "Hermes", "Narkissos", "Kalendio", "Felix", "Astyanax", "Myrmex", "Oktavius", "Bato", "Commodianus", "Leonteus", "Drakon"]
 
 const ENEMY_TYPES := [
 	{"model": "murmillo", "tr": "Murmillo", "hp": 1.15, "dmg": 1.0, "speed": 0.9, "block": 0.35},

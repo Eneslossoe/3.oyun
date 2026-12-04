@@ -35,7 +35,7 @@ static func shield(id: String, fp: bool = false) -> Node3D:
 			root.add_child(v)
 		_:
 			var specs := {
-				"wicker": [0.36, Color(0.62, 0.5, 0.3), Color(0.45, 0.35, 0.2), 0.9],
+				"wicker": [0.36, Color(0.95, 0.8, 0.55), Color(0.5, 0.38, 0.22), 0.9],
 				"parma": [0.33, Color(0.55, 0.22, 0.14), Color(0.75, 0.6, 0.3), 0.6],
 				"aspis": [0.5, Color(0.78, 0.56, 0.24), Color(0.85, 0.68, 0.35), 0.3],
 			}

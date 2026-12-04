@@ -1,0 +1,125 @@
+class_name Comrade
+extends Fighter
+## Okul arkadaşı gladyatör: günün saatine göre düzen (içtima sırası, palus, idman dövüşü, yemek,
+## değirmen, sohbet, uyku). Oyuncuyla ya da birbirleriyle idman dövüşü yapabilir.
+
+var idx := 0
+var world: Node
+var partner: Comrade
+var routine := ""
+var origin_text := ""
+var _phase := ""
+var _rt := 0.0
+var _act_t := 0.0
+var _spot := Vector3.ZERO
+var _look := Vector3.ZERO
+var _arrived := false
+var vs_player := false
+var _spar_cd := 0.0
+
+func _ai(delta: float) -> void:
+	if state != "idle":
+		super._ai(delta)
+		if state == "idle" and vs_player:
+			vs_player = false
+		return
+	_spar_cd = maxf(0.0, _spar_cd - delta)
+	var ph := Game.phase()
+	_rt -= delta
+	if ph != _phase or _rt <= 0.0:
+		_phase = ph
+		_choose_routine(ph)
+	_do_routine(delta)
+
+func _choose_routine(ph: String) -> void:
+	_rt = randf_range(40.0, 70.0)
+	_arrived = false
+	idle_anim = "idle"
+	var w = world
+	var r := ""
+	match ph:
+		"night", "dawn":
+			r = "sleep"
+		"rollcall":
+			r = "line"
+		"training":
+			r = ["spar", "spar", "palus", "stone", "run"][idx % 5]
+		"meal", "supper":
+			r = "eat"
+		"work":
+			r = ["mill", "horses", "chat", "chat", "palus"][idx % 5]
+		"free":
+			r = ["chat", "chat", "rest", "spar", "rest"][idx % 5]
+	routine = r
+	var pts: Dictionary = w.comrade_spot(self, r)
+	_spot = pts.get("pos", global_position)
+	_look = pts.get("look", _spot + Vector3(0, 0, -1))
+	walk_to(_spot, global_position.distance_to(_spot) > 15.0)
+
+func _do_routine(delta: float) -> void:
+	if is_moving():
+		return
+	if not _arrived:
+		_arrived = true
+		face(_look)
+		match routine:
+			"sleep", "eat", "rest":
+				body.play("sit", 0.4)
+				idle_anim = "sit"
+			"chat":
+				body.play("talk", 0.4)
+				idle_anim = "talk"
+			"line":
+				face_yaw(0.0) # kuzeye, Doktore'ye bak
+				idle_anim = "idle"
+			_:
+				idle_anim = "combat_idle" if routine in ["spar", "palus", "stone"] else "idle"
+	_act_t -= delta
+	match routine:
+		"palus":
+			if _act_t <= 0.0:
+				_act_t = randf_range(1.0, 1.8)
+				var a: String = ["attack", "slash", "sword_attack"][randi() % 3]
+				oneshot(a, "combat_idle", 1.3)
+				get_tree().create_timer(0.45).timeout.connect(func():
+					Sfx.play_at("wood_hit", _look + Vector3.UP * 1.2, -4.0, 22.0))
+		"stone":
+			if _act_t <= 0.0:
+				_act_t = randf_range(3.0, 4.5)
+				oneshot("heavy", "combat_idle", 0.8)
+		"run":
+			if _act_t <= 0.0:
+				_act_t = 1.0
+				var lap: Array = world.run_lap
+				var nxt: Vector3 = lap[randi() % lap.size()]
+				walk_to(nxt, true)
+		"mill", "horses":
+			if _act_t <= 0.0:
+				_act_t = randf_range(2.5, 4.0)
+				if routine == "mill":
+					var ang := randf() * TAU
+					walk_to(_look + Vector3(cos(ang), 0, sin(ang)) * 2.2)
+				else:
+					oneshot("talk", "idle")
+		"chat":
+			if _act_t <= 0.0:
+				_act_t = randf_range(6.0, 12.0)
+				if randf() < 0.35 and _player_near(12.0):
+					show_bubble(Lines.COMRADE_LINES[randi() % Lines.COMRADE_LINES.size()], 4.0)
+		"spar":
+			if partner and is_instance_valid(partner) and partner.routine == "spar" and partner.state == "idle" and _spar_cd <= 0.0 and partner._spar_cd <= 0.0 and idx < partner.idx and not partner.is_moving():
+				if dist_to(partner.global_position) < 5.0:
+					engage(partner, false)
+					partner.engage(self, false)
+					_spar_cd = 20.0
+					partner._spar_cd = 20.0
+
+func _player_near(r: float) -> bool:
+	var pl := _local_player()
+	return pl != null and pl.global_position.distance_to(global_position) < r
+
+## Dövüş bitince ya da pes edince rutine dön.
+func disengage() -> void:
+	super.disengage()
+	_rt = 0.0
+	vs_player = false

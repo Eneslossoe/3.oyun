@@ -93,3 +93,13 @@ const ARENA_ANNOUNCE := [
 	"Ludus Kallistratos'tan... %s!",
 	"Karşısında... korkunç %s!",
 ]
+
+const PHILOSOPHER_LINES := [
+	"Efesli Herakleitos ne der bilir misin? 'Aynı ırmakta iki kez yıkanılmaz.' Arenada da aynı rakiple iki kez dövüşülmez.",
+	"Her şey akar, gladyatör. Bugün köle, yarın kahraman... ya da toz.",
+	"Savaş her şeyin babasıdır, demiş Herakleitos. Senin baban da kılıcın olmuş.",
+	"İnsanın karakteri onun kaderidir. Arenada kaderini kendin yazarsın.",
+	"Uyanık olanların ortak bir dünyası vardır; uyuyanlar ise kendi dünyalarına döner. Uyanık kal.",
+]
+const KID_LINES := ["Gladyatör! Gladyatör!", "Bak anne, gerçek bir gladyatör!", "Kılıcını görebilir miyim?"]
+const ARENA_GUARD := "Amfitiyatronun kapıları sadece oyun günlerinde ve Lanista'nın listesindekilere açılır."

@@ -1,0 +1,783 @@
+extends WorldBase
+## Ludus Kallistratos — Efes dışındaki gladyatör okulu. Avlu, palus direkleri, dönen direk,
+## koğuşlar, mutfak, tuvalet, kuyu, ahır, değirmen, silahhane, revir, sunak ve kapı.
+
+const COMRADE_SCRIPT := preload("res://scripts/npc/comrade.gd")
+const DOCTORE_SCRIPT := preload("res://scripts/npc/doctore.gd")
+
+var points := {}
+var patrol_points: Array = []
+var run_lap: Array = []
+var doctore: Doctore
+var lanista: Actor
+var comrades: Array = []
+var mill_wheel: Node3D
+var _lazy_t := 60.0
+var _ate_meal := ""
+var _prayed_day := -1
+var _report_day := -1
+var _amb_phase := ""
+
+func build() -> void:
+	allow_pvp = true
+	lethal_world = false
+	var sand := B.mat("sand", 0.25)
+	var dirt := B.mat("dirt", 0.2)
+	var wall := B.mat("sandstone", 0.35)
+	var plaster := B.mat("plaster", 0.3)
+	var roof := B.mat("roof_tiles", 0.4)
+	var wood := B.mat("wood", 0.6)
+	var cobble := B.mat("cobble", 0.3)
+
+	# --- zemin
+	B.ground(self, 520, B.mat("dry_grass", 0.08))
+	B.box(self, Vector3(72, 0.04, 60), Vector3(0, 0.02, 0), dirt, false)
+	B.box(self, Vector3(40, 0.04, 28), Vector3(0, 0.05, 0), sand, false)
+	B.box(self, Vector3(6, 0.04, 90), Vector3(0, 0.03, 75), cobble, false)
+
+	# --- çevre duvarları (güneyde kapı)
+	var H := 5.0
+	B.box(self, Vector3(73, H, 1), Vector3(0, H / 2, -30.5), wall)
+	B.box(self, Vector3(1, H, 61), Vector3(-36.5, H / 2, 0), wall)
+	B.box(self, Vector3(1, H, 61), Vector3(36.5, H / 2, 0), wall)
+	B.box(self, Vector3(33.5, H, 1), Vector3(-19.75, H / 2, 30.5), wall)
+	B.box(self, Vector3(33.5, H, 1), Vector3(19.75, H / 2, 30.5), wall)
+	# duvar üstü taç
+	for x in [-36.5, 36.5]:
+		B.box(self, Vector3(1.4, 0.3, 61.4), Vector3(x, H + 0.15, 0), wall, false)
+	B.box(self, Vector3(73.4, 0.3, 1.4), Vector3(0, H + 0.15, -30.5), wall, false)
+	# kapı: iki ayak + lento + açık ahşap kanatlar
+	B.box(self, Vector3(1.6, 6.5, 1.8), Vector3(-3.8, 3.25, 30.5), wall)
+	B.box(self, Vector3(1.6, 6.5, 1.8), Vector3(3.8, 3.25, 30.5), wall)
+	B.box(self, Vector3(9.2, 1.2, 1.9), Vector3(0, 6.9, 30.5), wall, false)
+	B.label3d(self, "LVDVS KALLISTRATI", Vector3(0, 6.9, 31.5), 64, Color(0.25, 0.12, 0.05)).billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	var dl := B.box(self, Vector3(0.2, 5.0, 3.0), Vector3(-4.6, 2.5, 28.2), wood)
+	dl.rotation.y = 0.3
+	var dr := B.box(self, Vector3(0.2, 5.0, 3.0), Vector3(4.6, 2.5, 28.2), wood)
+	dr.rotation.y = -0.3
+	B.fire(self, Vector3(-3.8, 6.7, 29.4), 0.8)
+	B.fire(self, Vector3(3.8, 6.7, 29.4), 0.8)
+
+	# --- revaklar (peristil): kuzey, doğu, batı
+	for i in 11:
+		B.column(self, Vector3(-20 + i * 4, 0, -15), 4.6, 0.3)
+	for z in [-11, -7, -3, 1, 5, 9, 13]:
+		B.column(self, Vector3(21, 0, z), 4.6, 0.3)
+		B.column(self, Vector3(-21, 0, z), 4.6, 0.3)
+	B.box(self, Vector3(43, 0.5, 0.6), Vector3(0, 4.85, -15), plaster, false)
+	B.box(self, Vector3(0.6, 0.5, 29), Vector3(21, 4.85, -1), plaster, false)
+	B.box(self, Vector3(0.6, 0.5, 29), Vector3(-21, 4.85, -1), plaster, false)
+	var rn := B.box(self, Vector3(43, 0.25, 4.6), Vector3(0, 5.25, -17.1), roof, false)
+	rn.rotation.x = deg_to_rad(-8)
+	var re := B.box(self, Vector3(4.2, 0.25, 30), Vector3(23.0, 5.25, -1), roof, false)
+	re.rotation.z = deg_to_rad(8)
+	var rw := B.box(self, Vector3(4.2, 0.25, 30), Vector3(-23.0, 5.25, -1), roof, false)
+	rw.rotation.z = deg_to_rad(-8)
+
+	# --- avlu: palus sırası, dönen direk, dövüş halkaları, silah rafı
+	for z in [-9.0, -5.0, -1.0, 3.0]:
+		var pt := PalusTarget.new()
+		add_child(pt)
+		pt.position = Vector3(-16, 0, z)
+	B.label3d(self, "PALVS", Vector3(-16, 2.6, -11), 40)
+	var gp := GreatPole.new()
+	add_child(gp)
+	gp.position = Vector3(11, 0, -6)
+	_ring(Vector3(-3, 0, 7), 4.2)
+	_ring(Vector3(9, 0, 8), 4.0)
+	B.prop(self, "weaponrack", Vector3(-18.6, 0, 9), PI * 0.5)
+	B.prop(self, "weaponrack", Vector3(18.6, 0, 9), -PI * 0.5)
+	# Doktore'nin kürsüsü
+	B.box(self, Vector3(5, 0.6, 2.4), Vector3(0, 0.3, -12.3), B.mat("marble_floor", 0.5))
+	B.box(self, Vector3(1.2, 0.3, 0.6), Vector3(0, 0.75, -12.9), wall)
+	# içtima çizgisi
+	B.box(self, Vector3(16, 0.03, 0.25), Vector3(0, 0.08, -8.0), B.color_mat(Color(0.95, 0.92, 0.85)), false)
+	# avlu köşelerinde mangallar
+	for c in [Vector2(-19, -13), Vector2(19, -13), Vector2(-19, 13), Vector2(19, 13)]:
+		B.prop(self, "brazier", Vector3(c.x, 0, c.y))
+		B.fire(self, Vector3(c.x, 0.85, c.y), 0.9)
+
+	# --- koğuşlar (kuzeybatı): ön duvar kapılarla, bölmeler, yataklar
+	var cell_w := 4.4
+	var x0 := -35.5
+	var n_cells := 7
+	for i in n_cells:
+		var cx := x0 + cell_w * (i + 0.5)
+		# ön duvar parçaları (kapı boşluğu ortada 1.4m)
+		var seg := (cell_w - 1.4) * 0.5
+		B.box(self, Vector3(seg, 3.4, 0.4), Vector3(cx - 0.7 - seg * 0.5, 1.7, -21), plaster)
+		B.box(self, Vector3(seg, 3.4, 0.4), Vector3(cx + 0.7 + seg * 0.5, 1.7, -21), plaster)
+		B.box(self, Vector3(1.4, 0.9, 0.4), Vector3(cx, 2.95, -21), plaster, false)
+		B.prop(self, "bed", Vector3(cx, 0, -27.8), 0.0, 0.95)
+		points["cell%d" % i] = Vector3(cx, 0, -25)
+		points["cell_door%d" % i] = Vector3(cx, 0, -19.6)
+	for i in n_cells + 1:
+		B.box(self, Vector3(0.4, 3.4, 9), Vector3(x0 + cell_w * i, 1.7, -25.5), plaster)
+	var rc := B.box(self, Vector3(cell_w * n_cells + 0.6, 0.3, 10), Vector3(x0 + cell_w * n_cells * 0.5, 3.6, -25.5), roof, false)
+	rc.rotation.x = deg_to_rad(4)
+	B.label3d(self, "CELLAE", Vector3(x0 + cell_w * n_cells * 0.5, 3.9, -20.6), 40)
+	# oyuncunun yatağı (doğudaki ilk koğuş: son hücre)
+	var my_cell := n_cells - 1
+	var bed_pos: Vector3 = points["cell%d" % my_cell] + Vector3(0, 0, -2.8)
+	Interactable.make(self, bed_pos + Vector3(0, 0.6, 0), "Yatağın: Uyu / Dinlen", _use_bed, 2.2)
+	spawns["default"] = Transform3D(Basis(Vector3.UP, 0.0), points["cell%d" % my_cell] + Vector3(0, 0.1, -0.5))
+	spawns["cell"] = spawns["default"]
+	B.omni(self, points["cell%d" % my_cell] + Vector3(0, 2.8, 0), Color(1, 0.7, 0.45), 0.6, 5.0)
+
+	# --- Lanista'nın villası (kuzeydoğu)
+	B.prop(self, "barracks", Vector3(21, 0, -24), PI, 0.55)
+	points["villa_porch"] = Vector3(21, 0, -15.8)
+	for x in [15.0, 27.0]:
+		B.prop(self, "statue", Vector3(x, 0, -16.5), PI, 0.7)
+
+	# --- mutfak (doğu) + yemek alanı
+	B.box(self, Vector3(9, 4, 0.4), Vector3(30.5, 2, -14), plaster)
+	B.box(self, Vector3(9, 4, 0.4), Vector3(30.5, 2, -2), plaster)
+	var rk := B.box(self, Vector3(10, 0.25, 12.6), Vector3(30.8, 4.2, -8), roof, false)
+	rk.rotation.z = deg_to_rad(-6)
+	B.prop(self, "cauldron", Vector3(33, 0, -8))
+	B.fire(self, Vector3(33, 0.25, -8), 0.9)
+	B.prop(self, "table", Vector3(29.5, 0, -11.5), PI * 0.5, 0.8)
+	B.prop(self, "amphorae", Vector3(34.6, 0, -12.6), -PI * 0.5)
+	B.prop(self, "crates", Vector3(34.4, 0, -3.6))
+	B.label3d(self, "CVLINA", Vector3(26.5, 4.6, -8), 40)
+	Interactable.make(self, Vector3(32.2, 1.0, -8), "Kazandan yemek al (puls)", _use_kitchen, 2.6)
+	points["kitchen_stand"] = Vector3(27, 0, -6)
+	points["cook"] = Vector3(31.5, 0, -6.5)
+	var seats: Array = []
+	for tz in [1.5, 7.0]:
+		B.prop(self, "table", Vector3(29, 0, tz), 0.0, 0.85)
+		for sx in [-1.0, 0.0, 1.0]:
+			seats.append(Vector3(29 + sx * 0.9, 0, tz - 1.25))
+			seats.append(Vector3(29 + sx * 0.9, 0, tz + 1.25))
+	points["seats"] = seats
+	B.prop(self, "well", Vector3(26, 0, 12))
+	Interactable.make(self, Vector3(26, 1.0, 12), "Kuyudan su iç", _use_well, 2.2)
+	B.label3d(self, "PVTEVS", Vector3(26, 2.6, 12), 36)
+
+	# --- tuvalet (forica)
+	B.box(self, Vector3(8, 3, 0.4), Vector3(31.5, 1.5, 15), plaster)
+	B.box(self, Vector3(0.4, 3, 6), Vector3(27.7, 1.5, 18), plaster)
+	B.box(self, Vector3(0.4, 3, 2.2), Vector3(27.7, 1.5, 15.9), plaster)
+	B.prop(self, "latrine", Vector3(33.2, 0, 18), -PI * 0.5)
+	var rl := B.box(self, Vector3(8.6, 0.25, 6.8), Vector3(31.8, 3.15, 18), roof, false)
+	rl.rotation.x = deg_to_rad(4)
+	Interactable.make(self, Vector3(32, 0.8, 18), "Tuvaleti kullan", _use_latrine, 2.8)
+	B.label3d(self, "FORICA", Vector3(31.5, 3.6, 14.6), 36)
+
+	# --- ahır (güneydoğu)
+	for fx in range(18, 35, 3):
+		B.box(self, Vector3(0.16, 1.2, 0.16), Vector3(fx, 0.6, 21.7), wood, false)
+	B.box(self, Vector3(16, 0.12, 0.1), Vector3(26, 1.0, 21.7), wood, false)
+	B.box(self, Vector3(16, 0.12, 0.1), Vector3(26, 0.55, 21.7), wood, false)
+	var rs := B.box(self, Vector3(17, 0.25, 8), Vector3(26, 3.4, 26), roof, false)
+	rs.rotation.x = deg_to_rad(-6)
+	for hx in [20.0, 25.0, 30.0]:
+		B.prop(self, "horse", Vector3(hx, 0, 26), 0.0)
+		Interactable.make(self, Vector3(hx, 1.2, 23.5), "Atı tımarla", _use_horse, 2.4)
+	B.prop(self, "crates", Vector3(33.5, 0, 28))
+	B.label3d(self, "STABVLVM", Vector3(26, 3.9, 21.6), 36)
+	points["stable"] = Vector3(25, 0, 20)
+
+	# --- değirmen
+	mill_wheel = B.prop(self, "mill", Vector3(9, 0, 24.5))
+	Interactable.make(self, Vector3(9, 1.0, 22.2), "Değirmeni çevir", _use_mill, 2.8)
+	points["mill"] = Vector3(9, 0, 24.5)
+	B.label3d(self, "MOLA", Vector3(9, 3.2, 24.5), 36)
+
+	# --- sunak (Nemesis)
+	B.box(self, Vector3(4, 0.5, 3), Vector3(-10, 0.25, 26.5), B.mat("marble_floor", 0.5))
+	B.prop(self, "statue", Vector3(-10, 0.5, 27), PI)
+	for sx in [-11.6, -8.4]:
+		B.prop(self, "brazier", Vector3(sx, 0.5, 25.6), 0.0, 0.8)
+		B.fire(self, Vector3(sx, 1.25, 25.6), 0.6)
+	Interactable.make(self, Vector3(-10, 1.0, 25), "Nemesis'e dua et", _use_shrine, 2.4)
+
+	# --- taş kaldırma alanı (güneybatı)
+	var stone_m := B.mat("sandstone", 1.2, Color(0.8, 0.75, 0.7))
+	for i in 3:
+		var sp := Vector3(-26 + i * 3.0, 0, 23)
+		var st := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.35 + i * 0.08
+		sm.height = sm.radius * 1.6
+		st.mesh = sm
+		st.material_override = stone_m
+		st.position = sp + Vector3(0, sm.radius * 0.7, 0)
+		add_child(st)
+		Interactable.make(self, sp + Vector3(0, 0.6, 0), "Taş kaldır (%d kg)" % (40 + i * 25), _use_stone.bind(i), 1.8)
+	B.label3d(self, "LAPIDES", Vector3(-23, 2.2, 23), 36)
+
+	# --- silahhane (batı)
+	B.box(self, Vector3(9, 4, 0.4), Vector3(-31, 2, -14), plaster)
+	B.box(self, Vector3(9, 4, 0.4), Vector3(-31, 2, -3), plaster)
+	var ra := B.box(self, Vector3(10, 0.25, 11.6), Vector3(-31.3, 4.2, -8.5), roof, false)
+	ra.rotation.z = deg_to_rad(6)
+	B.prop(self, "weaponrack", Vector3(-35.2, 0, -8.5), PI * 0.5)
+	B.prop(self, "armorstand", Vector3(-34.5, 0, -12), PI * 0.5)
+	B.prop(self, "armorstand", Vector3(-34.5, 0, -5), PI * 0.5)
+	B.label3d(self, "ARMAMENTARIVM", Vector3(-26.5, 4.6, -8.5), 36)
+	points["armorer"] = Vector3(-32, 0, -8.5)
+
+	# --- revir (valetudinarium)
+	B.box(self, Vector3(9, 4, 0.4), Vector3(-31, 2, 0), plaster)
+	B.box(self, Vector3(9, 4, 0.4), Vector3(-31, 2, 11), plaster)
+	var rv := B.box(self, Vector3(10, 0.25, 11.6), Vector3(-31.3, 4.2, 5.5), roof, false)
+	rv.rotation.z = deg_to_rad(6)
+	B.prop(self, "bed", Vector3(-34, 0, 2.5), PI * 0.5, 0.95)
+	B.prop(self, "bed", Vector3(-34, 0, 8.5), PI * 0.5, 0.95)
+	B.prop(self, "table", Vector3(-30.5, 0, 9.5), 0.0, 0.6)
+	B.prop(self, "amphorae", Vector3(-35, 0, 5.5), PI * 0.5, 0.7)
+	B.label3d(self, "VALETVDINARIVM", Vector3(-26.5, 4.6, 5.5), 32)
+	points["medicus"] = Vector3(-31.5, 0, 5.5)
+	spawns["medicus"] = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-33.2, 0.1, 2.5))
+	spawns["gate"] = Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, 0.1, 26))
+	spawns["arena_return"] = spawns["gate"]
+
+	# --- surların dışı: ağaçlar, tepeler, uzakta Efes
+	_outside()
+
+	# --- yol noktaları
+	points["platform"] = Vector3(0, 0.6, -12.3)
+	points["gate_guard"] = Vector3(-2.2, 0, 28.6)
+	patrol_points = [Vector3(-12, 0, -7), Vector3(-12, 0, 5), Vector3(0, 0, 0), Vector3(6, 0, -3), Vector3(5, 0, 10), Vector3(-6, 0, 11), Vector3(14, 0, 2), Vector3(-3, 0, -10)]
+	run_lap = [Vector3(-18, 0, -12), Vector3(18, 0, -12), Vector3(18, 0, 12), Vector3(-18, 0, 12)]
+
+	_spawn_people()
+
+func _ring(c: Vector3, r: float) -> void:
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = r - 0.1
+	tm.outer_radius = r + 0.1
+	tm.rings = 40
+	ring.mesh = tm
+	ring.scale = Vector3(1, 0.06, 1)
+	ring.position = c + Vector3(0, 0.07, 0)
+	ring.material_override = B.color_mat(Color(0.5, 0.36, 0.22))
+	add_child(ring)
+
+func _outside() -> void:
+	var r := rng
+	# servi sırası yol boyunca, zeytinlikler
+	for i in 10:
+		B.prop(self, "cypress", Vector3(-6.5, 0, 36 + i * 7), r.randf() * TAU, r.randf_range(0.85, 1.15))
+		B.prop(self, "cypress", Vector3(6.5, 0, 36 + i * 7), r.randf() * TAU, r.randf_range(0.85, 1.15))
+	for i in 26:
+		var ang := r.randf() * TAU
+		var d := r.randf_range(48, 95)
+		var p := Vector3(cos(ang) * d, 0, sin(ang) * d)
+		if absf(p.x) < 10 and p.z > 30:
+			continue
+		B.prop(self, "olive" if r.randf() < 0.65 else "cypress", p, r.randf() * TAU, r.randf_range(0.8, 1.3), "none")
+	# tepeler
+	var hill := B.mat("dry_grass", 0.05, Color(0.85, 0.85, 0.75))
+	for i in 9:
+		var ang := float(i) / 9.0 * TAU + 0.3
+		var mi := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = r.randf_range(50, 90)
+		sm.height = sm.radius * 2
+		sm.radial_segments = 16
+		sm.rings = 8
+		mi.mesh = sm
+		mi.material_override = hill
+		mi.scale = Vector3(1, r.randf_range(0.18, 0.32), 1)
+		mi.position = Vector3(cos(ang) * 210, -4, sin(ang) * 210)
+		add_child(mi)
+	# uzakta Efes: Artemis tapınağı ve evler
+	B.prop(self, "temple", Vector3(-95, 0, -150), 0.7, 1.4, "none")
+	for i in 8:
+		B.prop(self, "house", Vector3(-60 - i * 9 + r.randf() * 4, r.randf() * 3, -120 - r.randf() * 30), r.randf() * TAU, 0.9, "none")
+	# batıda Ege (deniz)
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(600, 900)
+	sea.mesh = pm
+	var sm2 := StandardMaterial3D.new()
+	sm2.albedo_color = Color(0.12, 0.35, 0.5)
+	sm2.roughness = 0.15
+	sm2.metallic = 0.2
+	sea.material_override = sm2
+	sea.position = Vector3(-560, 0.3, 0)
+	add_child(sea)
+
+func _spawn_people() -> void:
+	# Doktore
+	doctore = spawn_actor(self, DOCTORE_SCRIPT, "doctore", "Doktore", Vector3(0, 0.6, -12.3), PI, Color.WHITE, "doctore")
+	doctore.world = self
+	doctore.walk_speed = 1.6
+	doctore.add_talk("Doktore ile konuş", _talk_doctore)
+	# Lanista
+	lanista = spawn_actor(self, Actor, "lanista", "Lanista Kallistratos", points["villa_porch"], PI, Color.WHITE, "lanista")
+	lanista.add_talk("Lanista ile konuş", _talk_lanista)
+	# aşçı, hekim, silahtar, kapı nöbetçisi
+	var cook := spawn_actor(self, Actor, "townsman", "Aşçı Phoebus", points["cook"], -PI * 0.5, Color(0.9, 0.85, 0.8), "cook")
+	cook.add_talk("Aşçıyla konuş", _talk_cook)
+	var med := spawn_actor(self, Actor, "townsman", "Hekim Asklepiades", points["medicus"], PI * 0.5, Color(1.0, 1.0, 1.0), "medicus")
+	med.add_talk("Hekimle konuş", _talk_medicus)
+	var arm := spawn_actor(self, Actor, "guard", "Silahtar Gaius", points["armorer"], PI * 0.5, Color(0.85, 0.8, 0.75), "armorer")
+	arm.add_talk("Silahtarla konuş (teçhizat)", _talk_armorer)
+	var guard := spawn_actor(self, Actor, "guard", "Nöbetçi", points["gate_guard"], PI, Color.WHITE, "guard")
+	guard.add_talk("Nöbetçiyle konuş (kapı)", _talk_guard)
+	# okul arkadaşları
+	var i := 0
+	for c in DB.COMRADES:
+		var cell: Vector3 = points["cell%d" % i]
+		var f: Comrade = spawn_fighter(self, c["model"], c["name"], int(c["lv"]), cell + Vector3(0, 0.1, 2.0), {}, "rudis", "wicker", "c%d" % i, COMRADE_SCRIPT)
+		f.idx = i
+		f.world = self
+		f.origin_text = c["origin"]
+		f.add_talk("%s ile konuş" % c["name"], _talk_comrade.bind(f))
+		f.defeated.connect(_on_fighter_defeated)
+		comrades.append(f)
+		i += 1
+	# idman eşleri (0-1)
+	comrades[0].partner = comrades[1]
+	comrades[1].partner = comrades[0]
+	comrades[3].partner = comrades[4]
+	comrades[4].partner = comrades[3]
+
+## Arkadaşların rutin noktaları.
+func comrade_spot(f: Comrade, routine: String) -> Dictionary:
+	var i := f.idx
+	match routine:
+		"sleep":
+			var c: Vector3 = points["cell%d" % i]
+			return {"pos": c + Vector3(0.8, 0, -1.2), "look": c + Vector3(0, 0, 3)}
+		"line":
+			var p := Vector3(-7.5 + i * 3.0, 0, -7.2)
+			return {"pos": p, "look": p + Vector3(0, 0, -5)}
+		"spar":
+			var center := Vector3(9, 0, 8) if i in [0, 1] else Vector3(-3, 0, 7)
+			var side := -1.0 if i in [0, 3] else 1.0
+			return {"pos": center + Vector3(side * 1.6, 0, 0), "look": center}
+		"palus":
+			var pz: float = [-9.0, -5.0, -1.0, 3.0][i % 4]
+			return {"pos": Vector3(-14.6, 0, pz), "look": Vector3(-16, 0, pz)}
+		"stone":
+			return {"pos": Vector3(-23, 0, 21.5), "look": Vector3(-23, 0, 23)}
+		"run":
+			return {"pos": run_lap[0], "look": run_lap[1]}
+		"eat", "rest":
+			var seats: Array = points["seats"]
+			var s: Vector3 = seats[(i * 2) % seats.size()]
+			if routine == "rest":
+				s = Vector3(-17 + i * 1.5, 0, 14.2)
+			return {"pos": s, "look": Vector3(29, 0, s.z + (1.0 if s.z < 4.25 else -1.0)) if routine == "eat" else s + Vector3(0, 0, -3)}
+		"mill":
+			return {"pos": points["mill"] + Vector3(2.2, 0, 0), "look": points["mill"]}
+		"horses":
+			return {"pos": points["stable"], "look": Vector3(25, 0, 26)}
+		"chat":
+			var spot := Vector3(17.5, 0, 11.5) if i % 2 == 0 else Vector3(-17.5, 0, -11.5)
+			var off := Vector3(0.8, 0, 0) if i < 2 else Vector3(-0.8, 0, 0.4)
+			return {"pos": spot + off, "look": spot}
+	return {"pos": f.global_position, "look": f.global_position + Vector3(0, 0, -1)}
+
+func after_spawn() -> void:
+	Sfx.play_music("ludus", 2.0, -8.0)
+	_update_ambience()
+	Game.phase_changed.connect(func(_ph): _update_ambience())
+	Game.day_started.connect(_on_day_started)
+	if not bool(Game.p.get("intro_seen", false)) and (not Net.online or Net.is_host()):
+		Game.p["intro_seen"] = true
+		await get_tree().create_timer(1.2).timeout
+		_intro()
+	elif Game.spawn_tag == "medicus":
+		Game.say("Hekim Asklepiades", "Kendine geldin mi? Arenada fena hırpalandın. Yaraların sarıldı, biraz dinlen.", 6.0)
+	_refresh_objective()
+
+func _update_ambience() -> void:
+	var ph := Game.phase()
+	if ph == _amb_phase:
+		return
+	_amb_phase = ph
+	if ph == "night":
+		Sfx.amb("night", -10.0, 3.0)
+		Sfx.stop_amb("day", 3.0)
+	else:
+		Sfx.amb("day", -12.0, 3.0)
+		Sfx.stop_amb("night", 3.0)
+	Sfx.amb("wind", -20.0, 2.0)
+
+func _intro() -> void:
+	hud.dialog("Doktore", "Demek yeni köle sensin. Ben Doktore'yim; bu okulda sözüm kanundur. Lanista Kallistratos seni Efes pazarından aldı. Artık sen bir tirosun: acemi. Arenaya çıkmayı hak edene kadar ter dökeceksin.", [
+		["Anladım, Doktore.", _intro2],
+	])
+
+func _intro2() -> void:
+	hud.dialog("Doktore", "Her sabah 07:00'de içtima. Avluda, kürsümün önünde sıraya girersin. Sonra sana verdiğim görevleri yaparsın: palusa vur, dönen direğe dayan, değirmeni çevir, taş kaldır, atları tımarla. Yemek, uyku, tuvalet... hepsinin vakti var. Kaçırırsan güvenimi kaybedersin.", [
+		["Ya arena?", _intro3],
+	])
+
+func _intro3() -> void:
+	hud.dialog("Doktore", "Arena mı? Ha! Önce 3. seviyeye ulaş. Turnuvalar her üç günde bir. Lanista'yla konuşursun. Ve unutma: kimse bir günde Spartalı olmaz. Şimdi git, palus seni bekliyor.", [
+		["(Saldırı: dokun/tıkla · Ağır saldırı: basılı tut · Kalkan: basılı tut · C: karakter)", Callable()],
+	])
+
+func _refresh_objective() -> void:
+	var ph := Game.phase()
+	var t := ""
+	match ph:
+		"dawn":
+			t = "Şafak. İçtima 07:00'de: avluda kürsünün önüne git."
+		"rollcall":
+			t = "İÇTİMA! Avlunun kuzeyinde, beyaz çizginin önünde sıraya gir."
+		"training":
+			t = "İdman vakti. Doktore'nin görevlerini yap (C: görevler)."
+		"meal", "supper":
+			t = "Yemek vakti! Doğudaki mutfaktan yemeğini al."
+		"work":
+			t = "Çalışma vakti: görevlerini bitir, arkadaşlarınla idman yap."
+		"free":
+			t = "Serbest zaman. Uyumak için koğuşundaki yatağına git."
+		"night":
+			t = "Gece. Koğuşuna dön ve uyu."
+	if Game.is_tournament_day() and int(Game.p["level"]) >= 3:
+		t += "\nBugün turnuva günü! Lanista ile konuş."
+	hud.set_objective(t)
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	# tembellik kontrolü (yerel)
+	if Game.phase() == "training" and player and not player.downed:
+		_lazy_t -= delta
+		if _lazy_t <= 0.0:
+			_lazy_t = 75.0
+			if player.activity_level < 0.6 and doctore and doctore.global_position.distance_to(player.global_position) < 30.0:
+				Game.say("Doktore", "Sen! Orada dikilip duruyorsun! " + Lines.DOCTORE_SCOLD[randi() % 3], 5.0)
+				Game.add_trust(-1)
+			player.activity_level = 0.0
+	if Engine.get_process_frames() % 30 == 0:
+		_refresh_objective()
+	# değirmen taşı dönüşü
+	if mill_wheel and _mill_spin > 0.0:
+		_mill_spin = maxf(0.0, _mill_spin - delta)
+		mill_wheel.rotation.y += delta * 0.6
+
+var _mill_spin := 0.0
+
+# ------------------------------------------------------------------ etkileşimler
+func _use_bed(_by: Node) -> void:
+	var h := Game.hour()
+	var opts: Array = []
+	if h >= 20.0 or h < 5.0 or float(Game.p["energy"]) < 35.0:
+		opts.append(["Sabaha kadar uyu (oyun kaydedilir)", _sleep])
+	opts.append(["Biraz dinlen (1 saat)", func():
+		Game.time_min += 60.0
+		Game.change_need("energy", 12.0)
+		Game.change_need("hp", 10.0)
+		Game.toast("Bir saat dinlendin.", Color(0.8, 0.9, 1))])
+	opts.append(["Kalk", Callable()])
+	hud.dialog("Koğuşun", "Saman yatak, yün bir battaniye ve taş duvarlar. Gladyatörün tek mülkü uykusudur.", opts)
+
+func _sleep() -> void:
+	if Net.online and not Net.is_host():
+		Game.toast("Ev sahibi uyuyunca sabah olur. Şimdilik dinlendin.", Color(0.8, 0.9, 1))
+		Game.change_need("energy", 20.0)
+		return
+	broadcast_event("sleep")
+
+func _do_sleep() -> void:
+	player.cancel_activity()
+	hud.big_message("Gün %d" % (int(Game.p["day"]) + 1), "Gece geçti... Şafak sökerken boru çalıyor.", 3.5)
+	Game.sleep_until_morning()
+	if player:
+		var t: Transform3D = spawns["cell"]
+		player.global_position = t.origin
+	if Game.is_tournament_day():
+		Game.toast("Bugün turnuva günü! Lanista seni bekliyor.", Color(1, 0.75, 0.4))
+
+func _on_day_started(_d: int) -> void:
+	_refresh_objective()
+
+func _use_kitchen(_by: Node) -> void:
+	var ph := Game.phase()
+	var key := "%d_%s" % [int(Game.p["day"]), ph]
+	if ph in ["meal", "supper"]:
+		if _ate_meal == key:
+			Game.say("Aşçı Phoebus", "Payını aldın! Bir kase daha istiyorsan denarius göster.", 4.0)
+			return
+		_ate_meal = key
+		Game.change_need("hunger", 55.0)
+		Game.change_need("energy", 8.0)
+		Sfx.play("eat")
+		Game.toast("Puls (arpa lapası) ve bakla yedin. Tokluk +55", Color(0.8, 1, 0.7))
+		Game.say("Aşçı Phoebus", Lines.COOK_LINES[0], 4.0)
+	else:
+		Game.say("Aşçı Phoebus", "Yemek vakti değil! Öğlen 12'de ve akşam 18'de gel. Ama acıktıysan bir şeyler satabilirim.", 5.0)
+
+func _use_well(_by: Node) -> void:
+	player.start_activity("Kuyudan su çekiyorsun", 2.0, 0.0, func():
+		Game.change_need("energy", 4.0)
+		Game.change_need("stamina", 30.0)
+		Sfx.play("drink")
+		Game.toast("Serin su. Enerji +4", Color(0.7, 0.9, 1)))
+
+func _use_latrine(_by: Node) -> void:
+	if float(Game.p["bladder"]) < 15.0:
+		Game.toast("Şu an ihtiyacın yok.", Color(0.8, 0.8, 0.8))
+		return
+	player.start_activity("Forica'dasın... (sünger çubuğu hazır)", 3.0, 0.0, func():
+		Game.p["bladder"] = 0.0
+		Game.stats_changed.emit()
+		Sfx.play("water")
+		Game.toast("Rahatladın.", Color(0.7, 0.9, 1)))
+
+func _use_horse(_by: Node) -> void:
+	if Game.phase() == "night":
+		Game.toast("Atlar uyuyor.", Color(0.8, 0.8, 0.8))
+		return
+	player.start_activity("Atı tımarlıyorsun (fırçala!)", 5.0, 4.0, func():
+		Sfx.play("horse")
+		Game.task_progress("horses")
+		Game.train_stat("end", 0.6)
+		Game.change_need("energy", -2.0), 0.4)
+
+func _use_mill(_by: Node) -> void:
+	player.start_activity("Değirmen taşını itiyorsun (hızlı bas!)", 7.0, 7.0, func():
+		_mill_spin = 0.0
+		Sfx.play("stone_grind")
+		Game.task_progress("mill")
+		Game.train_stat("end", 1.0)
+		Game.train_stat("str", 0.4)
+		Game.change_need("energy", -3.0)
+		Game.toast("Değirmen bir tur döndü.", Color(0.9, 0.85, 0.6)), 0.5)
+	_mill_spin = 7.0
+
+func _use_stone(i: int) -> void:
+	var need := 3 + i * 3
+	if int(Game.p["str"]) < need:
+		Game.toast("Bu taş için Güç %d gerekli." % need, Color(1, 0.6, 0.4))
+		return
+	player.start_activity("Taşı kaldırıyorsun... (hızlı bas!)", 4.0 + i, 12.0 + i * 3.0, func():
+		Sfx.play("effort")
+		Sfx.play("stone_drop", -2.0)
+		Game.task_progress("stone")
+		Game.train_stat("str", 0.8 + i * 0.5)
+		Game.change_need("energy", -1.5)
+		player.shake(0.5), 0.45)
+
+func _use_shrine(_by: Node) -> void:
+	var d := int(Game.p["day"])
+	if _prayed_day == d:
+		Game.toast("Bugün zaten dua ettin.", Color(0.8, 0.8, 0.8))
+		return
+	_prayed_day = d
+	player.start_activity("Nemesis'e dua ediyorsun", 3.0, 0.0, func():
+		Game.change_need("energy", 6.0)
+		Game.change_need("hp", 15.0)
+		Game.add_fame(1)
+		Game.say("", "Kaderin tanrıçası Nemesis... arenada adaletini göster.", 4.0))
+
+# ------------------------------------------------------------------ konuşmalar
+func _talk_doctore(_by: Node) -> void:
+	doctore.face(player.global_position)
+	var p: Dictionary = Game.p
+	var greet: String = Lines.DOCTORE_GREET[randi() % Lines.DOCTORE_GREET.size()]
+	if int(p["trust"]) < 5:
+		greet = "Gözümün önünden kaybol. Sana güvenim kalmadı. Görevlerini yap da yüzüne bakayım."
+	var opts: Array = []
+	opts.append(["Bugünkü görevlerim neler?", func():
+		var lines: Array = []
+		for t in p["tasks"]:
+			lines.append(("✔ " if t["done"] else "• ") + "%s (%d/%d)" % [t["text"], int(t["prog"]), int(t["goal"])])
+		hud.dialog("Doktore", "Dinle:\n" + "\n".join(lines), [["Emredersin.", Callable()]])])
+	if Game.tasks_all_done() and _report_day != int(p["day"]):
+		opts.append(["Görevlerimi tamamladım, Doktore.", func():
+			_report_day = int(p["day"])
+			Game.add_xp(30 + int(p["level"]) * 4, "Doktore'ye rapor")
+			Game.add_trust(4)
+			Game.add_money(5)
+			hud.dialog("Doktore", Lines.DOCTORE_PRAISE[randi() % Lines.DOCTORE_PRAISE.size()] + " Al şu birkaç sikkeyi. Lanista bilmesin.", [])])
+	opts.append(["Bana bir idman eşi bul.", func():
+		var best: Comrade = null
+		for c in comrades:
+			if c.state == "idle" and (best == null or absi(c.level - int(p["level"])) < absi(best.level - int(p["level"]))):
+				best = c
+		if best:
+			hud.dialog("Doktore", "%s! Bu tiro seninle kılıç çalışacak. Kemiklerini kırma." % best.display_name, [["Tamam.", func(): _start_spar(best)]])
+		else:
+			hud.dialog("Doktore", "Herkes meşgul. Palusa git.", [])])
+	opts.append(["Arenaya ne zaman çıkacağım?", func():
+		var lv := int(p["level"])
+		var txt := ""
+		if lv < 3:
+			txt = "Sen mi? Daha seviye %d bir tirosun. 3. seviyeye ulaş, sonra Lanista seni Taşra Oyunları'na yazdırır. Turnuvalar her üç günde bir." % lv
+		else:
+			txt = "Lanista Kallistratos turnuvaları ayarlar. Villanın önünde bulursun. Bugün %s." % ("turnuva günü" if Game.is_tournament_day() else "oyun yok, ama gösteri dövüşleri olabilir")
+		hud.dialog("Doktore", txt, [])])
+	opts.append(["Kasabaya çıkabilir miyim?", func():
+		if int(p["level"]) >= 3:
+			hud.dialog("Doktore", "Agora'ya git, ama gece olmadan dön. Kaçmaya kalkarsan seni kendi ellerimle çarmıha gererim.", [])
+		else:
+			hud.dialog("Doktore", "Sen daha okulun kapısından çıkacak adam değilsin. Önce 3. seviyeye ulaş.", [])])
+	opts.append(["Hiçbir şey, Doktore.", Callable()])
+	hud.dialog("Doktore", greet, opts)
+
+func _talk_comrade(_by: Node, f: Comrade) -> void:
+	if f.state != "idle":
+		Game.toast("%s şu an meşgul." % f.display_name, Color(0.8, 0.8, 0.8))
+		return
+	f.face(player.global_position)
+	var line: String = Lines.COMRADE_LINES[randi() % Lines.COMRADE_LINES.size()]
+	hud.dialog("%s (%s, Sv.%d)" % [f.display_name, f.origin_text, f.level], line, [
+		["İdman dövüşü yapalım mı?", func():
+			if float(Game.p["hp"]) < Game.max_hp() * 0.3:
+				hud.dialog(f.display_name, "Bu hâlinle mi? Önce hekime görün, kardeşim.", [])
+			else:
+				hud.dialog(f.display_name, Lines.COMRADE_SPAR_OFFER, [["Başlayalım!", func(): _start_spar(f)], ["Sonra.", Callable()]])],
+		["Başka ne var ne yok?", func(): _talk_comrade(null, f)],
+		["Görüşürüz.", Callable()],
+	])
+
+func _start_spar(f: Comrade) -> void:
+	request("spar", [f.net_name])
+	hud.big_message("İDMAN DÖVÜŞÜ", "%s ile. Canı biten pes eder." % f.display_name, 2.5)
+	Sfx.play("horn_short", -4.0)
+
+func on_request(peer: int, kind: String, args: Array) -> void:
+	match kind:
+		"spar":
+			var f: Comrade = npcs.get(args[0])
+			var c := combatant_for(peer)
+			if f and c and f.state == "idle":
+				if f.partner and f.partner.opponent == f:
+					f.partner.disengage()
+				f.vs_player = true
+				f.engage(c, false)
+		"spar_lost":
+			var f2: Comrade = npcs.get(args[0])
+			if f2:
+				f2.disengage()
+				f2.say(Lines.COMRADE_WIN[randi() % Lines.COMRADE_WIN.size()], 3.5)
+
+func on_event(kind: String, args: Array) -> void:
+	match kind:
+		"sleep":
+			_do_sleep()
+		"rollcall":
+			_check_rollcall()
+		"spar_won":
+			_spar_won(args[0])
+
+func _on_fighter_defeated(f: Fighter) -> void:
+	# ev sahibinde çalışır
+	if not (f is Comrade) or not (f as Comrade).vs_player:
+		return
+	var opp := f.opponent
+	f.opponent = null
+	if opp == player:
+		_spar_won(f.display_name)
+	elif opp is RemotePlayer:
+		send_event((opp as RemotePlayer).peer_id, "spar_won", [f.display_name])
+
+func _spar_won(fname: String) -> void:
+	Game.p["spar_wins"] = int(Game.p["spar_wins"]) + 1
+	Game.task_progress("spar")
+	Game.add_xp(22 + int(Game.p["level"]) * 3, "İdman zaferi: " + fname)
+	Game.train_stat("tec", 1.0)
+	hud.big_message("ZAFER", "%s pes etti!" % fname, 2.5)
+	Sfx.play("cheer_small", -4.0)
+	if doctore and player and doctore.global_position.distance_to(player.global_position) < 20.0:
+		Game.say("Doktore", Lines.DOCTORE_PRAISE[randi() % Lines.DOCTORE_PRAISE.size()], 4.0)
+		Game.add_trust(1)
+
+func on_player_yield(_p: Player, by: String) -> void:
+	hud.big_message("PES ETTİN", "%s seni yendi. Yenilgi de öğretir." % by, 2.5)
+	Game.add_xp(8, "İdman tecrübesi")
+	Game.p["hp"] = maxf(float(Game.p["hp"]), Game.max_hp() * 0.25)
+	for c in comrades:
+		if c.display_name == by:
+			request("spar_lost", [c.net_name])
+			break
+
+func rollcall_count() -> void:
+	broadcast_event("rollcall")
+
+func _check_rollcall() -> void:
+	if player == null:
+		return
+	var pp := player.global_position
+	if pp.x > -11 and pp.x < 11 and pp.z > -11.5 and pp.z < -2.5:
+		Game.add_trust(2)
+		Game.add_xp(5, "İçtima")
+		Game.toast("İçtimada hazır bulundun.", Color(0.6, 1, 0.6))
+	else:
+		Game.add_trust(-5)
+		Game.say("Doktore", Lines.DOCTORE_SCOLD[3], 5.0)
+	Game.rollcall_done_today = true
+
+func _talk_lanista(_by: Node) -> void:
+	lanista.face(player.global_position)
+	var p: Dictionary = Game.p
+	var lv := int(p["level"])
+	var opts: Array = []
+	var h := Game.hour()
+	if Game.is_tournament_day():
+		for tr in DB.TOURNAMENTS:
+			var t: Dictionary = tr
+			var label := "%s (Sv.%d) — ödül %d den." % [t["tr"], int(t["lv"]), int(t["reward"])]
+			if lv >= int(t["lv"]):
+				opts.append([label, func(): _go_arena("tournament", t["id"])])
+	if lv >= 2 and h >= 9.0 and h < 18.0 and int(p.get("exhibition_day", -1)) != int(p["day"]):
+		opts.append(["Gösteri dövüşü (tek maç, küçük ödül)", func(): _go_arena("exhibition", "")])
+	opts.append(["Sadece selam vermek istedim.", Callable()])
+	var line: String = Lines.LANISTA_LINES[randi() % Lines.LANISTA_LINES.size()]
+	if not Game.is_tournament_day():
+		var next := 3 - int(p["day"]) % 3
+		line += "\nBir sonraki oyunlar %d gün sonra." % next
+	if lv < 2:
+		line += "\n(Gösteri dövüşleri için seviye 2, turnuvalar için seviye 3 gerekir.)"
+	hud.dialog("Lanista Kallistratos", line, opts)
+
+func _go_arena(mode: String, id: String) -> void:
+	if mode == "exhibition":
+		Game.p["exhibition_day"] = int(Game.p["day"])
+	Game.save_game()
+	Net.travel("res://scenes/arena.tscn", "%s:%s" % [mode, id])
+
+func _talk_cook(_by: Node) -> void:
+	hud.shop("Aşçı Phoebus", Lines.COOK_LINES[1], ["bread", "figs", "wine"])
+
+func _talk_medicus(_by: Node) -> void:
+	var p: Dictionary = Game.p
+	var hurt := float(p["hp"]) < Game.max_hp() - 1.0
+	var opts: Array = []
+	if hurt:
+		var cost := 0 if float(p["hp"]) < Game.max_hp() * 0.35 else 8
+		opts.append(["Yaralarımı sar (%s)" % ("ücretsiz" if cost == 0 else "%d den." % cost), func():
+			if int(p["denarii"]) < cost:
+				hud.dialog("Hekim Asklepiades", "Asklepios bedava çalışmaz. Paran yok.", [])
+				return
+			Game.add_money(-cost)
+			player.start_activity("Hekim yaralarını sarıyor", 4.0, 0.0, func():
+				Game.change_need("hp", Game.max_hp())
+				Sfx.play("bandage")
+				Game.toast("Yaraların sarıldı. Can doldu.", Color(0.6, 1, 0.6)))])
+	opts.append(["İlaç satın al", func(): hud.shop("Hekim Asklepiades", Lines.MERCHANT_GREET["healer"], DB.SHOP_HEALER)])
+	opts.append(["Teşekkürler.", Callable()])
+	hud.dialog("Hekim Asklepiades", Lines.MEDICUS_LINES[randi() % Lines.MEDICUS_LINES.size()], opts)
+
+func _talk_armorer(_by: Node) -> void:
+	hud.dialog("Silahtar Gaius", "Okulun silahları bende emanet. Kendi teçhizatını kuşanmak istersen söyle. Yeni silah zırh için Agora'daki demircilere git; ben sadece talim teçhizatı satarım.", [
+		["Teçhizatımı değiştir", func(): hud.open_character()],
+		["Talim teçhizatı satın al", func(): hud.shop("Silahtar Gaius", "Basit ama sağlam.", ["gladius", "parma", "leather", "padded"])],
+		["Sonra.", Callable()],
+	])
+
+func _talk_guard(_by: Node) -> void:
+	if int(Game.p["level"]) < 3:
+		hud.dialog("Nöbetçi", Lines.GUARD_BLOCK, [])
+		return
+	var h := Game.hour()
+	if h >= 21.0 or h < 5.0:
+		hud.dialog("Nöbetçi", "Gece kapılar kapalı. Sabahı bekle.", [])
+		return
+	hud.dialog("Nöbetçi", Lines.GUARD_PASS, [
+		["Efes Agorası'na git", func():
+			Game.save_game()
+			Net.travel("res://scenes/town.tscn", "from_ludus")],
+		["Kal.", Callable()],
+	])

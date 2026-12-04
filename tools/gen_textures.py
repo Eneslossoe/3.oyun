@@ -65,7 +65,7 @@ def blocks(n, rows, cols, mortar=0.035, jitter=0.25, seed=1):
 
 # --- Kum (arena ve avlu) ---
 v = fnoise(N, 1.6, 1) * 0.6 + fnoise(N, 0.6, 2) * 0.4
-sand = colorize(v, (176, 146, 102), (222, 196, 150))
+sand = colorize(v, (150, 126, 92), (196, 172, 134))
 sand += (rng.random((N, N, 1)) - 0.5) * 22
 save("sand.png", sand)
 save("sand_n.png", normal_from_height(fnoise(N, 1.0, 3), 1.5))

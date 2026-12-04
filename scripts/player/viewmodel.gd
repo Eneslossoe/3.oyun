@@ -103,6 +103,20 @@ func refresh_gear() -> void:
 	shield_holder.add_child(Gear.shield(Game.p.get("shield", "wicker"), true))
 	for m in find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# birinci şahıs modelleri gölgeden etkilenmesin ve okunaklı kalsın
+	for m in find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		for si in mi.get_surface_override_material_count():
+			var src := mi.get_active_material(si)
+			if src is StandardMaterial3D:
+				var d: StandardMaterial3D = src.duplicate()
+				d.disable_receive_shadows = true
+				d.emission_enabled = true
+				d.emission = d.albedo_color * 0.12
+				if si == 0 and mi.material_override:
+					mi.material_override = d
+				else:
+					mi.set_surface_override_material(si, d)
 
 func _process(delta: float) -> void:
 	_sway = _sway.lerp(Vector2.ZERO, minf(1.0, delta * 6.0))
