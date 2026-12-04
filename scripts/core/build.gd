@@ -35,6 +35,7 @@ static func mat(name: String, uv: float = 0.25, tint: Color = Color.WHITE, rough
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE * uv
+	m.metallic_specular = 0.2
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var n := tex(name + "_n")
 	if n and Game.quality() >= 1:
@@ -52,6 +53,7 @@ static func color_mat(c: Color, rough: float = 0.8, metal: float = 0.0) -> Stand
 	m.albedo_color = c
 	m.roughness = rough
 	m.metallic = metal
+	m.metallic_specular = 0.3
 	_mats[key] = m
 	return m
 
@@ -317,10 +319,13 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	sky.sky_material = psm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.72, 0.68, 0.62)
+	env.ambient_light_energy = 0.55
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.95
+	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.82, 0.76, 0.66)
 	env.fog_density = 0.0035
@@ -333,7 +338,7 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = sun_dir
 	sun.light_color = Color(1.0, 0.93, 0.8).lerp(Color.WHITE, 1.0 - warm)
-	sun.light_energy = 1.25
+	sun.light_energy = 0.9
 	sun.shadow_enabled = Game.quality() >= 1
 	sun.directional_shadow_max_distance = 60.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Game.quality() == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

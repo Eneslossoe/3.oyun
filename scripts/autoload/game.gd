@@ -425,4 +425,4 @@ func toast(text: String, c: Color = Color.WHITE) -> void:
 	notify.emit(text, c)
 
 func is_mobile() -> bool:
-	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")

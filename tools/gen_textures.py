@@ -97,12 +97,12 @@ save("marble_floor.png", floor)
 save("marble_floor_n.png", normal_from_height(mask * 0.5, 2.0))
 
 # --- Beyaz mermer (sütun/heykel kaidesi) ---
-mar = colorize(fnoise(N, 1.0, 10), (220, 214, 204), (246, 242, 236)) * veins[..., None]
+mar = colorize(fnoise(N, 1.0, 10), (200, 194, 184), (232, 228, 220)) * veins[..., None]
 save("marble.png", mar)
 
 # --- Kireç sıva (beyaz badanalı) ---
 v = fnoise(N, 1.3, 11)
-pl = colorize(v, (214, 204, 186), (240, 234, 222))
+pl = colorize(v, (190, 180, 162), (220, 212, 198))
 stains = fnoise(N, 2.5, 12)
 pl *= (0.92 + 0.08 * stains)[..., None]
 save("plaster.png", pl)

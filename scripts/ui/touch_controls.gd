@@ -1,0 +1,181 @@
+class_name TouchControls
+extends Control
+## Mobil dokunmatik kontroller: sol sanal joystick, sağda bakış alanı ve eylem düğmeleri.
+## Düğmeler Input eylemlerini tetikler, böylece oyuncu kodu klavye/fare ile aynı yolu kullanır.
+
+var hud: Hud
+var move := Vector2.ZERO # x: sağ, y: ileri(-)/geri(+)
+var look_delta := Vector2.ZERO
+var sprint_on := false
+
+var _joy_center := Vector2.ZERO
+var _joy_index := -1
+var _joy_radius := 90.0
+var _look_index := -1
+var _look_last := Vector2.ZERO
+var _btn_touch := {} # touch index -> button id
+var _buttons := [] # {id, action, icon, pos(anchor offset from bottom-right), r, node}
+var _joy_base: TextureRect
+var _joy_knob: TextureRect
+var _interact_visible := false
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_joy_base = TextureRect.new()
+	_joy_base.texture = UIK.icon("joy_base")
+	_joy_base.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_joy_base.size = Vector2(200, 200)
+	_joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_joy_base.modulate.a = 0.55
+	add_child(_joy_base)
+	_joy_knob = TextureRect.new()
+	_joy_knob.texture = UIK.icon("joy_knob")
+	_joy_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_joy_knob.size = Vector2(90, 90)
+	_joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_joy_knob.modulate = Color(0.95, 0.8, 0.55, 0.7)
+	add_child(_joy_knob)
+	# (id, eylem, ikon, sağ-alt köşeden uzaklık, yarıçap)
+	_add_button("attack", "attack", "attack", Vector2(150, 150), 82)
+	_add_button("block", "block", "block", Vector2(330, 120), 62)
+	_add_button("dodge", "dodge", "dodge", Vector2(120, 330), 56)
+	_add_button("jump", "jump", "jump", Vector2(270, 290), 52)
+	_add_button("sprint", "sprint", "sprint", Vector2(430, 260), 46)
+	_add_button("interact", "interact", "interact", Vector2(470, 120), 64)
+	_place_joy_home()
+	resized.connect(_layout)
+	_layout()
+	set_interact_visible(false)
+
+func _add_button(id: String, action: String, icon_name: String, off: Vector2, r: float) -> void:
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size = Vector2(r, r) * 2.0
+	var bg := TextureRect.new()
+	bg.texture = UIK.icon("btn_round")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.size = holder.size
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(bg)
+	var ic := TextureRect.new()
+	ic.texture = UIK.icon(icon_name)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.size = holder.size * 0.55
+	ic.position = holder.size * 0.225
+	ic.modulate = Color(1, 0.92, 0.75, 0.95)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(ic)
+	holder.pivot_offset = holder.size * 0.5
+	add_child(holder)
+	_buttons.append({"id": id, "action": action, "off": off, "r": r, "node": holder})
+
+func _layout() -> void:
+	var sz := get_viewport_rect().size
+	for b in _buttons:
+		var n: Control = b["node"]
+		n.position = Vector2(sz.x - b["off"].x - b["r"], sz.y - b["off"].y - b["r"])
+	if _joy_index < 0:
+		_place_joy_home()
+
+func _place_joy_home() -> void:
+	var sz := get_viewport_rect().size
+	_joy_center = Vector2(170, sz.y - 170)
+	_update_joy_visual(Vector2.ZERO)
+
+func _update_joy_visual(v: Vector2) -> void:
+	_joy_base.position = _joy_center - _joy_base.size * 0.5
+	_joy_knob.position = _joy_center + v * _joy_radius - _joy_knob.size * 0.5
+
+func set_interact_visible(v: bool) -> void:
+	_interact_visible = v
+	for b in _buttons:
+		if b["id"] == "interact":
+			(b["node"] as Control).visible = v
+
+func _button_at(pos: Vector2) -> Dictionary:
+	for b in _buttons:
+		var n: Control = b["node"]
+		if not n.visible:
+			continue
+		var c := n.position + n.size * 0.5
+		if pos.distance_to(c) <= float(b["r"]) * 1.15:
+			return b
+	return {}
+
+func _input(event: InputEvent) -> void:
+	if not visible or (hud and hud.is_ui_open()):
+		return
+	var sz := get_viewport_rect().size
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.pressed:
+			var b := _button_at(t.position)
+			if not b.is_empty():
+				_btn_touch[t.index] = b
+				_press(b, true)
+				get_viewport().set_input_as_handled()
+			elif t.position.x < sz.x * 0.42 and t.position.y > sz.y * 0.3 and _joy_index < 0:
+				_joy_index = t.index
+				_joy_center = t.position
+				_update_joy_visual(Vector2.ZERO)
+				_joy_base.modulate.a = 0.85
+				get_viewport().set_input_as_handled()
+			elif t.position.x >= sz.x * 0.3 and _look_index < 0 and t.position.y > 90:
+				_look_index = t.index
+				_look_last = t.position
+				get_viewport().set_input_as_handled()
+		else:
+			if _btn_touch.has(t.index):
+				_press(_btn_touch[t.index], false)
+				_btn_touch.erase(t.index)
+			if t.index == _joy_index:
+				_joy_index = -1
+				move = Vector2.ZERO
+				_joy_base.modulate.a = 0.55
+				_place_joy_home()
+			if t.index == _look_index:
+				_look_index = -1
+	elif event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		if d.index == _joy_index:
+			var v := (d.position - _joy_center) / _joy_radius
+			if v.length() > 1.0:
+				# taban parmağı takip eder (yüzen joystick)
+				_joy_center += (d.position - _joy_center).normalized() * (v.length() - 1.0) * _joy_radius
+				v = v.normalized()
+			move = v
+			_update_joy_visual(v)
+			get_viewport().set_input_as_handled()
+		elif d.index == _look_index:
+			look_delta += d.position - _look_last
+			_look_last = d.position
+			get_viewport().set_input_as_handled()
+
+func _press(b: Dictionary, down: bool) -> void:
+	var n: Control = b["node"]
+	n.scale = Vector2(0.9, 0.9) if down else Vector2.ONE
+	var action: String = b["action"]
+	if action == "sprint":
+		if down:
+			sprint_on = not sprint_on
+			n.modulate = Color(1, 0.8, 0.4) if sprint_on else Color.WHITE
+		return
+	if down:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+
+func consume_look() -> Vector2:
+	var d := look_delta
+	look_delta = Vector2.ZERO
+	return d
+
+func release_all() -> void:
+	for idx in _btn_touch:
+		_press(_btn_touch[idx], false)
+	_btn_touch.clear()
+	_joy_index = -1
+	_look_index = -1
+	move = Vector2.ZERO
+	_place_joy_home()
