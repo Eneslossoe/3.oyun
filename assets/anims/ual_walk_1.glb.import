@@ -1,0 +1,19 @@
+[remap]
+
+importer="animation_library"
+importer_version=1
+type="AnimationLibrary"
+
+[deps]
+
+source_file="res://assets/anims/ual_walk_1.glb"
+
+[params]
+
+_subresources={
+"nodes": {
+"PATH:Armature/Skeleton3D": {
+"retarget/bone_map": Resource("res://assets/retarget/bonemap_ual.tres")
+}
+}
+}

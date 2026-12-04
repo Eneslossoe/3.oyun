@@ -1,0 +1,341 @@
+class_name B
+## Prosedürel sahne inşa yardımcıları: malzemeler, kutular, Meshy objeleri, ışık, ateş.
+
+const PROPS := {
+	# id: [ölçü tipi, değer, çarpışma]
+	"gladius": ["max", 0.72, "none"], "scutum": ["h", 1.05, "none"], "palus": ["h", 1.95, "trunk"],
+	"stall": ["max", 3.4, "box"], "amphorae": ["max", 1.3, "box"], "horse": ["max", 2.4, "box"],
+	"mill": ["h", 1.9, "box"], "temple": ["max", 18.0, "box"], "house": ["max", 9.5, "box"],
+	"barracks": ["max", 26.0, "box"], "weaponrack": ["max", 2.2, "box"], "table": ["max", 3.2, "box"],
+	"latrine": ["max", 4.2, "box"], "brazier": ["max", 0.95, "box"], "statue": ["h", 3.4, "box"],
+	"cypress": ["h", 8.5, "trunk"], "olive": ["h", 5.0, "trunk"], "bed": ["max", 2.0, "box"],
+	"well": ["max", 1.9, "box"], "crates": ["max", 2.1, "box"], "crowd_male": ["h", 1.35, "none"],
+	"crowd_female": ["h", 1.3, "none"], "armorstand": ["h", 1.95, "box"], "cauldron": ["h", 1.5, "box"],
+}
+
+static var _mats := {}
+static var _scenes := {}
+static var _aabbs := {}
+
+static func tex(name: String) -> Texture2D:
+	var p := "res://assets/textures/%s.png" % name
+	if ResourceLoader.exists(p):
+		return load(p)
+	return null
+
+## Dünya-hizalı (triplanar) dokulu malzeme: kutular arasında doku kesintisiz akar.
+static func mat(name: String, uv: float = 0.25, tint: Color = Color.WHITE, rough: float = 0.92) -> StandardMaterial3D:
+	var key := "%s|%s|%s" % [name, uv, tint]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = tex(name)
+	m.albedo_color = tint
+	m.roughness = rough
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE * uv
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var n := tex(name + "_n")
+	if n and Game.quality() >= 1:
+		m.normal_enabled = true
+		m.normal_texture = n
+		m.normal_scale = 0.7
+	_mats[key] = m
+	return m
+
+static func color_mat(c: Color, rough: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
+	var key := "c|%s|%s|%s" % [c, rough, metal]
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	_mats[key] = m
+	return m
+
+static func box(parent: Node, size: Vector3, pos: Vector3, m: Material, collide: bool = true, rot_y: float = 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation.y = rot_y
+	parent.add_child(mi)
+	if collide:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = size
+		cs.shape = sh
+		sb.add_child(cs)
+		mi.add_child(sb)
+	return mi
+
+static func cyl(parent: Node, r: float, h: float, pos: Vector3, m: Material, collide: bool = true, sides: int = 12, r_top: float = -1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r if r_top < 0 else r_top
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = sides
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = m
+	mi.position = pos
+	parent.add_child(mi)
+	if collide:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := CylinderShape3D.new()
+		sh.radius = r
+		sh.height = h
+		cs.shape = sh
+		sb.add_child(cs)
+		mi.add_child(sb)
+	return mi
+
+## Sütun: kaide + gövde + başlık
+static func column(parent: Node, pos: Vector3, h: float = 5.0, r: float = 0.35) -> void:
+	var mm := mat("marble", 0.5)
+	cyl(parent, r * 1.35, 0.3, pos + Vector3(0, 0.15, 0), mm, false, 10)
+	cyl(parent, r, h - 0.6, pos + Vector3(0, h * 0.5, 0), mm, true, 12, r * 0.88)
+	box(parent, Vector3(r * 3.0, 0.3, r * 3.0), pos + Vector3(0, h - 0.15, 0), mm, false)
+
+static func ground(parent: Node, size: float, m: Material, y: float = 0.0) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(size, size)
+	pm.subdivide_depth = 0
+	pm.subdivide_width = 0
+	mi.mesh = pm
+	mi.material_override = m
+	mi.position.y = y
+	parent.add_child(mi)
+	var sb := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := WorldBoundaryShape3D.new()
+	cs.shape = sh
+	sb.add_child(cs)
+	sb.position.y = y
+	parent.add_child(sb)
+
+## Meshy objesi yerleştir (boyut normalize, tabanı y=0, isteğe bağlı çarpışma)
+static func prop(parent: Node, id: String, pos: Vector3, rot_y: float = 0.0, scale_mul: float = 1.0, collide_override: String = "") -> Node3D:
+	var root := Node3D.new()
+	root.name = id.capitalize().replace(" ", "")
+	root.position = pos
+	root.rotation.y = rot_y
+	parent.add_child(root)
+	var path := "res://assets/models/props/%s.glb" % id
+	if not _scenes.has(path):
+		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps: PackedScene = _scenes[path]
+	var spec: Array = PROPS.get(id, ["max", 1.0, "box"])
+	if ps == null:
+		box(root, Vector3.ONE * float(spec[1]) * 0.5, Vector3(0, float(spec[1]) * 0.25, 0), color_mat(Color(0.6, 0.5, 0.4)), true)
+		return root
+	var inst: Node3D = ps.instantiate()
+	root.add_child(inst)
+	var aabb := _aabb_of(path, inst)
+	var s := 1.0
+	match spec[0]:
+		"h":
+			s = float(spec[1]) / maxf(aabb.size.y, 0.001)
+		_:
+			s = float(spec[1]) / maxf(maxf(aabb.size.x, aabb.size.z), maxf(aabb.size.y, 0.001))
+	s *= scale_mul
+	inst.scale = Vector3.ONE * s
+	var c := aabb.get_center()
+	inst.position = Vector3(-c.x * s, -aabb.position.y * s, -c.z * s)
+	var col: String = collide_override if collide_override != "" else String(spec[2])
+	if col != "none":
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sz := aabb.size * s
+		if col == "trunk":
+			var cy := CylinderShape3D.new()
+			cy.radius = maxf(0.12, minf(sz.x, sz.z) * 0.12)
+			cy.height = sz.y
+			cs.shape = cy
+		else:
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(sz.x * 0.92, sz.y, sz.z * 0.92)
+			cs.shape = bx
+		cs.position.y = sz.y * 0.5
+		sb.add_child(cs)
+		root.add_child(sb)
+	root.set_meta("size", aabb.size * s)
+	return root
+
+static func _aabb_of(path: String, inst: Node3D) -> AABB:
+	if _aabbs.has(path):
+		return _aabbs[path]
+	var res := AABB()
+	var first := true
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		var b: AABB = mi.transform * mi.get_aabb()
+		# ara düğüm dönüşümleri
+		var p := mi.get_parent()
+		while p != null and p != inst:
+			if p is Node3D:
+				b = (p as Node3D).transform * b
+			p = p.get_parent()
+		if first:
+			res = b
+			first = false
+		else:
+			res = res.merge(b)
+	_aabbs[path] = res
+	return res
+
+## Sadece görsel (çarpışmasız, ölçekli) Meshy objesi: silah/kalkan için
+static func prop_visual(id: String, size_mul: float = 1.0) -> Node3D:
+	var holder := Node3D.new()
+	var path := "res://assets/models/props/%s.glb" % id
+	if not _scenes.has(path):
+		_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps: PackedScene = _scenes[path]
+	if ps == null:
+		return holder
+	var inst: Node3D = ps.instantiate()
+	holder.add_child(inst)
+	var aabb := _aabb_of(path, inst)
+	var spec: Array = PROPS.get(id, ["max", 1.0])
+	var s := float(spec[1]) * size_mul / maxf(maxf(aabb.size.x, aabb.size.y), aabb.size.z)
+	if spec[0] == "h":
+		s = float(spec[1]) * size_mul / maxf(aabb.size.y, 0.001)
+	inst.scale = Vector3.ONE * s
+	inst.position = -aabb.get_center() * s
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return holder
+
+static func tint_tree(n: Node, c: Color) -> void:
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		var src := mi.get_active_material(0)
+		if src is StandardMaterial3D:
+			var m2: StandardMaterial3D = src.duplicate()
+			m2.albedo_color = c
+			mi.material_override = m2
+
+static func omni(parent: Node, pos: Vector3, c: Color, energy: float = 1.5, rng: float = 8.0) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = c
+	l.light_energy = energy
+	l.omni_range = rng
+	l.shadow_enabled = false
+	parent.add_child(l)
+	return l
+
+## Ateş parçacıkları (meşale/mangal)
+static func fire(parent: Node, pos: Vector3, size: float = 1.0) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	parent.add_child(root)
+	var p := CPUParticles3D.new()
+	p.amount = 18 if Game.quality() > 0 else 10
+	p.lifetime = 0.7
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.12 * size
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3(0, 1.6, 0)
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.8
+	p.scale_amount_min = 0.25 * size
+	p.scale_amount_max = 0.5 * size
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.6))
+	curve.add_point(Vector2(0.3, 1.0))
+	curve.add_point(Vector2(1, 0.0))
+	p.scale_amount_curve = curve
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.85, 0.3, 1))
+	grad.set_color(1, Color(0.9, 0.2, 0.05, 0))
+	grad.add_point(0.4, Color(1.0, 0.45, 0.1, 0.9))
+	p.color_ramp = grad
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.5, 0.5)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	fm.vertex_color_use_as_albedo = true
+	fm.albedo_texture = _soft_dot()
+	qm.material = fm
+	p.mesh = qm
+	root.add_child(p)
+	var l := omni(root, Vector3(0, 0.4, 0), Color(1.0, 0.6, 0.3), 1.6 * size, 7.0 * size)
+	l.set_meta("flicker", true)
+	l.add_to_group("flicker")
+	return root
+
+static var _dot: Texture2D
+static func _soft_dot() -> Texture2D:
+	if _dot:
+		return _dot
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var d := Vector2(x - 15.5, y - 15.5).length() / 15.5
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, a * a))
+	_dot = ImageTexture.create_from_image(img)
+	return _dot
+
+static func label3d(parent: Node, text: String, pos: Vector3, size: int = 48, c: Color = Color(1, 0.9, 0.6)) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.position = pos
+	l.font_size = size
+	l.pixel_size = 0.006
+	l.modulate = c
+	l.outline_size = 10
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = false
+	parent.add_child(l)
+	return l
+
+## Gökyüzü + güneş + ortam
+static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), warm: float = 1.0) -> Dictionary:
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	var sky := Sky.new()
+	var psm := ProceduralSkyMaterial.new()
+	psm.sky_top_color = Color(0.22, 0.45, 0.78)
+	psm.sky_horizon_color = Color(0.78, 0.78, 0.72)
+	psm.ground_horizon_color = Color(0.7, 0.62, 0.5)
+	psm.ground_bottom_color = Color(0.35, 0.3, 0.25)
+	psm.sun_angle_max = 30.0
+	sky.sky_material = psm
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.82, 0.76, 0.66)
+	env.fog_density = 0.0035
+	env.fog_sky_affect = 0.15
+	if Game.quality() >= 2:
+		env.glow_enabled = true
+		env.glow_intensity = 0.5
+	we.environment = env
+	parent.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = sun_dir
+	sun.light_color = Color(1.0, 0.93, 0.8).lerp(Color.WHITE, 1.0 - warm)
+	sun.light_energy = 1.25
+	sun.shadow_enabled = Game.quality() >= 1
+	sun.directional_shadow_max_distance = 60.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Game.quality() == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	parent.add_child(sun)
+	return {"env": env, "sun": sun, "sky": psm}

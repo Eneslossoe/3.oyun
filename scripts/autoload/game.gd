@@ -1,0 +1,428 @@
+extends Node
+## Oyun durumu: oyuncu profili, ihtiyaçlar, zaman, görevler, kayıt, sahne geçişleri.
+
+signal stats_changed
+signal notify(text: String, color: Color)
+signal subtitle(speaker: String, text: String, time: float)
+signal level_up(new_level: int)
+signal day_started(day: int)
+signal phase_changed(phase: String)
+
+const SAVE_PATH := "user://ludus_save.json"
+const SETTINGS_PATH := "user://ludus_settings.json"
+const GAME_MINUTES_PER_SEC := 2.0 # 1 oyun günü = 12 gerçek dakika
+
+var p: Dictionary = {} # oyuncu profili
+var settings := {"sens": 1.0, "quality": 1, "music": 0.7, "sfx": 0.9, "invert_y": false}
+var time_min := 6.0 * 60.0 # günün dakikası
+var paused_time := false
+var current_phase := ""
+var in_arena := false
+var tournament: Dictionary = {}
+var tournament_round := 0
+var rollcall_done_today := false
+var last_scene := ""
+var spawn_tag := "" # sahneye girince hangi noktada doğulacak
+
+var _fade: ColorRect
+var _fade_layer: CanvasLayer
+var _need_timer := 0.0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_input()
+	_load_settings()
+	_fade_layer = CanvasLayer.new()
+	_fade_layer.layer = 100
+	add_child(_fade_layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_layer.add_child(_fade)
+	new_profile("Gladyatör", "trak")
+
+# ---------------------------------------------------------------- girdi
+func _setup_input() -> void:
+	var keys := {
+		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
+		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"jump": [KEY_SPACE], "sprint": [KEY_SHIFT], "dodge": [KEY_Q, KEY_CTRL],
+		"interact": [KEY_E, KEY_F], "pause": [KEY_ESCAPE], "character": [KEY_C, KEY_TAB],
+		"attack_key": [KEY_J], "block_key": [KEY_K],
+	}
+	for a in keys:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+		for k in keys[a]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			InputMap.action_add_event(a, ev)
+	for a in ["attack", "block"]:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+	var lm := InputEventMouseButton.new()
+	lm.button_index = MOUSE_BUTTON_LEFT
+	InputMap.action_add_event("attack", lm)
+	var rm := InputEventMouseButton.new()
+	rm.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("block", rm)
+
+# ---------------------------------------------------------------- profil
+func new_profile(pname: String, origin: String) -> void:
+	var o: Dictionary = DB.ORIGINS.get(origin, DB.ORIGINS["trak"])
+	p = {
+		"name": pname, "origin": origin, "level": 1, "xp": 0, "points": 0,
+		"str": 3 + int(o["str"]), "agi": 3 + int(o["agi"]), "end": 3 + int(o["end"]), "tec": 3 + int(o["tec"]),
+		"stat_xp": {"str": 0.0, "agi": 0.0, "end": 0.0, "tec": 0.0},
+		"hp": 100.0, "stamina": 100.0, "energy": 100.0, "hunger": 85.0, "bladder": 10.0,
+		"denarii": 15, "fame": 0, "trust": 10, "day": 1,
+		"inventory": {"bread": 1},
+		"owned": ["rudis", "wicker", "rags"],
+		"weapon": "rudis", "shield": "wicker", "armor": "rags",
+		"tasks": [], "wins": 0, "losses": 0, "spar_wins": 0,
+		"tournaments_won": [], "freed": false, "intro_seen": false,
+	}
+	p["hp"] = max_hp()
+	time_min = 6.0 * 60.0 + 30.0
+	rollcall_done_today = false
+	generate_tasks()
+
+func max_hp() -> float:
+	return 80.0 + float(p.get("end", 3)) * 10.0 + float(p.get("level", 1)) * 4.0
+
+func max_stamina() -> float:
+	var base := 70.0 + float(p.get("end", 3)) * 5.0 + float(p.get("agi", 3)) * 3.0
+	var e: float = p.get("energy", 100.0)
+	if e < 30.0:
+		base *= 0.6 + e / 75.0
+	return base
+
+func weapon() -> Dictionary:
+	return DB.item(p.get("weapon", "rudis"))
+
+func shield() -> Dictionary:
+	return DB.item(p.get("shield", "wicker"))
+
+func armor_value() -> float:
+	return float(DB.item(p.get("armor", "rags")).get("armor", 0))
+
+func attack_damage(heavy: bool) -> float:
+	var w := weapon()
+	var d: float = float(w.get("dmg", 8)) * (1.0 + float(p["str"]) * 0.07)
+	if heavy:
+		d *= 1.8
+	return d * randf_range(0.9, 1.1)
+
+func attack_speed() -> float:
+	return float(weapon().get("speed", 1.0)) * (0.85 + float(p["agi"]) * 0.03)
+
+func block_factor() -> float:
+	return clampf(float(shield().get("block", 0.4)) + float(p["tec"]) * 0.012, 0.0, 0.95)
+
+func damage_reduction() -> float:
+	var a := armor_value()
+	return a / (a + 60.0)
+
+func rank_name() -> String:
+	return DB.rank_for_level(p["level"])["tr"]
+
+func add_xp(amount: int, why: String = "") -> void:
+	p["xp"] += amount
+	if why != "":
+		notify.emit("+%d TP  %s" % [amount, why], Color(1, 0.85, 0.4))
+	while p["xp"] >= DB.xp_needed(p["level"]):
+		p["xp"] -= DB.xp_needed(p["level"])
+		p["level"] += 1
+		p["points"] += 2
+		p["hp"] = max_hp()
+		level_up.emit(p["level"])
+		notify.emit("SEVİYE %d! Rütbe: %s  (+2 nitelik puanı)" % [p["level"], rank_name()], Color(1, 0.6, 0.2))
+		Sfx.play("level_up")
+	stats_changed.emit()
+
+## Antrenmanla nitelik gelişimi (kullandıkça gelişir)
+func train_stat(stat: String, amount: float) -> void:
+	var sx: Dictionary = p["stat_xp"]
+	sx[stat] = float(sx.get(stat, 0.0)) + amount
+	var need := 20.0 + float(p[stat]) * 8.0
+	if sx[stat] >= need:
+		sx[stat] -= need
+		p[stat] += 1
+		var names := {"str": "Güç", "agi": "Çeviklik", "end": "Dayanıklılık", "tec": "Teknik"}
+		notify.emit("%s arttı: %d" % [names[stat], p[stat]], Color(0.5, 1, 0.5))
+		Sfx.play("stat_up")
+	stats_changed.emit()
+
+func spend_point(stat: String) -> void:
+	if p["points"] > 0:
+		p["points"] -= 1
+		p[stat] += 1
+		stats_changed.emit()
+
+func add_money(n: int) -> void:
+	p["denarii"] = max(0, int(p["denarii"]) + n)
+	if n > 0:
+		notify.emit("+%d denarius" % n, Color(1, 0.9, 0.3))
+		Sfx.play("coin")
+	stats_changed.emit()
+
+func add_trust(n: int) -> void:
+	p["trust"] = clampi(int(p["trust"]) + n, 0, 100)
+	if n != 0:
+		notify.emit(("Doktore'nin güveni +%d" if n > 0 else "Doktore'nin güveni %d") % n, Color(0.6, 0.8, 1) if n > 0 else Color(1, 0.4, 0.4))
+	stats_changed.emit()
+
+func add_fame(n: int) -> void:
+	p["fame"] = int(p["fame"]) + n
+	notify.emit("Şöhret +%d" % n, Color(1, 0.7, 0.9))
+	stats_changed.emit()
+
+func change_need(key: String, delta: float) -> void:
+	var mx := 100.0
+	if key == "hp":
+		mx = max_hp()
+	elif key == "stamina":
+		mx = max_stamina()
+	p[key] = clampf(float(p[key]) + delta, 0.0, mx)
+	stats_changed.emit()
+
+func buy(id: String) -> String:
+	var it := DB.item(id)
+	if it.is_empty():
+		return "Yok"
+	if int(p["level"]) < int(it.get("lv", 1)):
+		return "Seviye %d gerekli" % int(it["lv"])
+	if int(p["denarii"]) < int(it["price"]):
+		return "Yeterli denarius yok"
+	var t: String = it["type"]
+	if t in ["weapon", "shield", "armor"]:
+		if id in p["owned"]:
+			return "Zaten sende var"
+		p["owned"].append(id)
+		p[t] = id
+	else:
+		var inv: Dictionary = p["inventory"]
+		inv[id] = int(inv.get(id, 0)) + 1
+	p["denarii"] = int(p["denarii"]) - int(it["price"])
+	Sfx.play("coin")
+	stats_changed.emit()
+	return "OK"
+
+func equip(id: String) -> void:
+	var it := DB.item(id)
+	if id in p["owned"]:
+		p[it["type"]] = id
+		stats_changed.emit()
+
+func use_item(id: String) -> bool:
+	var inv: Dictionary = p["inventory"]
+	if int(inv.get(id, 0)) <= 0:
+		return false
+	var it := DB.item(id)
+	inv[id] = int(inv[id]) - 1
+	if inv[id] <= 0:
+		inv.erase(id)
+	if it.has("hunger"):
+		change_need("hunger", it["hunger"])
+	if it.has("energy"):
+		change_need("energy", it["energy"])
+	if it.has("heal"):
+		change_need("hp", it["heal"])
+	Sfx.play("eat" if it["type"] == "food" else "drink")
+	notify.emit("%s kullanıldı" % it["tr"], Color(0.8, 1, 0.8))
+	return true
+
+# ---------------------------------------------------------------- görevler
+func generate_tasks() -> void:
+	var keys := DB.TASKS.keys()
+	keys.shuffle()
+	var tasks: Array = []
+	var n := 3 if int(p.get("level", 1)) < 6 else 4
+	for i in range(min(n, keys.size())):
+		var k: String = keys[i]
+		var d: Dictionary = DB.TASKS[k]
+		var goal := randi_range(int(d["min"]), int(d["max"]))
+		tasks.append({"id": k, "goal": goal, "prog": 0, "done": false, "text": d["tr"] % goal})
+	p["tasks"] = tasks
+	stats_changed.emit()
+
+func task_progress(id: String, amount: int = 1) -> void:
+	for t in p.get("tasks", []):
+		if t["id"] == id and not t["done"]:
+			t["prog"] = min(int(t["goal"]), int(t["prog"]) + amount)
+			if t["prog"] >= t["goal"]:
+				t["done"] = true
+				var d: Dictionary = DB.TASKS[id]
+				notify.emit("GÖREV TAMAM: " + t["text"], Color(0.4, 1, 0.6))
+				Sfx.play("task_done")
+				add_xp(int(d["xp"]) + int(p["level"]) * 3)
+				add_trust(3)
+	stats_changed.emit()
+
+func tasks_all_done() -> bool:
+	for t in p.get("tasks", []):
+		if not t["done"]:
+			return false
+	return true
+
+# ---------------------------------------------------------------- zaman
+func hour() -> float:
+	return time_min / 60.0
+
+func time_text() -> String:
+	var h := int(time_min / 60.0) % 24
+	var m := int(time_min) % 60
+	return "%02d:%02d" % [h, m]
+
+func phase() -> String:
+	var h := hour()
+	if h < 5.0 or h >= 22.0:
+		return "night"
+	if h < 7.0:
+		return "dawn"
+	if h < 8.0:
+		return "rollcall"
+	if h < 12.0:
+		return "training"
+	if h < 13.0:
+		return "meal"
+	if h < 18.0:
+		return "work"
+	if h < 19.0:
+		return "supper"
+	return "free"
+
+func phase_text() -> String:
+	return {"night": "Gece - Uyku", "dawn": "Şafak", "rollcall": "İçtima", "training": "İdman", "meal": "Öğle Yemeği", "work": "Çalışma / Serbest", "supper": "Akşam Yemeği", "free": "Serbest Zaman"}[phase()]
+
+func day_name() -> String:
+	return "Gün %d" % int(p.get("day", 1))
+
+func is_tournament_day() -> bool:
+	return int(p.get("day", 1)) % 3 == 0
+
+func _process(delta: float) -> void:
+	if get_tree().paused or paused_time or p.is_empty():
+		return
+	var scene := get_tree().current_scene
+	if scene == null or not scene.has_meta("gameplay"):
+		return
+	time_min += delta * GAME_MINUTES_PER_SEC
+	if time_min >= 1440.0:
+		time_min -= 1440.0
+	var ph := phase()
+	if ph != current_phase:
+		current_phase = ph
+		phase_changed.emit(ph)
+	_need_timer += delta
+	if _need_timer >= 1.0:
+		_need_timer = 0.0
+		var gm := GAME_MINUTES_PER_SEC # oyun dakikası / saniye
+		p["hunger"] = clampf(p["hunger"] - gm * 0.12, 0, 100) # ~14 saatte biter
+		p["bladder"] = clampf(p["bladder"] + gm * 0.11, 0, 100)
+		p["energy"] = clampf(p["energy"] - gm * 0.06, 0, 100)
+		if p["hunger"] <= 0.0:
+			p["hp"] = maxf(1.0, p["hp"] - 1.0)
+		if p["bladder"] >= 100.0:
+			p["bladder"] = 20.0
+			notify.emit("Kendini tutamadın... Herkes sana gülüyor. (Güven -5)", Color(1, 0.5, 0.3))
+			add_trust(-5)
+		stats_changed.emit()
+
+func sleep_until_morning() -> void:
+	var slept_hours := fmod(24.0 + 6.0 - hour(), 24.0)
+	if slept_hours < 1.0:
+		slept_hours = 8.0
+	p["day"] = int(p["day"]) + 1
+	time_min = 6.0 * 60.0
+	p["energy"] = clampf(float(p["energy"]) + slept_hours * 12.0, 0, 100)
+	p["hp"] = minf(max_hp(), float(p["hp"]) + slept_hours * 6.0)
+	p["hunger"] = maxf(10.0, float(p["hunger"]) - 20.0)
+	p["bladder"] = minf(90.0, float(p["bladder"]) + 30.0)
+	if not tasks_all_done():
+		add_trust(-3)
+	rollcall_done_today = false
+	generate_tasks()
+	day_started.emit(p["day"])
+	save_game()
+	stats_changed.emit()
+
+# ---------------------------------------------------------------- kayıt
+func save_game() -> void:
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"p": p, "time": time_min, "rollcall": rollcall_done_today}))
+		notify.emit("Oyun kaydedildi", Color(0.7, 0.7, 0.7))
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return false
+	var defaults := p.duplicate(true)
+	p = d["p"]
+	for k in defaults:
+		if not p.has(k):
+			p[k] = defaults[k]
+	for k in ["level", "xp", "points", "str", "agi", "end", "tec", "denarii", "fame", "trust", "day", "wins", "losses", "spar_wins"]:
+		p[k] = int(p[k])
+	time_min = float(d.get("time", 400.0))
+	rollcall_done_today = bool(d.get("rollcall", false))
+	stats_changed.emit()
+	return true
+
+func save_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings))
+	apply_settings()
+
+func _load_settings() -> void:
+	if FileAccess.file_exists(SETTINGS_PATH):
+		var d = JSON.parse_string(FileAccess.open(SETTINGS_PATH, FileAccess.READ).get_as_text())
+		if typeof(d) == TYPE_DICTIONARY:
+			for k in d:
+				settings[k] = d[k]
+	apply_settings()
+
+func apply_settings() -> void:
+	var mi := AudioServer.get_bus_index("Music")
+	var si := AudioServer.get_bus_index("SFX")
+	if mi >= 0:
+		AudioServer.set_bus_volume_db(mi, linear_to_db(maxf(0.001, float(settings["music"]))))
+	if si >= 0:
+		AudioServer.set_bus_volume_db(si, linear_to_db(maxf(0.001, float(settings["sfx"]))))
+
+func quality() -> int:
+	return int(settings.get("quality", 1))
+
+# ---------------------------------------------------------------- sahne
+func goto_scene(path: String, tag: String = "") -> void:
+	spawn_tag = tag
+	last_scene = get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
+	var tw := create_tween()
+	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	tw.tween_property(_fade, "color:a", 1.0, 0.35)
+	await tw.finished
+	get_tree().paused = false
+	get_tree().change_scene_to_file(path)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.6)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func say(speaker: String, text: String, t: float = 4.0) -> void:
+	subtitle.emit(speaker, text, t)
+
+func toast(text: String, c: Color = Color.WHITE) -> void:
+	notify.emit(text, c)
+
+func is_mobile() -> bool:
+	return OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
