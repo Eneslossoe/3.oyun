@@ -20,6 +20,8 @@ var walk_speed := 1.5
 var run_speed := 4.2
 var idle_anim := "idle"
 var talk_point: Interactable
+var sleeping := false
+var _body_shape: CollisionShape3D
 
 var _goal := Vector3.ZERO
 var _has_goal := false
@@ -53,6 +55,7 @@ func setup_actor(model_id: String, dname: String, tint: Color = Color.WHITE, hei
 	cs.shape = cap
 	cs.position.y = 0.875
 	add_child(cs)
+	_body_shape = cs
 	body = Humanoid.new()
 	add_child(body)
 	body.setup(model_id, tint, height_mul)
@@ -88,6 +91,34 @@ func setup_actor(model_id: String, dname: String, tint: Color = Color.WHITE, hei
 	_bubble.visible = false
 	add_child(_bubble)
 	_last_pos = global_position if is_inside_tree() else position
+
+## Yatağa uzan: ayak ucu `feet` noktasında, baş `head_dir` yönünde.
+func lie_down(feet: Vector3, head_dir: Vector3) -> void:
+	sleeping = true
+	_has_goal = false
+	velocity = Vector3.ZERO
+	if _body_shape:
+		_body_shape.disabled = true
+	global_position = feet
+	rotation.y = atan2(head_dir.x, head_dir.z)
+	_face_yaw = rotation.y
+	if body:
+		body.play("sleep")
+	if _name_tag:
+		_name_tag.visible = false
+
+## Uyan ve yatağın yanına kalk.
+func get_up(stand_pos: Vector3) -> void:
+	if not sleeping:
+		return
+	sleeping = false
+	global_position = stand_pos
+	if _body_shape:
+		_body_shape.disabled = false
+	if body:
+		body.play(idle_anim if idle_anim != "sit" else "idle", 0.3)
+	if _name_tag:
+		_name_tag.visible = true
 
 ## Etkileşim (konuşma) noktası ekle.
 func add_talk(prompt: String, cb: Callable) -> Interactable:
@@ -174,6 +205,8 @@ func _physics_process(delta: float) -> void:
 		_puppet_update(delta)
 		return
 	_ai(delta)
+	if sleeping:
+		return
 	_locomotion(delta)
 
 ## Alt sınıflar davranışını burada yazar (yalnız ev sahibinde çalışır).

@@ -5,6 +5,7 @@ extends WorldBase
 const COMRADE_SCRIPT := preload("res://scripts/npc/comrade.gd")
 const DOCTORE_SCRIPT := preload("res://scripts/npc/doctore.gd")
 
+var _beds: Array = []
 var points := {}
 var patrol_points: Array = []
 var run_lap: Array = []
@@ -108,7 +109,7 @@ func build() -> void:
 		B.box(self, Vector3(seg, 3.4, 0.4), Vector3(cx - 0.7 - seg * 0.5, 1.7, -21), plaster)
 		B.box(self, Vector3(seg, 3.4, 0.4), Vector3(cx + 0.7 + seg * 0.5, 1.7, -21), plaster)
 		B.box(self, Vector3(1.4, 0.9, 0.4), Vector3(cx, 2.95, -21), plaster, false)
-		B.prop(self, "bed", Vector3(cx, 0, -27.8), 0.0, 0.95)
+		_beds.append(B.prop(self, "bed", Vector3(cx, 0, -27.8), 0.0, 0.95))
 		points["cell%d" % i] = Vector3(cx, 0, -25)
 		points["cell_door%d" % i] = Vector3(cx, 0, -19.6)
 	for i in n_cells + 1:
@@ -343,6 +344,17 @@ func _spawn_people() -> void:
 	comrades[4].partner = comrades[3]
 
 ## Arkadaşların rutin noktaları.
+## Hücredeki yatakta uzanma pozu: ayak ucu noktası ve başın yönü.
+func bed_pose(i: int) -> Dictionary:
+	if i < 0 or i >= _beds.size() - 1:
+		return {}
+	var b: Node3D = _beds[i]
+	var sz: Vector3 = b.get_meta("size", Vector3(1, 0.6, 2))
+	var c := b.global_position
+	if sz.z >= sz.x:
+		return {"feet": c + Vector3(0, 0, sz.z * 0.5 - 0.22), "head_dir": Vector3(0, 0, -1)}
+	return {"feet": c + Vector3(sz.x * 0.5 - 0.22, 0, 0), "head_dir": Vector3(-1, 0, 0)}
+
 func comrade_spot(f: Comrade, routine: String) -> Dictionary:
 	var i := f.idx
 	match routine:

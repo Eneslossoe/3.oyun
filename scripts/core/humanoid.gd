@@ -19,6 +19,9 @@ var _oneshot_return := ""
 var mesh_instances: Array[MeshInstance3D] = []
 ## Ayak hizalama: animasyon ayakları zeminin altına indirirse modeli o kadar yukarı kaldırır.
 var foot_fix := true
+## Yatakta uzanma ("sleep" sözde animasyonu): beden sırtüstü yatırılır.
+static var lie_height := 0.5
+var lying := false
 var _feet: Array = []
 var _lift := 0.0
 
@@ -105,6 +108,24 @@ func _process(delta: float) -> void:
 	_lift = lerpf(_lift, target, 1.0 - exp(-delta * k))
 	model.position.y = _lift
 
+## Sırtüstü yatır: baş yerel +Z yönüne, yüz yukarı. Ayaklar düğüm orijininde kalır.
+func _lie(on: bool) -> void:
+	if on == lying:
+		return
+	lying = on
+	# uyurken silah/kalkan görünmesin
+	for h in [right_hand, left_hand]:
+		if h:
+			h.visible = not on
+	if on:
+		set_foot_fix(false)
+		rotation.x = PI * 0.5
+		position.y = lie_height
+	else:
+		rotation.x = 0.0
+		position.y = 0.0
+		foot_fix = true
+
 func set_foot_fix(on: bool) -> void:
 	foot_fix = on
 	if not on and model:
@@ -140,6 +161,16 @@ func has_anim(n: String) -> bool:
 
 ## Döngüsel ya da tek seferlik animasyon oynat.
 func play(n: String, blend: float = 0.2, speed: float = 1.0) -> void:
+	if n == "sleep":
+		_lie(true)
+		if anim and current != "sleep":
+			current = "sleep"
+			_oneshot_return = ""
+			anim.play("a/idle", 0.0)
+			anim.speed_scale = 0.3
+		return
+	if lying:
+		_lie(false)
 	if anim == null or not has_anim(n):
 		return
 	if current == n and anim.is_playing():
@@ -152,7 +183,7 @@ func play(n: String, blend: float = 0.2, speed: float = 1.0) -> void:
 
 ## Tek seferlik animasyon; bitince `ret` animasyonuna döner.
 func play_once(n: String, ret: String = "combat_idle", blend: float = 0.12, speed: float = 1.0) -> void:
-	if anim == null or not has_anim(n):
+	if anim == null or not has_anim(n) or lying:
 		return
 	current = n
 	anim.play("a/" + n, blend)

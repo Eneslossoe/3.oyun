@@ -36,7 +36,7 @@ func _ai(delta: float) -> void:
 					say(["Yeter bugünlük!", "İyi idmandı, kardeşim.", "Nefeslenelim biraz."][randi() % 3], 2.5)
 		return
 	_spar_time = 0.0
-	hp = minf(max_hp, hp + delta * 0.8)
+	hp = minf(max_hp, hp + delta * (3.0 if sleeping else 0.8))
 	_spar_cd = maxf(0.0, _spar_cd - delta)
 	var ph := Game.phase()
 	_rt -= delta
@@ -47,6 +47,13 @@ func _ai(delta: float) -> void:
 
 func _choose_routine(ph: String) -> void:
 	_rt = randf_range(40.0, 70.0)
+	if sleeping:
+		if ph in ["night", "dawn"]:
+			_rt = 30.0
+			return
+		get_up(world.comrade_spot(self, "sleep")["pos"])
+		if _player_near(10.0):
+			say(["Yine mi sabah oldu...", "Ahh, sırtım...", "Kalk, kardeşim, Doktore bekletmez."][randi() % 3], 3.0)
 	_arrived = false
 	idle_anim = "idle"
 	var w = world
@@ -77,7 +84,14 @@ func _do_routine(delta: float) -> void:
 		_arrived = true
 		face(_look)
 		match routine:
-			"sleep", "eat", "rest":
+			"sleep":
+				var bp: Dictionary = world.bed_pose(idx) if world.has_method("bed_pose") else {}
+				if bp.is_empty():
+					body.play("sit", 0.4)
+					idle_anim = "sit"
+				else:
+					lie_down(bp["feet"], bp["head_dir"])
+			"eat", "rest":
 				body.play("sit", 0.4)
 				idle_anim = "sit"
 			"chat":
@@ -90,7 +104,11 @@ func _do_routine(delta: float) -> void:
 				idle_anim = "combat_idle" if routine in ["spar", "palus", "stone"] else "idle"
 	_act_t -= delta
 	match routine:
-		"palus":
+		"sleep":
+			if sleeping and _act_t <= 0.0:
+				_act_t = randf_range(7.0, 14.0)
+				if _player_near(6.0):
+					show_bubble(["Zzz...", "Zzz... hrr...", "...mmh... Brennus... sus...", "Zzz..."][randi() % 4], 2.5)
 			if _act_t <= 0.0:
 				_act_t = randf_range(1.0, 1.8)
 				var a: String = ["attack", "slash", "sword_attack"][randi() % 3]
@@ -127,6 +145,11 @@ func _do_routine(delta: float) -> void:
 					partner.engage(self, false)
 					_spar_cd = 20.0
 					partner._spar_cd = 20.0
+
+func engage(target: Node3D, lethal: bool = false) -> void:
+	if sleeping:
+		get_up(world.comrade_spot(self, "sleep")["pos"])
+	super.engage(target, lethal)
 
 func _player_near(r: float) -> bool:
 	var pl := _local_player()
