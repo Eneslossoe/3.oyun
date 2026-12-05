@@ -13,7 +13,7 @@ const NAME_VOICES := {
 	"Hekim Asklepiades": "medicus", "Aşçı Phoebus": "cook", "Silahtar Gaius": "armorer",
 	"Nöbetçi": "guard", "Kent Nöbetçisi": "guard", "Arena Nöbetçisi": "guard",
 	"Praeco (Sunucu)": "praeco", "Filozof Kleon": "philosopher", "Efesli": "man1",
-	"Fırıncı Myrtale": "myrtale", "Herbalist Nikandros": "nikandros",
+	"Fırıncı Myrtale": "myrtale", "Aktar Nikandros": "nikandros",
 	"Demirci Hephaistion": "hephaistion", "Şarapçı Lydia": "lydia",
 }
 

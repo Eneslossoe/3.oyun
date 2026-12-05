@@ -23,9 +23,31 @@ func _ai(delta: float) -> void:
 			if _shout_t <= 0.0:
 				_shout_t = randf_range(18.0, 32.0)
 				act("shout", 1.6)
-				say(Lines.DOCTORE_TRAIN_SHOUTS[randi() % Lines.DOCTORE_TRAIN_SHOUTS.size()], 3.0, 22.0)
+				var tg := _correct_target()
+				if tg and randf() < 0.55:
+					# adıyla seslenip düzeltir; öğrenci cevap verir
+					face(tg.global_position)
+					say("%s! %s" % [tg.display_name, Lines.DOCTORE_CORRECT[randi() % Lines.DOCTORE_CORRECT.size()]], 4.0, 22.0)
+					# zayıf başvuru: cevap gelmeden sahne değişirse silinmiş nesne yakalanmasın
+					var wr: WeakRef = weakref(tg)
+					get_tree().create_timer(randf_range(2.8, 3.6)).timeout.connect(func():
+						var c: Fighter = wr.get_ref()
+						if c and c.is_inside_tree() and c.state not in ["dead", "yielded"] and not Voice.is_speaking(c):
+							c.say(Lines.COMRADE_ACK[randi() % Lines.COMRADE_ACK.size()], 2.0, 14.0))
+				else:
+					say(Lines.DOCTORE_TRAIN_SHOUTS[randi() % Lines.DOCTORE_TRAIN_SHOUTS.size()], 3.0, 22.0)
 		_:
 			pass
+
+## Yakında idman yapan bir okul arkadaşı (düzeltmek için).
+func _correct_target() -> Fighter:
+	if world == null or not ("comrades" in world):
+		return null
+	var opts: Array = []
+	for c in world.comrades:
+		if is_instance_valid(c) and c.routine in ["spar", "palus", "stone", "run"] and c.global_position.distance_to(global_position) < 16.0:
+			opts.append(c)
+	return opts[randi() % opts.size()] if not opts.is_empty() else null
 
 func _on_phase(ph: String) -> void:
 	var w = world

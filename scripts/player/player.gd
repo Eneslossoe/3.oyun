@@ -305,7 +305,8 @@ func _physics_process(delta: float) -> void:
 		var prev := floori(_bob_phase / PI)
 		_bob_phase += delta * hspeed / step_len * PI
 		if floori(_bob_phase / PI) != prev:
-			Sfx.play("step", -14.0 if not sprint else -9.0, 0.15)
+			var sn := _step_name()
+			Sfx.play(sn, STEP_DB.get(sn, -14.0) + (4.0 if sprint else 0.0), 0.12)
 	vm.bob(hspeed, delta, on_floor)
 
 	# --- stamina
@@ -434,9 +435,18 @@ func kick(deg: Vector3, snap: bool = false) -> void:
 func fov_punch(d: float) -> void:
 	_fov_v += d * 16.0
 
+## Yüzeye göre adım sesi düzeyi (dB): su ve taş daha belirgin, çimen yumuşak.
+const STEP_DB := {"step_water": -9.0, "step_stone": -13.0, "step_leaves": -13.0, "step_grass": -15.0, "step_sand": -14.0, "step_dirt": -14.0}
+
+func _step_name() -> String:
+	if world and world.has_method("step_sound"):
+		return world.step_sound(global_position)
+	return "step"
+
 func _on_land(vy: float) -> void:
 	var f := clampf(-vy, 0.0, 14.0)
 	Sfx.play("land", -13.0 + f * 0.7)
+	Sfx.play(_step_name(), -12.0 + f * 0.5, 0.1)
 	_land_v -= f * 0.3
 	if f > 6.5:
 		add_trauma(0.12 + (f - 6.5) * 0.03)

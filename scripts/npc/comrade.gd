@@ -63,6 +63,47 @@ func _ai(delta: float) -> void:
 		_phase = ph
 		_choose_routine(ph)
 	_do_routine(delta)
+	_maybe_greet(delta)
+
+## Oyuncu yanından geçerken duruma göre bir söz: sabah/akşam selamı, yaralıysa uyarı, arenadan
+## döndüyse tebrik ya da teselli. Kimse sürekli konuşmasın diye kişi ve genel bekleme süresi var.
+static var _greet_last := -100.0
+var _greet_cd := 20.0
+func _maybe_greet(delta: float) -> void:
+	_greet_cd -= delta
+	if _greet_cd > 0.0 or sleeping or is_moving() or state != "idle" or has_meta("in_convo"):
+		return
+	if routine not in ["chat", "eat", "rest", "line", "horses", "mill"]:
+		return
+	var pl := _local_player()
+	if pl == null or pl.global_position.distance_to(global_position) > 3.2:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _greet_last < 25.0 or Voice.is_speaking(self):
+		return
+	_greet_cd = randf_range(150.0, 260.0)
+	_greet_last = now
+	var hpf := float(Game.p.get("hp", 100.0)) / maxf(1.0, Game.max_hp())
+	var wins := int(Game.p.get("wins", 0))
+	var h := Game.hour()
+	var arr: Array = Lines.COMRADE_GREET_MORNING if h < 11.0 else (Lines.COMRADE_GREET_DAY if h < 17.5 else Lines.COMRADE_GREET_EVENING)
+	if hpf < 0.4:
+		arr = Lines.COMRADE_PLAYER_HURT
+	elif wins > 0 and randf() < 0.4:
+		arr = Lines.COMRADE_PLAYER_WIN
+	elif int(Game.p.get("losses", 0)) > wins and randf() < 0.4:
+		arr = Lines.COMRADE_PLAYER_LOST
+	if not seated:
+		face(pl.global_position)
+	say(arr[randi() % arr.size()], 3.5, 8.0)
+
+## Okul arkadaşının söyleyebileceği rastgele bir satır (başkasının geçmişini anlatanlar hariç).
+func own_line() -> String:
+	var opts: Array = []
+	for l: String in Lines.COMRADE_LINES:
+		if String(Lines.COMRADE_LINE_OWNER.get(l, display_name)) == display_name:
+			opts.append(l)
+	return opts[randi() % opts.size()]
 
 func _choose_routine(ph: String) -> void:
 	_rt = randf_range(40.0, 70.0)
@@ -182,8 +223,9 @@ func _do_routine(delta: float) -> void:
 		"chat":
 			if _act_t <= 0.0:
 				_act_t = randf_range(6.0, 12.0)
-				if randf() < 0.35 and _player_near(12.0):
-					show_bubble(Lines.COMRADE_LINES[randi() % Lines.COMRADE_LINES.size()], 4.0)
+				# büyük diyaloğun ortasındayken kendi kendine konuşmaz
+				if randf() < 0.35 and _player_near(12.0) and not has_meta("in_convo") and not Voice.is_speaking(self):
+					show_bubble(own_line(), 4.0)
 		"spar":
 			if partner and is_instance_valid(partner) and partner.routine == "spar" and partner.state == "idle" and _spar_cd <= 0.0 and partner._spar_cd <= 0.0 and idx < partner.idx and not partner.is_moving():
 				if dist_to(partner.global_position) < 5.0:

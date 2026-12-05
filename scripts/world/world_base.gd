@@ -24,6 +24,14 @@ var forest_pts := PackedVector2Array()
 var market_center := Vector2.INF
 var market_r := Vector2(24.0, 80.0) # tam ses / sessizlik yarıçapı
 var _zone_t := 0.0
+## Dinleyicinin çevresindeki ağaç yoğunluğu (0..1): orman sesi ve ağustos böcekleri için.
+var forest_f := 0.0
+var soundscape: Soundscape
+## Çatılı yerler (oda, revak): içeride yankı artar, dışarının sesi boğuklaşır. Çatılar çarpışmasız
+## olduğundan ışınla değil bu kutularla anlaşılır.
+var rooms: Array[AABB] = []
+## Çatılı ama bir yanı açık yerler (revak, ahır sundurması): biraz yankı, dışarısı boğuklaşmaz.
+var porches: Array[AABB] = []
 
 func _ready() -> void:
 	set_meta("gameplay", true)
@@ -36,6 +44,10 @@ func _ready() -> void:
 	Flora.clear()
 	Fauna.clear()
 	build()
+	soundscape = Soundscape.new()
+	soundscape.name = "Soundscape"
+	soundscape.world = self
+	add_child(soundscape)
 	Game.crumb("%s: kuruldu, oyuncu doğuyor" % name)
 	_spawn_player()
 	Game.crumb("%s: oyuncu doğdu" % name)
@@ -54,6 +66,32 @@ func build() -> void:
 ## Alt sınıf: oyuncu doğduktan sonra (müzik, ortam sesi, giriş konuşmaları).
 func after_spawn() -> void:
 	pass
+
+## Alt sınıf: doğa sesleri için yerler ve ayarlar (Soundscape okur). Anahtarlar: insects (0..1),
+## ponds, crows, gulls, pigeons, woodpecker, goats, rooster, dogs, owls (konum dizileri), hawk,
+## outdoor_wet / outdoor_room (açık havada yankı: arena gibi taş çanaklarda yüksek).
+func soundscape_config() -> Dictionary:
+	return {}
+
+## Alt sınıf: ayak altındaki yüzey: "dirt", "grass", "stone", "sand", "leaves".
+func surface_at(_p: Vector3) -> String:
+	return "dirt"
+
+## 0: açık hava, 1: sundurma/revak altı, 2: kapalı oda.
+func covered_at(p: Vector3) -> int:
+	for r in rooms:
+		if r.has_point(p):
+			return 2
+	for r in porches:
+		if r.has_point(p):
+			return 1
+	return 0
+
+## Bu noktada atılan adımın sesi (su içindeyse şapırtı).
+func step_sound(p: Vector3) -> String:
+	if Flora.in_water(p):
+		return "step_water"
+	return "step_" + surface_at(p)
 
 func spawn_point() -> Vector3:
 	var t: Transform3D = spawns.get(Game.spawn_tag, spawns.get("default", Transform3D(Basis(), Vector3(0, 1, 0))))
@@ -118,6 +156,7 @@ func _update_zones() -> void:
 			if d2 < 400.0:
 				cnt += 1.0 - d2 / 400.0
 		var f := clampf(cnt / 3.0, 0.0, 1.0)
+		forest_f = f
 		if night:
 			Sfx.amb_volume("forest", -60.0, 1.0)
 			Sfx.amb("wind", lerpf(-22.0, -11.0, f), 0.8)

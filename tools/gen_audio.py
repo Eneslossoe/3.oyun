@@ -948,45 +948,7 @@ def gen_amb():
     L = 40.0
     n = N(L + 2.5)
     t = np.arange(n) / SR
-    # gündüz: ağustos böcekleri (Ege yazı), kuşlar, hafif rüzgar
-    day = np.zeros((n, 2))
-    wind = bp(pink(n), 150, 900) * (0.5 + 0.5 * smooth_noise(n, 0.15)) * 0.25
-    day += pan2(wind, 0)
-    for c in range(3):
-        car = bp(white(n), 4200 + c * 600, 6500 + c * 500)
-        pulse = 0.5 + 0.5 * np.sign(np.sin(2 * np.pi * rng.uniform(150, 220) * t))
-        swell = np.clip(smooth_noise(n, rng.uniform(0.08, 0.15)) * 1.4 + 0.3, 0, 1) ** 2
-        day += pan2(car * pulse * swell * 0.22, rng.uniform(-0.8, 0.8))
-    for _ in range(26):
-        b = bird_call(rng.integers(0, 3))
-        x = np.zeros(n)
-        place(x, b, rng.uniform(0, L), rng.uniform(0.05, 0.18))
-        day += pan2(x, rng.uniform(-0.9, 0.9))
-    amb_write("day", day, L, 0.6)
-
-    # gece: cırcır böcekleri, baykuş, hafif rüzgar
-    night = np.zeros((n, 2))
-    night += pan2(bp(pink(n), 120, 600) * (0.5 + 0.5 * smooth_noise(n, 0.1)) * 0.2, 0)
-    for c in range(4):
-        f = rng.uniform(3800, 4800)
-        per = rng.uniform(0.45, 0.8)
-        g = np.zeros(n)
-        burst = np.sin(2 * np.pi * f * tt(0.016)) * np.sin(np.pi * np.arange(N(0.016)) / N(0.016))
-        k = rng.uniform(0, per)
-        while k < L + 2.4:
-            for j in range(3):
-                place(g, burst, k + j * 0.03, 0.5)
-            k += per * rng.uniform(0.95, 1.05)
-        night += pan2(g * rng.uniform(0.4, 1.0), rng.uniform(-0.9, 0.9))
-    for at in (6.0, 23.0, 34.0):
-        x = np.zeros(n)
-        for j, (d, gap) in enumerate([(0.35, 0.0), (0.15, 0.6), (0.4, 0.85)]):
-            m = N(d)
-            h = np.sin(2 * np.pi * np.cumsum(contour(m, [(0, 380), (0.3, 410), (1, 360)])) / SR) * np.sin(np.pi * np.arange(m) / m)
-            place(x, h, at + gap, 0.3)
-        night += pan2(lp(x, 1500), rng.uniform(-0.6, 0.6))
-    amb_write("night", night, L, 0.5)
-
+    # gündüz/gece yatakları, böcekler, kurbağalar ve hayvan sesleri: tools/gen_nature_audio.py
     # rüzgar
     w = np.zeros((n, 2))
     for c in range(2):

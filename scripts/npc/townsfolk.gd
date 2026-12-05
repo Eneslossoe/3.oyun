@@ -52,17 +52,24 @@ func _ai(delta: float) -> void:
 				return
 			_talk_t -= delta
 			if _talk_t <= 0.0:
+				# önceki konuşan susana kadar bekle (en fazla 8 sn)
+				if _line > 0:
+					var prev: Townsfolk = self if (_line - 1) % 2 == 0 else partner
+					if Voice.is_speaking(prev) and _talk_t > -8.0:
+						return
 				if _line >= _pair.size() or _t <= 0.0:
 					_end_chat()
 					return
 				var sp: Townsfolk = self if _line % 2 == 0 else partner
-				sp.act("talk", 3.0, true)
-				sp.say(_pair[_line], 3.0, 7.0)
+				var text: String = _pair[_line]
+				var dur := clampf(text.length() * 0.06, 2.0, 6.0)
+				sp.act("talk", dur, true)
+				sp.say(text, dur + 0.6, 7.0)
 				_line += 1
-				_talk_t = 3.4
+				_talk_t = dur * 0.6 + 0.3
 
 func _start_chat(other: Townsfolk) -> void:
-	var pair: Array = Lines.TOWNSFOLK_CHATTER[randi() % Lines.TOWNSFOLK_CHATTER.size()]
+	var pair: Array = Lines.TOWNSFOLK_TALKS[randi() % Lines.TOWNSFOLK_TALKS.size()] if randf() < 0.5 else Lines.TOWNSFOLK_CHATTER[randi() % Lines.TOWNSFOLK_CHATTER.size()]
 	partner = other
 	other.partner = self
 	mode = "chat"
@@ -73,8 +80,8 @@ func _start_chat(other: Townsfolk) -> void:
 	other._line = 0
 	set_meta("starter", true)
 	other.set_meta("starter", false)
-	_t = 18.0
-	other._t = 40.0
+	_t = 45.0
+	other._t = 70.0
 	_talk_t = 1.0
 	other._talk_t = 1.0
 	var mid := (global_position + other.global_position) * 0.5

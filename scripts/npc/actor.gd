@@ -353,7 +353,27 @@ func _locomotion(delta: float) -> void:
 	move_and_slide()
 	if not is_nan(_face_yaw):
 		rotation.y = lerp_angle(rotation.y, _face_yaw, minf(1.0, delta * 7.0))
-	_update_anim(delta, Vector2(velocity.x, velocity.z).length())
+	var hs := Vector2(velocity.x, velocity.z).length()
+	_update_anim(delta, hs)
+	_footsteps(delta, hs)
+
+## Yürüyen NPC'nin ayak sesleri: yalnız dinleyiciye yakınsa, zemine göre.
+var _step_acc := 0.0
+func _footsteps(delta: float, hs: float) -> void:
+	if hs < 0.45 or not is_on_floor():
+		_step_acc = 0.0
+		return
+	_step_acc += hs * delta
+	if _step_acc < 0.72 + hs * 0.08:
+		return
+	_step_acc = 0.0
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_squared_to(global_position) > 225.0:
+		return
+	var w := get_tree().current_scene as WorldBase
+	if w == null:
+		return
+	Sfx.play_at(w.step_sound(global_position), global_position + Vector3(0, 0.1, 0), -9.0 + minf(hs, 5.0) * 1.2, 18.0, 2.5)
 
 ## Uzun süre takılan NPC: oyuncu yakından bakmıyorsa hedefe (ya da yoldaki sonraki noktaya) ışınlanır.
 func _unstick() -> void:

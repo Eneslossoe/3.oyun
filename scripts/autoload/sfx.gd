@@ -14,6 +14,15 @@ var _music_cur: AudioStreamPlayer
 var _amb_players := {}
 var _amb_tw := {} # ad -> Tween (yeni bir geçiş eskisini iptal eder: durdurma/başlatma yarışı olmasın)
 var music_name := ""
+var _pool3d: Array[AudioStreamPlayer3D] = []
+## Mekân akustiği: efekt ve ses kanallarında yankı (iç mekânda belirgin, açık arazide neredeyse
+## yok), ortam kanalında alçak geçiren süzgeç (içerideyken dışarının sesi boğuklaşır).
+var _verbs: Array[AudioEffectReverb] = []
+var _verb_idx: Array = [] # [kanal, efekt sırası]
+var _muffle: AudioEffectLowPassFilter
+var _muffle_bus := -1
+var _space := Vector3(0.0, 0.3, 0.0) # ıslaklık, oda büyüklüğü, boğukluk (yumuşatılmış)
+var _space_target := Vector3(0.0, 0.3, 0.0)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -22,6 +31,14 @@ func _ready() -> void:
 		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
+	for i in 14:
+		var p3 := AudioStreamPlayer3D.new()
+		p3.bus = "SFX"
+		p3.attenuation_filter_cutoff_hz = 9000.0
+		p3.attenuation_filter_db = -14.0
+		add_child(p3)
+		_pool3d.append(p3)
+	_setup_space()
 	_music_a = AudioStreamPlayer.new()
 	_music_b = AudioStreamPlayer.new()
 	for m in [_music_a, _music_b]:
@@ -81,24 +98,98 @@ func play(name: String, vol_db: float = 0.0, pitch_var: float = 0.08) -> void:
 	p.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
 	p.play()
 
-func play_at(name: String, pos: Vector3, vol_db: float = 0.0, max_dist: float = 30.0) -> void:
+## Konumlu tek seferlik ses. `unit`: sesin kısılmaya başladığı uzaklık (uzaktan duyulan hayvan
+## çağrılarında büyük). Oynatıcılar havuzdan: her adımda yeni düğüm açılmaz.
+func play_at(name: String, pos: Vector3, vol_db: float = 0.0, max_dist: float = 30.0, unit: float = 4.0) -> void:
 	var s := _pick(name)
 	if s == null:
 		return
-	var tree := get_tree()
-	if tree.current_scene == null:
+	if get_tree().current_scene == null:
 		return
-	var p := AudioStreamPlayer3D.new()
+	var p: AudioStreamPlayer3D = null
+	for x in _pool3d:
+		if not x.playing:
+			p = x
+			break
+	if p == null:
+		# hepsi doluysa en uzaktakini (ya da rastgele birini) kes
+		p = _pool3d[randi() % _pool3d.size()]
 	p.stream = s
-	p.bus = "SFX"
 	p.volume_db = vol_db
 	p.max_distance = max_dist
-	p.unit_size = 4.0
+	p.unit_size = unit
 	p.pitch_scale = 1.0 + randf_range(-0.08, 0.08)
-	tree.current_scene.add_child(p)
 	p.global_position = pos
 	p.play()
-	p.finished.connect(p.queue_free)
+
+## Konumlu döngü (gölette kurbağalar, çeşme, ateş): sahneye bağlı, sahneyle birlikte silinir.
+func loop_at(parent: Node, name: String, pos: Vector3, vol_db: float, max_dist: float, unit: float, bus := "Amb") -> AudioStreamPlayer3D:
+	var s := _find(AMB_DIR, name)
+	if s == null:
+		return null
+	var p := AudioStreamPlayer3D.new()
+	p.stream = s
+	p.bus = bus
+	p.volume_db = vol_db
+	p.max_distance = max_dist
+	p.unit_size = unit
+	p.attenuation_filter_cutoff_hz = 7000.0
+	parent.add_child(p)
+	p.global_position = pos
+	# döngüler aynı noktadan başlamasın
+	p.play(randf() * maxf(0.0, s.get_length() - 1.0))
+	return p
+
+# ------------------------------------------------------------------ mekân akustiği
+func _setup_space() -> void:
+	for bus_name in ["SFX", "Voice"]:
+		var bi := AudioServer.get_bus_index(bus_name)
+		if bi < 0:
+			continue
+		var r := AudioEffectReverb.new()
+		r.dry = 1.0
+		r.wet = 0.0
+		r.room_size = 0.3
+		r.damping = 0.55
+		r.spread = 0.8
+		r.hipass = 0.15
+		r.predelay_msec = 18.0
+		r.predelay_feedback = 0.25
+		AudioServer.add_bus_effect(bi, r, 0)
+		_verbs.append(r)
+		_verb_idx.append([bi, 0])
+		AudioServer.set_bus_effect_enabled(bi, 0, false)
+	_muffle_bus = AudioServer.get_bus_index("Amb")
+	if _muffle_bus >= 0:
+		_muffle = AudioEffectLowPassFilter.new()
+		_muffle.cutoff_hz = 20000.0
+		_muffle.resonance = 0.5
+		AudioServer.add_bus_effect(_muffle_bus, _muffle, 0)
+		AudioServer.set_bus_effect_enabled(_muffle_bus, 0, false)
+
+## Dünya her yarım saniyede bir dinleyicinin çevresini ölçüp çağırır (Soundscape).
+## wet: yankı oranı (0..0.4), room: oda büyüklüğü (0..1), muffle: içeride olma (0..1).
+func set_space(wet: float, room: float, muffle: float) -> void:
+	_space_target = Vector3(clampf(wet, 0.0, 0.45), clampf(room, 0.0, 1.0), clampf(muffle, 0.0, 1.0))
+
+func _process(delta: float) -> void:
+	if _verbs.is_empty():
+		return
+	var k := minf(1.0, delta * 2.5)
+	var prev := _space
+	_space = _space.lerp(_space_target, k)
+	if prev.distance_squared_to(_space) < 1e-7:
+		return
+	var on := _space.x > 0.012
+	for i in _verbs.size():
+		var r: AudioEffectReverb = _verbs[i]
+		r.wet = _space.x
+		r.room_size = _space.y
+		r.dry = 1.0 - _space.x * 0.35
+		AudioServer.set_bus_effect_enabled(_verb_idx[i][0], _verb_idx[i][1], on)
+	if _muffle:
+		_muffle.cutoff_hz = lerpf(20000.0, 1400.0, pow(_space.z, 0.6))
+		AudioServer.set_bus_effect_enabled(_muffle_bus, 0, _space.z > 0.02)
 
 func play_music(name: String, fade: float = 1.5, vol_db: float = -4.0) -> void:
 	if name == music_name:

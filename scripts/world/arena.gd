@@ -130,6 +130,15 @@ func build() -> void:
 		mi.position = Vector3(cos(ang) * 250, -6, sin(ang) * 250)
 		add_child(mi)
 
+## Taş çanak: açık havada bile belirgin yankı; tribün çatılarında güvercinler.
+func soundscape_config() -> Dictionary:
+	return {"insects": 0.25, "pigeons": [Vector3(0, 0, 0)], "outdoor_wet": 0.1, "outdoor_room": 0.85, "hawk": true}
+
+## Arena zemini kum, tribünler ve geçitler taş.
+func surface_at(p: Vector3) -> String:
+	var e := pow(p.x / A0, 2.0) + pow(p.z / B0, 2.0)
+	return "sand" if e < 1.0 and p.y < 0.5 else "stone"
+
 # ------------------------------------------------------------------ geometri
 func _ellipse_disc(a: float, b: float, seg: int) -> ArrayMesh:
 	var st := SurfaceTool.new()

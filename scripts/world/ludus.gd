@@ -109,6 +109,21 @@ func build() -> void:
 		B.prop(self, "brazier", Vector3(c.x, 0, c.y))
 		B.fire(self, Vector3(c.x, 0.85, c.y), 0.9)
 
+	# çatılı yerler (ses: yankı, dışarısı boğuk): koğuşlar, mutfak, tuvalet, silahhane, revir,
+	# revaklar ve ahır
+	rooms.append_array([
+		AABB(Vector3(-35.5, -1, -30), Vector3(30.8, 5, 9)),
+		AABB(Vector3(25.8, -1, -14.3), Vector3(10, 6, 12.6)),
+		AABB(Vector3(27.5, -1, 14.6), Vector3(8.6, 5, 6.8)),
+		AABB(Vector3(-36.3, -1, -14.3), Vector3(10, 6, 11.6)),
+		AABB(Vector3(-36.3, -1, -0.3), Vector3(10, 6, 11.6)),
+	])
+	porches.append_array([
+		AABB(Vector3(-21.5, -1, -19.4), Vector3(43, 7, 4.6)),
+		AABB(Vector3(20.9, -1, -16), Vector3(4.2, 7, 30)),
+		AABB(Vector3(-25.1, -1, -16), Vector3(4.2, 7, 30)),
+		AABB(Vector3(17.5, -1, 22), Vector3(17, 5, 8)),
+	])
 	# --- koğuşlar (kuzeybatı): ön duvar kapılarla, bölmeler, yataklar
 	var cell_w := 4.4
 	var x0 := -35.5
@@ -361,11 +376,15 @@ func _outside() -> void:
 		if p.distance_to(Vector2(0, 8)) > 245.0:
 			return false
 		return fn.get_noise_2d(p.x * 1.7 + 50.0, p.y * 1.7) < 0.42)
+	var fi := 0
 	for p in fpts:
 		var roll := r.randf()
 		_tree_at(trees, "pine" if roll < 0.74 else ("stone_pine" if roll < 0.88 else "oak"), p, 1.0)
 		if p.distance_to(Vector2(0, 8)) < 130.0:
 			forest_pts.append(p)
+			fi += 1
+			if fi % 7 == 0:
+				_snd_forest.append(Vector3(p.x, 0, p.y))
 	# orman altı: maki çalıları, kenarlarda zakkum
 	var bpts := Flora.poisson(Rect2(40, -110, 150, 200), 4.0, r, func(p: Vector2) -> bool:
 		return p.x > 46.0 + fn.get_noise_2d(p.x, p.y) * 7.0 and p.distance_to(Vector2(0, 8)) < 170.0 and fn.get_noise_2d(p.x * 3.0, p.y * 3.0) > -0.1)
@@ -416,6 +435,41 @@ func _outside() -> void:
 	Fauna.fireflies(self, Vector3(48, 0, 30), 18, 10.0, 12)
 	Fauna.fireflies(self, Vector3(-28, 0, 70), 14, 8.0, 13)
 	_scenery()
+	for i in range(0, forest_pts.size(), 5):
+		_snd_owls.append(Vector3(forest_pts[i].x, 0, forest_pts[i].y))
+
+var _snd_forest: Array = []
+var _snd_owls: Array = []
+
+## Doğa sesleri: gölet, sürüler, orman, tepelerde keçiler, güneydeki kentten horoz ve köpekler.
+func soundscape_config() -> Dictionary:
+	return {
+		"insects": 1.0,
+		"ponds": [POND_C3],
+		"crows": [Vector3(110, 0, -20)],
+		"gulls": [Vector3(-170, 0, -30)],
+		"woodpecker": _snd_forest,
+		"owls": _snd_owls,
+		"goats": [Vector3(-150, 0, -160), Vector3(180, 0, -120), Vector3(-220, 0, 40)],
+		"rooster": [Vector3(30, 0, 165), Vector3(-60, 0, 175)],
+		"dogs": [Vector3(10, 0, 170), Vector3(-90, 0, 150), Vector3(120, 0, 140)],
+		"hawk": true,
+	}
+
+## Ayak altı: avlunun ortası kum, okulun içi toprak, yollar ve kürsü taş, doğudaki orman çam
+## iğnesi ve kuru dal, dışarısı kuru çimen (gölet suyu WorldBase'de).
+func surface_at(p: Vector3) -> String:
+	if p.y > 0.45:
+		return "stone"
+	if absf(p.x) < 20.0 and absf(p.z) < 14.0:
+		return "sand"
+	if absf(p.x) < 36.5 and absf(p.z) < 30.5:
+		return "dirt"
+	if absf(p.x) < 3.2 and p.z > 29.0 and p.z < 121.0:
+		return "stone"
+	if p.x > 46.0 and p.z < 90.0:
+		return "leaves"
+	return "grass"
 
 ## Zemin örtüsü yoğunluğu: (çimen, çiçek, taş, yeşillik). Okulun içi, yol ve gölet boş.
 func _cover_density(x: float, z: float) -> Vector4:
@@ -629,9 +683,10 @@ func comrade_spot(f: Comrade, routine: String) -> Dictionary:
 			# sırtı duvara, yüzü odaya (batıya) dönük oturur
 			return {"pos": Vector3(st.x - 0.9, 0, st.z), "look": Vector3(st.x - 3.0, 0, st.z), "seat": st}
 		"chat":
-			var spot := Vector3(17.5, 0, 11.5) if i % 2 == 0 else Vector3(-17.5, 0, -11.5)
-			var off := Vector3(0.8, 0, 0) if i < 2 else Vector3(-0.8, 0, 0.4)
-			return {"pos": spot + off, "look": spot}
+			# sohbet edenler aynı yerde, yüzleri ortaya dönük bir halka olur
+			var spot := Vector3(17.5, 0, 11.5) if Game.phase() == "work" else Vector3(-17.5, 0, -11.5)
+			var a := TAU * float(i) / 5.0
+			return {"pos": spot + Vector3(cos(a), 0, sin(a)) * 1.1, "look": spot}
 	return {"pos": f.global_position, "look": f.global_position + Vector3(0, 0, -1)}
 
 func after_spawn() -> void:
@@ -789,6 +844,7 @@ func _after_gift() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	_update_stone_lift(delta)
+	_convo_update(delta)
 	# tembellik kontrolü (yerel)
 	if Game.phase() == "training" and player and not player.downed:
 		_lazy_t -= delta
@@ -806,6 +862,155 @@ func _process(delta: float) -> void:
 		mill_wheel.rotation.y += delta * 0.6
 
 var _mill_spin := 0.0
+
+# ------------------------------------------------------------------ okul arkadaşları sohbeti
+## Yakındaki iki-üç arkadaş (sohbet, yemek, dinlenme vakti) kendi aralarında konuşur; oyuncu
+## yanlarındaysa duyar. Sırayla konuşurlar: biri susmadan öteki başlamaz, dinleyen konuşana döner.
+var _convo := {}
+var _convo_cd := 10.0
+var _convo_recent: Array = []
+
+func _convo_update(delta: float) -> void:
+	if Net.online and not Net.is_host():
+		return
+	if not _convo.is_empty():
+		_convo_step(delta)
+		return
+	_convo_cd -= delta
+	if _convo_cd > 0.0 or player == null:
+		return
+	_convo_cd = randf_range(4.0, 7.0)
+	var ph := Game.phase()
+	if ph not in ["meal", "supper", "work", "free"]:
+		return
+	var idle: Array = []
+	for c: Comrade in comrades:
+		if not is_instance_valid(c) or c.state != "idle" or c.sleeping or c.is_moving():
+			continue
+		if c.routine not in ["chat", "eat", "rest"]:
+			continue
+		if c.global_position.distance_to(player.global_position) > 16.0:
+			continue
+		idle.append(c)
+	if idle.size() < 2:
+		return
+	var best: Array = []
+	var bd := 1e9
+	for i in idle.size():
+		for j in range(i + 1, idle.size()):
+			var d: float = idle[i].global_position.distance_to(idle[j].global_position)
+			if d < 4.5 and d < bd:
+				bd = d
+				best = [idle[i], idle[j]]
+	if best.is_empty():
+		return
+	for c in idle:
+		if c not in best and c.global_position.distance_to(best[0].global_position) < 4.5:
+			best.append(c)
+			break
+	var meal := ph in ["meal", "supper"]
+	var pool: Array = Lines.COMRADE_MEAL_DIALOGUES if meal else Lines.COMRADE_DIALOGUES
+	if not meal and (int(Game.p.get("level", 1)) >= 2 or int(Game.p.get("wins", 0)) > 0) and randf() < 0.3:
+		pool = Lines.COMRADE_TIRO_DIALOGUES
+	var opts: Array = []
+	for d: Array in pool:
+		if _convo_recent.has(d[0][1]):
+			continue
+		var cast := _convo_cast(d, best)
+		if not cast.is_empty():
+			opts.append([d, cast])
+	if opts.is_empty():
+		_convo_recent.clear()
+		return
+	var pick: Array = opts[randi() % opts.size()]
+	var dlg: Array = pick[0]
+	_convo_recent.append(dlg[0][1])
+	if _convo_recent.size() > 10:
+		_convo_recent.pop_front()
+	for c in best:
+		c.set_meta("in_convo", true)
+	_convo = {"lines": dlg, "who": best, "cast": pick[1], "i": 0, "t": 0.5, "gap": 0.0}
+	_convo_cd = randf_range(25.0, 45.0)
+
+## Diyaloğun rollerini gruptaki kişilere dağıtır: kökene/sınıfa bağlı roller sahibine gider, kimse
+## kendi adının geçtiği satırı söylemez. Uygun dağılım yoksa boş dizi.
+func _convo_cast(dlg: Array, group: Array) -> Array:
+	var roles := 0
+	for ln: Array in dlg:
+		roles = maxi(roles, int(ln[0]) + 1)
+	if group.size() < roles:
+		return []
+	var req: Array = Lines.DIALOGUE_CAST.get(dlg[0][1], [])
+	var perms: Array = []
+	_perms(group, roles, [], perms)
+	perms.shuffle()
+	for p: Array in perms:
+		var ok := true
+		for r in roles:
+			var need: String = req[r] if r < req.size() else ""
+			if need != "" and not (p[r].display_name in need.split("|")):
+				ok = false
+				break
+		if ok:
+			for ln: Array in dlg:
+				if String(ln[1]).contains(p[int(ln[0])].display_name):
+					ok = false
+					break
+		if ok:
+			return p
+	return []
+
+func _perms(pool: Array, k: int, cur: Array, out: Array) -> void:
+	if cur.size() == k:
+		out.append(cur.duplicate())
+		return
+	for c in pool:
+		if c in cur:
+			continue
+		cur.append(c)
+		_perms(pool, k, cur, out)
+		cur.pop_back()
+
+func _convo_end() -> void:
+	for c in _convo.get("who", []):
+		if is_instance_valid(c):
+			c.remove_meta("in_convo")
+	_convo = {}
+
+func _convo_step(delta: float) -> void:
+	var who: Array = _convo["who"]
+	for c in who:
+		if not is_instance_valid(c) or c.state != "idle" or c.is_moving() or c.sleeping:
+			_convo_end()
+			return
+	_convo["t"] = float(_convo["t"]) - delta
+	# önceki konuşan susana kadar bekle (en fazla 9 sn), sonra kısa bir nefes payı
+	var prev: Variant = _convo.get("spk")
+	if prev != null and is_instance_valid(prev) and Voice.is_speaking(prev) and float(_convo["t"]) > -9.0:
+		_convo["gap"] = 0.35
+		return
+	_convo["gap"] = float(_convo["gap"]) - delta
+	if float(_convo["t"]) > 0.0 or float(_convo["gap"]) > 0.0:
+		return
+	var lines: Array = _convo["lines"]
+	var i: int = _convo["i"]
+	if i >= lines.size():
+		_convo_end()
+		return
+	var ln: Array = lines[i]
+	var cast: Array = _convo["cast"]
+	var spk: Comrade = cast[int(ln[0])]
+	var text: String = ln[1]
+	var dur := clampf(text.length() * 0.065, 2.2, 6.5)
+	spk.say(text, dur + 0.8, 12.0)
+	if not spk.seated:
+		spk.act("talk", dur, true)
+	for c in who:
+		if c != spk and not c.seated:
+			c.face(spk.global_position)
+	_convo["spk"] = spk
+	_convo["i"] = i + 1
+	_convo["t"] = dur * 0.6
 
 # ------------------------------------------------------------------ etkileşimler
 func _use_bed(_by: Node) -> void:
@@ -1071,7 +1276,7 @@ func _talk_comrade(_by: Node, f: Comrade) -> void:
 		Game.toast("%s şu an meşgul." % f.display_name, Color(0.8, 0.8, 0.8))
 		return
 	f.face(player.global_position)
-	var line: String = Lines.COMRADE_LINES[randi() % Lines.COMRADE_LINES.size()]
+	var line: String = f.own_line()
 	hud.dialog("%s (%s, Sv.%d)" % [f.display_name, f.origin_text, f.level], line, [
 		["İdman dövüşü yapalım mı?", func():
 			if float(Game.p["hp"]) < Game.max_hp() * 0.3:

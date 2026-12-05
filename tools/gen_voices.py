@@ -61,7 +61,7 @@ NAME_VOICES = {
     "Hekim Asklepiades": "medicus", "Aşçı Phoebus": "cook", "Silahtar Gaius": "armorer",
     "Nöbetçi": "guard", "Kent Nöbetçisi": "guard", "Arena Nöbetçisi": "guard",
     "Praeco (Sunucu)": "praeco", "Filozof Kleon": "philosopher", "Efesli": "man1",
-    "Fırıncı Myrtale": "myrtale", "Herbalist Nikandros": "nikandros",
+    "Fırıncı Myrtale": "myrtale", "Aktar Nikandros": "nikandros",
     "Demirci Hephaistion": "hephaistion", "Şarapçı Lydia": "lydia",
 }
 
@@ -137,8 +137,15 @@ def collect():
             add("doctore", L[k])
     for k in ["COMRADE_LINES", "COMRADE_SPAR_OFFER", "COMRADE_YIELD", "COMRADE_WIN"]:
         add(COMRADES, L[k])
+    for k in ["COMRADE_DIALOGUES", "COMRADE_MEAL_DIALOGUES", "COMRADE_TIRO_DIALOGUES", "COMRADE_ACK",
+              "COMRADE_GREET_MORNING", "COMRADE_GREET_DAY", "COMRADE_GREET_EVENING", "COMRADE_PLAYER_HURT", "COMRADE_PLAYER_WIN",
+              "COMRADE_PLAYER_LOST"]:
+        add(COMRADES, L[k])
     add(TOWNS, L["TOWNSFOLK_LINES"])
     add(TOWNS, L["TOWNSFOLK_CHATTER"])
+    add(TOWNS, L["TOWNSFOLK_TALKS"])
+    for kind, v in MERCHANTS.items():
+        add(v, L.get("CALLS_" + kind.upper(), []))
     add("kid", L["KID_LINES"])
     add("guard", L["GUARD_BLOCK"] + L["GUARD_PASS"] + L["ARENA_GUARD"])
     add("cook", L["COOK_LINES"])

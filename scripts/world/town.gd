@@ -49,7 +49,7 @@ func build() -> void:
 
 	# --- tezgâhlar
 	_stall(Vector3(20, 0, -10), -PI * 0.5, "Fırıncı Myrtale", "townswoman", "food", Color(1, 0.95, 0.85))
-	_stall(Vector3(20, 0, 2), -PI * 0.5, "Herbalist Nikandros", "townsman", "healer", Color(0.85, 1.0, 0.85))
+	_stall(Vector3(20, 0, 2), -PI * 0.5, "Aktar Nikandros", "townsman", "healer", Color(0.85, 1.0, 0.85))
 	_stall(Vector3(-20, 0, -6), PI * 0.5, "Demirci Hephaistion", "townsman", "armorer", Color(0.8, 0.75, 0.7))
 	_stall(Vector3(-20, 0, 8), PI * 0.5, "Şarapçı Lydia", "townswoman", "wine", Color(1, 0.85, 0.85))
 	B.prop(self, "amphorae", Vector3(-22, 0, 12), 0.4)
@@ -251,10 +251,15 @@ func _build_city() -> Node3D:
 	print("[şehir] agora: %d ev, %s, %d ms" % [c.house_count, c.model_counts(), Time.get_ticks_msec() - t0])
 	return node
 
+var merchants: Array = [] # [Actor, tür]
+var _call_t := 6.0
+const CALLS := {"food": Lines.CALLS_FOOD, "healer": Lines.CALLS_HEALER, "armorer": Lines.CALLS_ARMORER, "wine": Lines.CALLS_WINE}
+
 func _stall(pos: Vector3, rot: float, nm: String, model: String, kind: String, tint: Color) -> void:
 	B.prop(self, "stall", pos, rot)
 	var a := spawn_actor(self, Actor, model, nm, pos + Vector3(0.9 * signf(pos.x), 0, 0), rot + PI, tint, "m_" + kind)
 	a.idle_anim = "idle"
+	merchants.append([a, kind])
 	a.add_talk("%s ile konuş" % nm, _merchant.bind(kind, nm))
 
 func _merchant(_by: Node, kind: String, nm: String) -> void:
@@ -351,8 +356,52 @@ func after_spawn() -> void:
 
 var _wp_t := 0.0
 
+## Kentin sesleri: tapınak ve revak çatılarında güvercinler, limana doğru martılar, arka
+## sokaklarda köpekler ve kümes.
+func soundscape_config() -> Dictionary:
+	return {
+		"insects": 0.45,
+		"pigeons": [Vector3(0, 0, -36), Vector3(0, 0, 0), Vector3(-26, 0, 18), Vector3(26, 0, -14)],
+		"gulls": [Vector3(-170, 0, 20)],
+		"crows": [Vector3(120, 0, -80)],
+		"dogs": [Vector3(60, 0, 80), Vector3(-70, 0, -90)],
+		"rooster": [Vector3(80, 0, 70), Vector3(-90, 0, 60)],
+		"outdoor_wet": 0.03,
+		"outdoor_room": 0.55,
+	}
+
+## Agora ve çevresi mermer/arnavut kaldırımı, dışarısı toprak.
+func surface_at(p: Vector3) -> String:
+	if absf(p.x) < 60.0 and absf(p.z) < 60.0:
+		return "stone"
+	return "dirt"
+
+## Tezgâh sahipleri ara ara mallarını bağırarak över (oyuncu çarşıdayken, dükkânlar açıkken).
+func _vendor_calls(delta: float) -> void:
+	_call_t -= delta
+	if _call_t > 0.0 or player == null or (Net.online and not Net.is_host()):
+		return
+	_call_t = randf_range(9.0, 20.0)
+	var h := Game.hour()
+	if h < 6.5 or h >= 20.5:
+		return
+	var near: Array = []
+	for m in merchants:
+		var a: Actor = m[0]
+		if is_instance_valid(a) and a.global_position.distance_to(player.global_position) < 32.0 and not Voice.is_speaking(a):
+			near.append(m)
+	if near.is_empty():
+		return
+	var pick: Array = near[randi() % near.size()]
+	var calls: Array = CALLS.get(pick[1], [])
+	if calls.is_empty():
+		return
+	pick[0].act("talk", 2.5, true)
+	pick[0].say(calls[randi() % calls.size()], 3.0, 10.0)
+
 func _process(delta: float) -> void:
 	super._process(delta)
+	_vendor_calls(delta)
 	var h := Game.hour()
 	_wp_t -= delta
 	if _wp_t <= 0.0 and hud:
