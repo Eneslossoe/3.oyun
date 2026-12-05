@@ -49,9 +49,7 @@ var max_drop := 7.0
 var _b := {}
 var _occ := {}
 var _cols: Array = [] # [Transform3D, Vector3]
-var _cyp: Array = []
-var _oli: Array = []
-var _bush: Array = []
+var _trees := {} # tür -> [Transform3D]
 var _colmn: Array = [] # [Vector3 taban, yükseklik]
 var house_count := 0
 ## Arazi malzemesi (boşsa ortak B.terrain_mat): sahnenin düz zeminiyle aynı olmalı.
@@ -814,13 +812,9 @@ func add_tree(kind: String, p: Vector2, s: float = 1.0) -> void:
 	var h := height(p.x, p.y)
 	var sc := s * rng.randf_range(0.8, 1.25)
 	var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(p.x, h, p.y))
-	match kind:
-		"cypress":
-			_cyp.append(xf)
-		"olive":
-			_oli.append(xf)
-		_:
-			_bush.append(xf)
+	if not _trees.has(kind):
+		_trees[kind] = []
+	(_trees[kind] as Array).append(xf)
 
 ## Tepeleri ve boş araziyi ağaçla/çalıyla kapla.
 func scatter_trees(count: int, r_min: float, r_max: float) -> void:
@@ -835,9 +829,12 @@ func scatter_trees(count: int, r_min: float, r_max: float) -> void:
 			continue
 		var roll := rng.randf()
 		if h > 25.0:
-			add_tree("bush" if roll < 0.75 else "cypress", p, 1.0 + h / 120.0)
+			# yamaçlar: kızılçam ormanı ve maki
+			add_tree("pine" if roll < 0.55 else ("bush" if roll < 0.85 else ("stone_pine" if roll < 0.93 else "cypress")), p, 1.0 + h / 160.0)
+		elif h > 6.0:
+			add_tree("pine" if roll < 0.35 else ("olive" if roll < 0.6 else ("stone_pine" if roll < 0.75 else ("bush" if roll < 0.9 else "cypress"))), p)
 		else:
-			add_tree("olive" if roll < 0.55 else ("cypress" if roll < 0.8 else "bush"), p)
+			add_tree("olive" if roll < 0.45 else ("cypress" if roll < 0.65 else ("stone_pine" if roll < 0.78 else ("oak" if roll < 0.88 else "bush"))), p)
 
 func tree_line(a: Vector2, b: Vector2, spacing: float, kind: String = "cypress") -> void:
 	var L := a.distance_to(b)
@@ -929,38 +926,9 @@ func build(terrain_size: float = 1200.0, cells: int = 96, ground_half: float = 2
 		var bm := BoxMesh.new()
 		bm.size = Vector3(0.95, 0.4, 0.95)
 		root.add_child(_multimesh(caps, bm, B.mat("marble", 0.5)))
-	# ağaçlar: uzakta fotoğraf kesitinden çapraz düzlemler (tek MultiMesh), yakında (B.TREE_LOD)
-	# 3B ağaçlar; 3B olanlar 64 m'lik bölgelerde, bölge uzaktaysa hiç çizilmez
-	for pair in [["cypress", _cyp], ["olive", _oli], ["bush", _bush]]:
-		var xs: Array = pair[1]
-		if xs.is_empty():
-			continue
-		var kind: String = pair[0]
-		var hq := Game.quality() >= 1
-		var far := _multimesh(xs, B.tree_mesh(kind), B.tree_mat(kind, B.TREE_LOD if hq else 0.0))
-		far.name = "Trees_" + kind
-		root.add_child(far)
-		if not hq:
-			continue # düşük kalite: yalnız düzlemler
-		var chunks := {}
-		for x in xs:
-			var xf: Transform3D = x
-			var key := Vector2i(floori(xf.origin.x / 64.0), floori(xf.origin.z / 64.0))
-			if not chunks.has(key):
-				chunks[key] = []
-			(chunks[key] as Array).append(xf)
-		for key: Vector2i in chunks:
-			var c := Vector3((key.x + 0.5) * 64.0, 0.0, (key.y + 0.5) * 64.0)
-			var rel := []
-			for x in chunks[key]:
-				var xf: Transform3D = x
-				rel.append(Transform3D(xf.basis, xf.origin - c))
-			var near := _multimesh(rel, B.tree3d_mesh(kind), null)
-			near.name = "Trees3D_" + kind
-			near.position = c
-			near.visibility_range_end = B.TREE_LOD + 48.0
-			near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			root.add_child(near)
+	# ağaçlar: uzakta çapraz düzlemler (tek MultiMesh), yakında 3B (Flora.add_trees)
+	for kind in _trees:
+		Flora.add_trees(root, kind, _trees[kind])
 	# hazır modeller: 150 m'lik bölgelere ayrılmış MultiMesh (görüş dışı bölgeler çizilmez)
 	for id in _models:
 		var info := model_info(id)

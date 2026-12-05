@@ -111,6 +111,9 @@ func build() -> void:
 	spawns["default"] = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(A0 - 2.5, 0.1, 0))
 	_exit_gate = Interactable.make(self, Vector3(A0 - 0.5, 1.2, 0), "Ludus'a dön", _leave, 3.0)
 	_exit_gate.enabled = false
+	# tribünlerin üstünde dönen güvercinler ve kırlangıçlar
+	Fauna.flock(self, "pigeon", Vector3(0, 0, 0), 12, 30.0, 26.0, 31)
+	Fauna.flock(self, "swallow", Vector3(0, 0, 0), 10, 22.0, 18.0, 32)
 	# dışarıda tepeler
 	var hill := B.mat("dry_grass", 0.05, Color(0.85, 0.85, 0.75))
 	for i in 7:

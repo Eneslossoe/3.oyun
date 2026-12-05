@@ -32,6 +32,9 @@ func _ready() -> void:
 	rng.seed = 7151 # tüm eşlerde aynı yerleşim için sabit tohum
 	Game.crumb("%s: kuruluyor" % name)
 	env = B.environment(self)
+	# doğa kayıtları (gölet, su, canlılar) önceki sahneden kalmasın
+	Flora.clear()
+	Fauna.clear()
 	build()
 	Game.crumb("%s: kuruldu, oyuncu doğuyor" % name)
 	_spawn_player()
@@ -132,6 +135,8 @@ func _update_lighting(first: bool) -> void:
 	if not day_night or env.is_empty():
 		return
 	var day := B.apply_time(env, Game.hour(), int(Game.p.get("day", 1)))
+	Flora.set_daylight(day)
+	Fauna.set_daylight(day)
 	for l in _flicker:
 		if is_instance_valid(l):
 			(l as OmniLight3D).set_meta("base_e", lerpf(2.6, 1.2, day))

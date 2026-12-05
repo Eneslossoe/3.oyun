@@ -198,6 +198,12 @@ func build() -> void:
 	for i in 40:
 		walk_points.append(Vector3(r.randf_range(-20, 20), 0, r.randf_range(-20, 24)))
 
+	# canlılar: meydanın üstünde kırlangıçlar, tapınağın çevresinde güvercinler, limana doğru
+	# martılar, gece yarasalar
+	Fauna.flock(self, "swallow", Vector3(0, 0, 0), 12, 24.0, 15.0, 21)
+	Fauna.flock(self, "pigeon", Vector3(0, 0, -36), 10, 13.0, 13.0, 22)
+	Fauna.flock(self, "gull", Vector3(-170, 0, 20), 7, 50.0, 42.0, 23)
+	Fauna.flock(self, "bat", Vector3(0, 0, 4), 6, 16.0, 9.0, 24)
 	_spawn_people()
 
 ## Agora'nın çevresi: kuzeyde Celsus'a, güneyde Magnesia Kapısı'na uzanan sütunlu caddeler,

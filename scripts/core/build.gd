@@ -235,7 +235,14 @@ const TREES := {
 	"olive": [5.0, 0.841, 0.585, 3, 0.62, Color(1.12, 1.12, 1.02), 0.22],
 	"cypress": [8.5, 0.183, 0.524, 2, 0.45, Color(1.05, 1.08, 1.0), 0.3],
 	"bush": [1.7, 1.807, 0.515, 3, 0.4, Color(1.08, 1.08, 1.0), 0.0],
+	# 3B modelden pişirilen (tools/bake_trees.gd) kesitler
+	"pine": [13.5, 0.56, 0.561, 3, 0.7, Color(1.0, 1.0, 1.0), 0.3],
+	"stone_pine": [10.6, 1.034, 0.486, 3, 0.86, Color(1.0, 1.0, 1.0), 0.34],
+	"oak": [7.1, 0.883, 0.628, 3, 0.62, Color(1.0, 1.0, 1.0), 0.28],
+	"oleander": [2.5, 1.025, 0.51, 3, 0.6, Color(1.0, 1.0, 1.0), 0.0],
 }
+## 3B modelin üretim yüksekliği (TREES[0] pişirilmiş kesitin tepesidir)
+const TREE_GEN_H := {"pine": 13.0, "stone_pine": 11.0, "oak": 8.0, "oleander": 2.6}
 static var _tree_meshes := {}
 static var _tree_mats := {}
 ## Uzaklık geçişi (LOD) kullanan ağaç malzemeleri: bakış noktası her kare bunlara yazılır.
@@ -285,7 +292,7 @@ static func tree_mat(kind: String, lod_near: float = 0.0) -> ShaderMaterial:
 	m.set_shader_parameter("crown", float(t[4]))
 	var c: Color = t[5]
 	m.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
-	m.set_shader_parameter("sway", 0.012 if kind == "cypress" else 0.02)
+	m.set_shader_parameter("sway", TREE_SWAY.get(kind, 0.02))
 	_tree_mats[key] = m
 	return m
 
@@ -294,12 +301,23 @@ static func tree_mat(kind: String, lod_near: float = 0.0) -> ShaderMaterial:
 ## kameraya dönük yaprak öbeği kartları (leaves.png atlası). TREE_LOD metreden ötesi eski
 ## çapraz düzlemlerle çizilir; geçiş titreşimli karışımla.
 const TREE_LOD := 60.0
-## atlas satırı, kabuk rengi
+## Kaliteye göre 3B ağaç mesafesi (ötesi çapraz düzlem): orta kalitede telefon yükü için daha yakın.
+static func tree_lod() -> float:
+	return 62.0 if Game.quality() >= 2 else 44.0
+## atlas satırı, kabuk rengi, yaprak atlası (ATLAS sırası), kabuk dokusu
 const TREE3D := {
-	"olive": [0, Color(0.95, 0.92, 0.88)],
-	"cypress": [1, Color(0.62, 0.5, 0.42)],
-	"bush": [2, Color(0.55, 0.46, 0.38)],
+	"olive": [0, Color(0.95, 0.92, 0.88), 0, "bark"],
+	"cypress": [1, Color(0.62, 0.5, 0.42), 0, "bark"],
+	"bush": [2, Color(0.55, 0.46, 0.38), 0, "bark"],
+	"pine": [0, Color(1.0, 1.0, 1.0), 1, "bark_pine"],
+	"stone_pine": [1, Color(0.92, 0.9, 0.88), 1, "bark_pine"],
+	"oak": [2, Color(0.62, 0.58, 0.55), 1, "bark"],
+	"oleander": [3, Color(0.6, 0.55, 0.48), 1, "bark"],
 }
+## yaprak atlasları: [doku adı, satır sayısı] (hücre 256 px, 4 sütun)
+const ATLAS := [["leaves", 3], ["leaves2", 4]]
+## rüzgârda salınım (tepe yüksekliğine oranla)
+const TREE_SWAY := {"cypress": 0.012, "pine": 0.01, "stone_pine": 0.008, "oak": 0.014}
 static var _tree3d := {}
 static var _tree3d_mats := {}
 
@@ -309,13 +327,14 @@ static func tree3d_mats(kind: String, far: float) -> Array:
 	if _tree3d_mats.has(key):
 		return _tree3d_mats[key]
 	var h: float = TREES[kind][0]
-	var sway := 0.012 if kind == "cypress" else 0.02
+	var sway: float = TREE_SWAY.get(kind, 0.02)
+	var info: Array = TREE3D[kind]
 	var bark := ShaderMaterial.new()
 	bark.shader = load("res://assets/shaders/tree_bark.gdshader")
-	bark.set_shader_parameter("tex", load("res://assets/textures/trees/bark.png"))
+	bark.set_shader_parameter("tex", load("res://assets/textures/trees/%s.png" % info[3]))
 	var leaves := ShaderMaterial.new()
 	leaves.shader = load("res://assets/shaders/tree_leaves.gdshader")
-	leaves.set_shader_parameter("tex", load("res://assets/textures/trees/leaves.png"))
+	leaves.set_shader_parameter("tex", load("res://assets/textures/trees/%s.png" % ATLAS[int(info[2])][0]))
 	for m in [bark, leaves]:
 		m.set_shader_parameter("height", h)
 		m.set_shader_parameter("sway", sway)
@@ -330,7 +349,7 @@ static func tree3d_mesh(kind: String) -> ArrayMesh:
 		return _tree3d[kind]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind) + 77
-	var H: float = TREES[kind][0]
+	var H: float = TREE_GEN_H.get(kind, TREES[kind][0])
 	var limbs: Array = [] # [a, b, ra, rb]
 	var tips: Array = []
 	var cards: Array = [] # [merkez, boyut(Vector2), dönüş, ton]
@@ -342,6 +361,19 @@ static func tree3d_mesh(kind: String) -> ArrayMesh:
 		"cypress":
 			limbs.append([Vector3(0, -0.15, 0), Vector3(0, 1.4, 0), 0.17, 0.12])
 			limbs.append([Vector3(0, 1.4, 0), Vector3(0.05, H * 0.92, 0.03), 0.12, 0.02])
+		"pine":
+			_grow_pine(limbs, tips, rng, H)
+		"stone_pine":
+			_grow_stone_pine(limbs, tips, rng, H)
+		"oak":
+			_grow(limbs, tips, rng, Vector3(0, -0.15, 0), Vector3(rng.randf_range(-0.1, 0.1), 1, rng.randf_range(-0.1, 0.1)).normalized(), 2.7, 0.3, 0.2, 0, [3, 3, 2], [0.55, 0.62, 0.6], 0.66, 0.24)
+		"oleander":
+			for i in 7:
+				var a := TAU * (i + rng.randf() * 0.7) / 7.0
+				var d := Vector3(cos(a) * 0.45, 1.0, sin(a) * 0.45).normalized()
+				var L := rng.randf_range(1.6, 2.3)
+				limbs.append([Vector3(cos(a) * 0.1, -0.1, sin(a) * 0.1), d * L, 0.045, 0.02])
+				tips.append(d * L)
 		_:
 			for i in 4:
 				var a := TAU * (i + rng.randf() * 0.6) / 4.0
@@ -380,6 +412,57 @@ static func tree3d_mesh(kind: String) -> ArrayMesh:
 				var c := _card(rng, p, sz, 1.3)
 				c[2] = rng.randf_range(-0.25, 0.25)
 				cards.append(c)
+		"pine":
+			var lo := Vector3(1e9, 1e9, 1e9)
+			var hi := -lo
+			for t: Vector3 in tips:
+				lo = lo.min(t)
+				hi = hi.max(t)
+			center = (lo + hi) * 0.5
+			radii = ((hi - lo) * 0.5).max(Vector3(1.5, 1.5, 1.5)) + Vector3(0.6, 0.6, 0.6)
+			# dal uçlarında iğne yastıkları: uç çevresinde yatay, yassı öbek
+			for t: Vector3 in tips:
+				for k in rng.randi_range(4, 6):
+					var a := rng.randf() * TAU
+					var rr := rng.randf_range(0.0, 0.95)
+					var p: Vector3 = t + Vector3(cos(a) * rr, rng.randf_range(-0.3, 0.45), sin(a) * rr)
+					cards.append(_card(rng, p, rng.randf_range(1.7, 2.4), 0.8))
+			# dalların dış yarısı boyunca seyrek kartlar (tacın içi tamamen boş görünmesin)
+			for l in limbs:
+				var la: Vector3 = l[0]
+				var lb: Vector3 = l[1]
+				if float(l[2]) < 0.06 and la.y > H * 0.4 and rng.randf() < 0.8:
+					cards.append(_card(rng, la.lerp(lb, rng.randf_range(0.3, 0.7)) + Vector3(0, 0.2, 0), rng.randf_range(1.4, 1.9), 0.8))
+		"stone_pine":
+			var R := H * 0.43 * rng.randf_range(0.92, 1.08)
+			var yc := H * 0.86
+			center = Vector3(0, yc, 0)
+			radii = Vector3(R, 1.3, R)
+			for i in 150:
+				var a := rng.randf() * TAU
+				var rr := R * sqrt(rng.randf())
+				var dome := sqrt(maxf(0.0, 1.0 - pow(rr / R, 2.0)))
+				var yy := yc - 0.55 + dome * 1.6 * rng.randf_range(0.55, 1.0)
+				cards.append(_card(rng, Vector3(cos(a) * rr, yy, sin(a) * rr), rng.randf_range(1.7, 2.4), 0.8))
+			for t: Vector3 in tips:
+				cards.append(_card(rng, t + Vector3(0, 0.2, 0), rng.randf_range(1.6, 2.0), 0.8))
+		"oak":
+			var lo := Vector3(1e9, 1e9, 1e9)
+			var hi := -lo
+			for t: Vector3 in tips:
+				lo = lo.min(t)
+				hi = hi.max(t)
+			center = (lo + hi) * 0.5 + Vector3(0, 0.4, 0)
+			radii = Vector3(maxf(2.2, (hi.x - lo.x) * 0.5 + 1.1), maxf(1.8, (hi.y - lo.y) * 0.5 + 0.9), maxf(2.2, (hi.z - lo.z) * 0.5 + 1.1))
+			for t: Vector3 in tips:
+				for k in 2:
+					var p: Vector3 = t + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.2, 0.6), rng.randf_range(-0.6, 0.6))
+					cards.append(_card(rng, p, rng.randf_range(1.3, 1.8), 1.0))
+			_fill_cards(cards, rng, center, radii, 60, 1.3, 1.8, 1.0)
+		"oleander":
+			center = Vector3(0, 1.6, 0)
+			radii = Vector3(1.35, 1.05, 1.35)
+			_fill_cards(cards, rng, center, radii, 40, 0.9, 1.3, 1.0)
 		_:
 			center = Vector3(0, 0.62, 0)
 			radii = Vector3(H * float(TREES[kind][1]) * 0.42, 0.95, H * float(TREES[kind][1]) * 0.42)
@@ -388,11 +471,12 @@ static func tree3d_mesh(kind: String) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bcol: Color = TREE3D[kind][1]
 	for l in limbs:
-		_limb(st, l[0], l[1], l[2], l[3], 7 if float(l[2]) > 0.1 else 5, bcol)
+		_limb(st, l[0], l[1], l[2], l[3], 8 if float(l[2]) > 0.2 else (6 if float(l[2]) > 0.07 else 4), bcol)
 	var m := st.commit()
-	m.surface_set_material(0, tree3d_mats(kind, TREE_LOD)[0])
+	m.surface_set_material(0, tree3d_mats(kind, tree_lod())[0])
 	# yapraklar
 	var row: int = TREE3D[kind][0]
+	var rows_n: float = float(ATLAS[int(TREE3D[kind][2])][1])
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var maxs := 0.0
@@ -408,8 +492,8 @@ static func tree3d_mesh(kind: String) -> ArrayMesh:
 			var tmp := u0
 			u0 = u1
 			u1 = tmp
-		var v0 := (row * 256.0 + 3.0) / 768.0
-		var v1 := ((row + 1) * 256.0 - 3.0) / 768.0
+		var v0 := (row * 256.0 + 3.0) / (256.0 * rows_n)
+		var v1 := ((row + 1) * 256.0 - 3.0) / (256.0 * rows_n)
 		# ışık normali: taç merkezinden dışa (elipsoit uzayında) + yukarı
 		var q := (p - center) / radii
 		var n := (q.normalized() * 0.75 + Vector3.UP * 0.5).normalized()
@@ -429,12 +513,82 @@ static func tree3d_mesh(kind: String) -> ArrayMesh:
 			st.set_uv2(Vector2(o.x * cs - o.y * sn, o.x * sn + o.y * cs))
 			st.add_vertex(p)
 	st.commit(m)
-	m.surface_set_material(1, tree3d_mats(kind, TREE_LOD)[1])
+	m.surface_set_material(1, tree3d_mats(kind, tree_lod())[1])
 	# köşeler kart merkezlerinde: görünürlük kutusu kart boyunca genişletilmeli
 	var bb := m.get_aabb().grow(maxs * 0.75 + 0.4)
 	m.custom_aabb = bb
 	_tree3d[kind] = m
 	return m
+
+## Kızılçam: hafif eğik, alt yarısı çıplak gövde; üst yarıda katlar halinde yukarı kıvrık dallar.
+static func _grow_pine(limbs: Array, tips: Array, rng: RandomNumberGenerator, H: float) -> void:
+	var lean := Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7))
+	var prev := Vector3(0, -0.15, 0)
+	var pts: Array = [prev]
+	for i in 6:
+		var t := float(i + 1) / 6.0
+		var p := Vector3(0, H * 0.94 * t, 0) + lean * t * t + Vector3(rng.randf_range(-0.1, 0.1), 0, rng.randf_range(-0.1, 0.1)) * (1.0 - t)
+		limbs.append([prev, p, lerpf(0.32, 0.05, float(i) / 6.0), lerpf(0.32, 0.05, t)])
+		prev = p
+		pts.append(p)
+	# kuruyup kırılmış alt dal kalıntıları
+	for i in 3:
+		var y := H * rng.randf_range(0.18, 0.36)
+		var b := _on_polyline(pts, y)
+		var az := rng.randf() * TAU
+		limbs.append([b, b + Vector3(cos(az), 0.1, sin(az)) * rng.randf_range(0.3, 0.6), 0.04, 0.015])
+	var y := H * 0.42
+	while y < H * 0.9:
+		var t := (y / H - 0.42) / 0.48
+		for k in rng.randi_range(2, 3):
+			var az := rng.randf() * TAU
+			var el := lerpf(0.12, 0.65, t) + rng.randf_range(-0.12, 0.15)
+			var dv := Vector3(cos(az) * cos(el), sin(el), sin(az) * cos(el))
+			var base := _on_polyline(pts, y)
+			var L := lerpf(3.8, 1.5, t) * rng.randf_range(0.75, 1.15)
+			var mid := base + dv * L * 0.55 + Vector3(0, -0.12, 0)
+			var tip := base + dv * L + Vector3(0, 0.4, 0)
+			limbs.append([base, mid, 0.1, 0.055])
+			limbs.append([mid, tip, 0.055, 0.02])
+			tips.append(tip)
+			if rng.randf() < 0.7:
+				var sd := (dv + Vector3(rng.randf_range(-0.8, 0.8), 0.35, rng.randf_range(-0.8, 0.8))).normalized()
+				var s2 := mid + sd * L * 0.42
+				limbs.append([mid, s2, 0.035, 0.015])
+				tips.append(s2)
+		y += rng.randf_range(0.9, 1.4)
+	tips.append(prev + Vector3(0, 0.35, 0))
+
+## Fıstıkçamı: düz gövde yarı boyda 3-5 kola ayrılır; kollar yayılıp şemsiye tacı taşır.
+static func _grow_stone_pine(limbs: Array, tips: Array, rng: RandomNumberGenerator, H: float) -> void:
+	var top := Vector3(rng.randf_range(-0.35, 0.35), H * 0.52, rng.randf_range(-0.35, 0.35))
+	var mid := top * Vector3(0.4, 0.5, 0.4)
+	limbs.append([Vector3(0, -0.15, 0), mid, 0.38, 0.32])
+	limbs.append([mid, top, 0.32, 0.26])
+	var n := rng.randi_range(3, 5)
+	var az0 := rng.randf() * TAU
+	for k in n:
+		var az := az0 + TAU * (k + rng.randf_range(-0.2, 0.2)) / n
+		var e1 := deg_to_rad(rng.randf_range(38.0, 55.0))
+		var d1 := Vector3(cos(az) * sin(e1), cos(e1), sin(az) * sin(e1))
+		var p1 := top + d1 * H * rng.randf_range(0.22, 0.3)
+		limbs.append([top, p1, 0.2, 0.13])
+		for j in rng.randi_range(2, 3):
+			var az2 := az + rng.randf_range(-0.9, 0.9)
+			var e2 := deg_to_rad(rng.randf_range(62.0, 80.0))
+			var d2 := Vector3(cos(az2) * sin(e2), cos(e2), sin(az2) * sin(e2))
+			var p2 := p1 + d2 * rng.randf_range(2.0, 3.0)
+			limbs.append([p1, p2, 0.11, 0.04])
+			tips.append(p2)
+
+## Gövde çizgisi üzerinde verilen yükseklikteki nokta.
+static func _on_polyline(pts: Array, y: float) -> Vector3:
+	for i in range(1, pts.size()):
+		var a: Vector3 = pts[i - 1]
+		var b: Vector3 = pts[i]
+		if y <= b.y:
+			return a.lerp(b, clampf((y - a.y) / maxf(0.001, b.y - a.y), 0.0, 1.0))
+	return pts[pts.size() - 1]
 
 static func _card(rng: RandomNumberGenerator, p: Vector3, s: float, elong: float) -> Array:
 	var g := rng.randf_range(0.82, 1.1)
@@ -808,33 +962,46 @@ static func environment(parent: Node, sun_dir: Vector3 = Vector3(-50, -35, 0), w
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.68, 0.62)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.62, 0.69, 0.82)
+	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = 0.92
 	env.tonemap_white = 6.0
+	# hava perspektifi: uzak tepeler gökyüzü rengine karışır ama gri bir perdeye boğulmaz;
+	# alçakta biraz daha yoğun pus (ova üstünde sıcak hava), güneşe bakınca parlayan sis
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.76, 0.78, 0.8)
-	env.fog_density = 0.0012
-	env.fog_sky_affect = 0.1
-	env.fog_aerial_perspective = 0.55
-	if Game.quality() >= 2:
+	env.fog_light_color = Color(0.74, 0.79, 0.86)
+	env.fog_density = 0.00075
+	env.fog_sky_affect = 0.06
+	env.fog_aerial_perspective = 0.7
+	env.fog_sun_scatter = 0.18
+	env.fog_height = 6.0
+	env.fog_height_density = 0.0016
+	if Game.quality() >= 1:
 		env.glow_enabled = true
-		env.glow_intensity = 0.5
-	# renk düzenleme: Akdeniz güneşinde aşırı turuncu/doygun görünmesin
+		env.glow_intensity = 0.32 if Game.quality() == 1 else 0.42
+		env.glow_strength = 0.9
+		env.glow_bloom = 0.03
+		env.glow_hdr_threshold = 1.05
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	# renk düzenleme: canlı ama abartısız Akdeniz renkleri, biraz daha belirgin kontrast
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.86
-	env.adjustment_contrast = 1.06
-	env.adjustment_brightness = 0.98
+	env.adjustment_saturation = 1.0
+	env.adjustment_contrast = 1.1
+	env.adjustment_brightness = 0.99
 	we.environment = env
 	parent.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = sun_dir
 	sun.light_color = Color(1.0, 0.93, 0.8).lerp(Color.WHITE, 1.0 - warm)
-	sun.light_energy = 0.9
+	sun.light_energy = 1.3
 	sun.shadow_enabled = Game.quality() >= 1
-	sun.directional_shadow_max_distance = 60.0
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.2
+	sun.directional_shadow_max_distance = 70.0 if Game.quality() >= 2 else 55.0
+	sun.directional_shadow_blend_splits = Game.quality() >= 2
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Game.quality() == 0 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	parent.add_child(sun)
@@ -866,8 +1033,8 @@ static func apply_time(e: Dictionary, h: float, day_n: int = 1) -> float:
 	# ışık: gündüz güneş, gece ay
 	if sv.y > -0.03:
 		sun.basis = Basis.looking_at(-sv, Vector3.UP)
-		sun.light_energy = 0.95 * smoothstep(-0.03, 0.2, sv.y)
-		sun.light_color = Color(1.0, 0.94, 0.82).lerp(Color(1.0, 0.55, 0.3), dusk)
+		sun.light_energy = 1.32 * smoothstep(-0.03, 0.2, sv.y)
+		sun.light_color = Color(1.0, 0.93, 0.8).lerp(Color(1.0, 0.55, 0.3), dusk)
 	else:
 		sun.basis = Basis.looking_at(-mv, Vector3.UP)
 		sun.light_energy = 0.34 * moon_up * (0.45 + 0.55 * full)
@@ -895,8 +1062,10 @@ static func apply_time(e: Dictionary, h: float, day_n: int = 1) -> float:
 	sky.set_shader_parameter("cloud_color", cc)
 	sky.set_shader_parameter("cloud_shade", Color(0.07, 0.08, 0.12).lerp(Color(0.62, 0.66, 0.74), day).lerp(Color(0.6, 0.38, 0.4), dusk * 0.5))
 	# ortam ışığı: gece mavimsi ama okunur
-	env.ambient_light_energy = lerpf(0.5, 0.55, day)
-	env.ambient_light_color = Color(0.4, 0.48, 0.74).lerp(Color(0.72, 0.68, 0.62), day)
-	env.fog_light_color = Color(0.1, 0.12, 0.2).lerp(Color(0.76, 0.78, 0.8), day).lerp(Color(0.9, 0.6, 0.45), dusk * 0.5)
-	env.tonemap_exposure = lerpf(1.15, 0.95, day)
+	# gündüz gölgeler gökyüzünden mavimsi dolgu alır (güneşle sıcak/soğuk karşıtlığı)
+	env.ambient_light_energy = lerpf(0.5, 0.42, day)
+	env.ambient_light_color = Color(0.4, 0.48, 0.74).lerp(Color(0.62, 0.69, 0.82), day).lerp(Color(0.72, 0.6, 0.6), dusk * 0.4)
+	env.fog_light_color = Color(0.1, 0.12, 0.2).lerp(Color(0.74, 0.79, 0.86), day).lerp(Color(0.92, 0.62, 0.46), dusk * 0.6)
+	env.fog_sun_scatter = 0.18 * day + 0.25 * dusk
+	env.tonemap_exposure = lerpf(1.15, 0.92, day)
 	return day

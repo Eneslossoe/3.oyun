@@ -655,7 +655,7 @@ func combat_hint() -> void:
 	say("Doktore", "Yüzüne nişan al: kafaya inen darbe daha çok yaralar, bacağa vurursan topallar. Kalkanın kalkıkken saldırırsan kalkanınla itip gardını kırarsın.", 9.0)
 	await get_tree().create_timer(9.5).timeout
 	var btn := "El düğmesine" if bool(settings.get("touch", is_mobile())) else "E tuşuna"
-	say("Doktore", "Halka turuncu yanarsa kalkan darbesi geliyor: savunma işe yaramaz, kaç! Rakip sersemleyip dizini kırınca %s bas: işini bitir." % btn, 9.0)
+	say("Doktore", "Halka turuncu yanarsa kalkan darbesi geliyor: savunma işe yaramaz, kaç! Canı azalmış rakip sersemleyip sendelediğinde İNFAZ ET yazar: o an %s bas, işini bitir." % btn, 9.0)
 
 func toast(text: String, c: Color = Color.WHITE) -> void:
 	notify.emit(text, c)

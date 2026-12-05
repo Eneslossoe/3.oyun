@@ -10,6 +10,8 @@ uniform float r0 = -1.0; // < 0: kent merkezi yok
 uniform float r1 = 0.0;
 uniform float uv_scale = 0.19;
 uniform bool hq = true;
+// çam ormanı tabanı: bu x'in doğusu kuru iğne yaprak ve kozalak örtüsü (1e6: kapalı)
+uniform float forest_x = 1000000.0;
 varying vec3 wpos;
 varying vec3 wnrm;
 
@@ -38,6 +40,13 @@ void fragment() {
 		float n = texture(grass, wpos.xz * 0.011).g + texture(dirt, wpos.xz * 0.027).r - 1.0;
 		float k = 1.0 - smoothstep(r0, r1, length(wpos.xz - center) + n * 40.0);
 		col = mix(col, d, k);
+	}
+	// orman tabanı: kahverengi iğne yaprak halısı, yer yer çimen adacıkları
+	if (wpos.x > forest_x - 14.0) {
+		float fk = smoothstep(forest_x - 6.0, forest_x + 10.0, wpos.x + (m1 - 0.5) * 18.0 + (m2 - 0.5) * 10.0);
+		vec3 needle = texture(dirt, uv * 0.9 + vec2(0.37, 0.11)).rgb * vec3(0.66, 0.5, 0.36);
+		needle *= mix(0.8, 1.1, texture(grass, uv * 0.5).r);
+		col = mix(col, needle, fk * mix(0.55, 0.85, m2));
 	}
 	// yükseldikçe maki: koyu zeytin yeşili ve gölgeli
 	float hk = smoothstep(4.0, 55.0, wpos.y);

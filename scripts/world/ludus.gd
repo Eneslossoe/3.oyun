@@ -34,7 +34,9 @@ func build() -> void:
 	var cobble := B.mat("cobble", 0.45)
 
 	# --- zemin
-	B.ground(self, 520, B.terrain_mat())
+	_terrain_mat = B.terrain_mat().duplicate() as ShaderMaterial
+	_terrain_mat.set_shader_parameter("forest_x", 44.0)
+	B.ground(self, 520, _terrain_mat)
 	B.box(self, Vector3(72, 0.04, 60), Vector3(0, -0.01, 0), dirt, false)
 	B.box(self, Vector3(40, 0.04, 28), Vector3(0, 0.0, 0), sand, false)
 	B.box(self, Vector3(6, 0.04, 90), Vector3(0, -0.005, 75), cobble, false)
@@ -305,32 +307,38 @@ func _ring(c: Vector3, r: float) -> void:
 	ring.material_override = B.color_mat(Color(0.5, 0.36, 0.22))
 	add_child(ring)
 
+const POND_C := Vector2(-60, 18)
+const POND_C3 := Vector3(-60, 0, 18)
+const POND_R := 8.0
+var _cover_noise := FastNoiseLite.new()
+var _terrain_mat: ShaderMaterial
+
+func _tree_at(trees: Dictionary, kind: String, p: Vector2, s: float) -> void:
+	if not trees.has(kind):
+		trees[kind] = []
+	(trees[kind] as Array).append(Flora._tree_xf(rng, Vector3(p.x, 0.0, p.y), s))
+
+## Okulun çevresi: güneyde (kapı önü) servi yolu ve zeytin korusu, doğuda içine yürünebilen
+## kızılçam ormanı (fıstıkçamı, meşe, maki altı), batıda çiçekli çayır, sazlı gölet ve zakkumlar,
+## kuzeyde sıra sıra zeytinlik. Ağaçlar bölgelere ayrılmış MultiMesh (Flora); zemin çimen öbekleri,
+## kır çiçekleri ve taşlarla kaplı.
 func _outside() -> void:
 	var r := rng
-	# servi sırası yol boyunca, okul çevresinde birkaç zeytin
+	var trees := {}
+	# servi sırası yol boyunca
 	for i in 10:
-		B.prop(self, "cypress", Vector3(-6.5, 0, 36 + i * 7), r.randf() * TAU, r.randf_range(0.85, 1.15))
-		B.prop(self, "cypress", Vector3(6.5, 0, 36 + i * 7), r.randf() * TAU, r.randf_range(0.85, 1.15))
-		forest_pts.append(Vector2(-6.5, 36 + i * 7))
-		forest_pts.append(Vector2(6.5, 36 + i * 7))
-	for i in 14:
-		var ang := r.randf() * TAU
-		var d := r.randf_range(46, 85)
-		var p := Vector3(cos(ang) * d, 0, sin(ang) * d)
-		if absf(p.x) < 12 and p.z > 30:
-			continue
-		B.prop(self, "olive" if r.randf() < 0.7 else "cypress", p, r.randf() * TAU, r.randf_range(0.8, 1.3), "none")
-		forest_pts.append(Vector2(p.x, p.z))
-	# kapının iki yanında koru: zeytin, servi (aralarında yürüyünce kuş cıvıltısı ve yaprak hışırtısı)
-	var grove := 18 if Game.quality() >= 1 else 11
+		for sx: float in [-6.5, 6.5]:
+			var p := Vector2(sx, 36 + i * 7)
+			_tree_at(trees, "cypress", p, r.randf_range(0.85, 1.15))
+			forest_pts.append(p)
+	# kapının iki yanında koru: zeytin, servi
+	var grove := 16 if Game.quality() >= 1 else 10
 	for side: float in [-1.0, 1.0]:
 		var placed := 0
 		var tries := 0
 		while placed < grove and tries < 200:
 			tries += 1
-			var gp := Vector2(side * r.randf_range(15.0, 82.0), r.randf_range(38.0, 96.0))
-			if gp.distance_to(Vector2(0, 8)) > 83.0:
-				continue
+			var gp := Vector2(side * r.randf_range(13.0, 40.0), r.randf_range(38.0, 98.0))
 			var ok := true
 			for q in forest_pts:
 				if q.distance_squared_to(gp) < 30.0:
@@ -338,9 +346,117 @@ func _outside() -> void:
 					break
 			if not ok:
 				continue
-			B.prop(self, "olive" if r.randf() < 0.65 else "cypress", Vector3(gp.x, 0, gp.y), r.randf() * TAU, r.randf_range(0.8, 1.3), "trunk")
+			_tree_at(trees, "olive" if r.randf() < 0.7 else "cypress", gp, r.randf_range(0.8, 1.3))
 			forest_pts.append(gp)
 			placed += 1
+	# doğu: kızılçam ormanı (düzensiz kenar, açıklıklar); sınırın ötesine, tepelere kadar sürer
+	var fn := FastNoiseLite.new()
+	fn.seed = 77
+	fn.frequency = 0.03
+	var fpts := Flora.poisson(Rect2(40, -130, 200, 222), 6.4, r, func(p: Vector2) -> bool:
+		if p.x < 44.0 + fn.get_noise_2d(p.x, p.y) * 7.0:
+			return false
+		if p.y > 88.0 + fn.get_noise_2d(p.x, 0.0) * 6.0:
+			return false # kuzeyde şehir başlar
+		if p.distance_to(Vector2(0, 8)) > 245.0:
+			return false
+		return fn.get_noise_2d(p.x * 1.7 + 50.0, p.y * 1.7) < 0.42)
+	for p in fpts:
+		var roll := r.randf()
+		_tree_at(trees, "pine" if roll < 0.74 else ("stone_pine" if roll < 0.88 else "oak"), p, 1.0)
+		if p.distance_to(Vector2(0, 8)) < 130.0:
+			forest_pts.append(p)
+	# orman altı: maki çalıları, kenarlarda zakkum
+	var bpts := Flora.poisson(Rect2(40, -110, 150, 200), 4.0, r, func(p: Vector2) -> bool:
+		return p.x > 46.0 + fn.get_noise_2d(p.x, p.y) * 7.0 and p.distance_to(Vector2(0, 8)) < 170.0 and fn.get_noise_2d(p.x * 3.0, p.y * 3.0) > -0.1)
+	for p in bpts:
+		_tree_at(trees, "bush" if p.x > 56.0 or r.randf() < 0.6 else "oleander", p, r.randf_range(0.75, 1.3))
+	# batı: çiçekli çayır, sazlı gölet, kıyısında zakkumlar; dağınık meşe ve fıstıkçamları
+	Flora.pond(self, POND_C, POND_R, 11)
+	for i in 16:
+		var a := TAU * i / 16.0 + r.randf_range(-0.15, 0.15)
+		if i % 5 == 2:
+			continue # suya inilen boşluk
+		var rr := POND_R + r.randf_range(2.2, 4.5)
+		_tree_at(trees, "oleander", POND_C + Vector2(cos(a), sin(a)) * rr, r.randf_range(0.8, 1.2))
+	var wpts := Flora.poisson(Rect2(-190, -110, 150, 230), 17.0, r, func(p: Vector2) -> bool:
+		return p.x < -44.0 and p.distance_to(POND_C) > POND_R + 7.0 and p.distance_to(Vector2(0, 8)) < 200.0)
+	for p in wpts:
+		var roll := r.randf()
+		_tree_at(trees, "oak" if roll < 0.55 else ("stone_pine" if roll < 0.85 else "olive"), p, r.randf_range(0.9, 1.15))
+		if p.distance_to(Vector2(0, 8)) < 120.0:
+			forest_pts.append(p)
+	# kuzey: zeytinlik (sıralar, hafif kaymalı)
+	for ix in range(-4, 5):
+		for iz in 9:
+			var p := Vector2(ix * 7.6 + r.randf_range(-0.8, 0.8), -42.0 - iz * 7.6 + r.randf_range(-0.8, 0.8))
+			if absf(p.x) > 36.0:
+				continue
+			_tree_at(trees, "olive", p, r.randf_range(0.8, 1.05))
+			if iz < 5:
+				forest_pts.append(p)
+	for kind in trees:
+		Flora.add_trees(self, kind, trees[kind], func(o: Vector3) -> bool:
+			return Vector2(o.x, o.z).distance_to(Vector2(0, 8)) < 96.0)
+	# zemin örtüsü: çimen öbekleri, kır çiçekleri, taşlar
+	Game.crumb("ludus: zemin örtüsü")
+	_cover_noise.seed = 9
+	_cover_noise.frequency = 0.045
+	Flora.cover(self, Rect2(-150, -140, 300, 300), _cover_density, 23)
+	# canlılar: ormanın üstünde kargalar, avluda kırlangıçlar, denize doğru martılar; gece göletin
+	# ve avlunun üstünde yarasalar; çayırda kelebekler; gölet ve orman kıyısında ateşböcekleri
+	Fauna.flock(self, "crow", Vector3(110, 0, -20), 9, 30.0, 28.0, 5)
+	Fauna.flock(self, "swallow", Vector3(0, 0, 4), 12, 20.0, 13.0, 6)
+	Fauna.flock(self, "gull", Vector3(-170, 0, -30), 6, 45.0, 40.0, 7)
+	Fauna.flock(self, "bat", POND_C3 + Vector3(2, 0, 0), 6, 9.0, 5.5, 8)
+	Fauna.flock(self, "bat", Vector3(0, 0, -4), 5, 12.0, 8.0, 9)
+	Fauna.butterflies(self, [Vector3(-70, 0, 48), Vector3(-96, 0, 8), Vector3(-82, 0, -32), POND_C3 + Vector3(9, 0, 6),
+		Vector3(-24, 0, 60), Vector3(-8, 0, -58), Vector3(54, 0, 72)], 7 if Game.quality() >= 1 else 4, 10)
+	Fauna.fireflies(self, POND_C3, 26, 11.0, 11)
+	Fauna.fireflies(self, Vector3(48, 0, 30), 18, 10.0, 12)
+	Fauna.fireflies(self, Vector3(-28, 0, 70), 14, 8.0, 13)
+	_scenery()
+
+## Zemin örtüsü yoğunluğu: (çimen, çiçek, taş, yeşillik). Okulun içi, yol ve gölet boş.
+func _cover_density(x: float, z: float) -> Vector4:
+	if absf(x) < 38.0 and z > -32.0 and z < 32.0:
+		return Vector4.ZERO
+	if absf(x) < 4.0 and z > 28.0:
+		return Vector4.ZERO
+	var d := Vector2(x, z - 8.0).length()
+	var far := 1.0 - smoothstep(105.0, 145.0, d)
+	if far <= 0.0:
+		return Vector4.ZERO
+	var pd := Vector2(x, z).distance_to(POND_C)
+	if pd < POND_R * 0.92:
+		return Vector4.ZERO
+	var n := _cover_noise.get_noise_2d(x, z)
+	var grass := clampf(0.62 + n * 0.85, 0.06, 1.0)
+	var flowers := 0.05 + maxf(0.0, n) * 0.25
+	var rocks := 0.22
+	var green := 0.0
+	if pd < POND_R + 12.0:
+		green = 1.0 - maxf(0.0, pd - POND_R) / 12.0
+		grass = maxf(grass, 0.85)
+	if x < -42.0:
+		# çayır: lekeler halinde çiçek halısı
+		flowers = clampf(0.25 + _cover_noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 1.6, 0.05, 1.0)
+	elif x > 44.0:
+		grass *= 0.4
+		flowers *= 0.25
+		rocks = 0.6
+		green = maxf(green, 0.2)
+	if absf(x) < 9.0 and z > 28.0:
+		grass *= 0.35
+		flowers *= 0.3
+	if absf(x) < 40.0 and z < -32.0:
+		flowers *= 0.6
+	if z > 28.0 and z < 36.0 and absf(x) < 14.0:
+		grass *= 0.4
+	return Vector4(grass * far, flowers * far, rocks * far, green)
+
+## Uzak manzara: Efes, tepeler, Artemis Tapınağı, deniz.
+func _scenery() -> void:
 	# Efes: tepeler, şehir, tiyatro, surlar, su kemeri (bir kez kurulur, sonra kopyalanır)
 	Game.crumb("ludus: şehir")
 	add_child(City.cached("ludus", _build_city))
@@ -398,7 +514,10 @@ func _build_city() -> Node3D:
 		var fp := Vector2(cos(a), sin(a)) * d
 		if c.height(fp.x, fp.y) < 4.0:
 			c.add_farm(fp, c.rng.randf() * TAU)
-	c.scatter_trees(1100, 110, 580)
+	# doğudaki yakın çam ormanını okul kurar (Flora); şehir oraya ağaç saçmasın
+	c.keep_out.append(Rect2(40, -130, 205, 222))
+	c.terrain_material = _terrain_mat
+	c.scatter_trees(2600 if Game.quality() >= 1 else 1400, 110, 580)
 	# oyuncu okulun çevresinde kalır (şehir kapısına ve evlere giremez)
 	c.add_boundary(Vector2(0, 8), 86.0)
 	var node := c.build(1250.0, 100, 260.0)
