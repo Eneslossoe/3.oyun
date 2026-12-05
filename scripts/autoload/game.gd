@@ -599,6 +599,7 @@ func quality() -> int:
 # ---------------------------------------------------------------- sahne
 func goto_scene(path: String, tag: String = "") -> void:
 	crumb("sahne -> %s (%s)" % [path.get_file(), tag])
+	Fx.reset()
 	spawn_tag = tag
 	last_scene = get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
 	var tw := create_tween()
@@ -639,14 +640,22 @@ func speaker_node(speaker: String) -> Node3D:
 			return a
 	return null
 
-## İlk dövüşte bir kez: yön yıldızının nasıl okunacağı (Doktore'den).
+## İlk dövüşte bir kez: yön yıldızının nasıl okunacağı (Doktore'den); ardından yeni teknikler.
 func combat_hint() -> void:
-	if bool(p.get("hint_combat", false)):
+	if not bool(p.get("hint_combat", false)):
+		p["hint_combat"] = true
+		await get_tree().create_timer(2.6).timeout
+		var how := "Saldırı düğmesine bas ve parmağını o yana kaydır" if bool(settings.get("touch", is_mobile())) else "Bakışını o yana oynatıp vur"
+		say("Doktore", "Nişangâhın etrafına bak: mavi yay rakibin gardı, oraya vurma. %s; altın ok açık yanı gösterince vur! Kırmızı halka yeşile dönünce kalkanı kaldır." % how, 10.0)
+		await get_tree().create_timer(11.0).timeout
+	if bool(p.get("hint_combat2", false)):
 		return
-	p["hint_combat"] = true
-	await get_tree().create_timer(2.6).timeout
-	var how := "Saldırı düğmesine bas ve parmağını o yana kaydır" if bool(settings.get("touch", is_mobile())) else "Bakışını o yana oynatıp vur"
-	say("Doktore", "Nişangâhın etrafına bak: mavi yay rakibin gardı, oraya vurma. %s; altın ok açık yanı gösterince vur! Kırmızı halka yeşile dönünce kalkanı kaldır." % how, 10.0)
+	p["hint_combat2"] = true
+	await get_tree().create_timer(3.0).timeout
+	say("Doktore", "Yüzüne nişan al: kafaya inen darbe daha çok yaralar, bacağa vurursan topallar. Kalkanın kalkıkken saldırırsan kalkanınla itip gardını kırarsın.", 9.0)
+	await get_tree().create_timer(9.5).timeout
+	var btn := "El düğmesine" if bool(settings.get("touch", is_mobile())) else "E tuşuna"
+	say("Doktore", "Halka turuncu yanarsa kalkan darbesi geliyor: savunma işe yaramaz, kaç! Rakip sersemleyip dizini kırınca %s bas: işini bitir." % btn, 9.0)
 
 func toast(text: String, c: Color = Color.WHITE) -> void:
 	notify.emit(text, c)

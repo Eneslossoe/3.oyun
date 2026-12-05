@@ -39,6 +39,21 @@ var _guard_change_t := 1.5
 var atk_dir := ""
 var windup_total := 0.5
 var _net_poise := -1.0
+## Bacağından yaralandı: bir süre yavaş.
+var _leg_t := 0.0
+## Taktik: son saldırı yönü (kalkan darbesi "bash"), kaçınma / kalkan darbesi bekleme süreleri,
+## kombo (seri saldırı), aldatma (hazırlığı yarıda kesip öbür yandan vurma), geri sıçrama.
+var last_attack_dir := ""
+var _evade_cd := 0.0
+var _bash_cd := 3.0
+var _op_block_t := 0.0
+var _combo_left := 0
+var _feinted := false
+var _bash := false
+var _backstep_t := 0.0
+var _backstep_delay := -1.0
+## Canı azken sendelerse sersemler: oyuncu "İnfaz" yapabilir.
+var dazed := false
 
 func setup_fighter(model_id: String, dname: String, lv: int, mult: Dictionary = {}, tint: Color = Color.WHITE) -> void:
 	setup_actor(model_id, dname, tint)
@@ -92,6 +107,8 @@ func disengage() -> void:
 
 func revive_full() -> void:
 	hp = max_hp
+	if body:
+		body.clear_wounds()
 	if state in ["yielded", "dead"]:
 		state = "idle"
 		idle_anim = "idle"
@@ -108,6 +125,22 @@ func _ai(delta: float) -> void:
 	_st -= delta
 	_guard_t -= delta
 	_poise_t -= delta
+	if _leg_t > 0.0:
+		_leg_t -= delta
+		speed_mul = 0.6 if _leg_t > 0.0 else 1.0
+	_evade_cd -= delta
+	_bash_cd -= delta
+	_backstep_t -= delta
+	if _backstep_delay >= 0.0:
+		_backstep_delay -= delta
+		if _backstep_delay < 0.0 and state in ["recover", "fight"] and _opponent_valid():
+			_backstep(_dir_to_opp(), 3.6)
+	if opponent and is_instance_valid(opponent) and opponent.get("blocking") == true:
+		_op_block_t += delta
+	else:
+		_op_block_t = 0.0
+	if dazed and state != "stagger":
+		dazed = false
 	if state in ["fight", "recover", "block"]:
 		_guard_change_t -= delta
 		if _guard_change_t <= 0.0:
@@ -123,6 +156,11 @@ func _ai(delta: float) -> void:
 		"windup":
 			_face_opp()
 			_has_goal = false
+			# aldatma: usta dövüşçü hazırlığın ortasında yön değiştirir
+			if not _feinted and not _bash and level >= 4 and _st < windup_total * 0.55 and _st > 0.12:
+				_feinted = true
+				if randf() < clampf((level - 3) * 0.045, 0.0, 0.32):
+					_feint()
 			if _st <= 0.0:
 				_strike()
 		"recover", "stagger", "block":
@@ -136,6 +174,8 @@ func _ai(delta: float) -> void:
 			if _yield_t <= 0.0:
 				state = "idle"
 				hp = max_hp * 0.6
+				if body:
+					body.clear_wounds()
 				idle_anim = "idle"
 				oneshot("get_up", "idle")
 		"dead":
@@ -144,6 +184,20 @@ func _ai(delta: float) -> void:
 func _face_opp() -> void:
 	if opponent and is_instance_valid(opponent):
 		face(opponent.global_position)
+
+func _dir_to_opp() -> Vector3:
+	var to := opponent.global_position - global_position
+	to.y = 0.0
+	return to.normalized() if to.length() > 0.01 else -global_basis.z
+
+## Geri sıçrama: rakipten uzaklaş (geri geri adım animasyonu).
+func _backstep(dir: Vector3, force: float) -> void:
+	velocity += -dir * force
+	_backstep_t = 0.38
+	state = "recover"
+	_st = maxf(_st, 0.38)
+	if body:
+		body.play("fight_walk", 0.08, -1.9)
 
 func _fight(delta: float) -> void:
 	if not _opponent_valid():
@@ -160,6 +214,18 @@ func _fight(delta: float) -> void:
 	var to := (op - global_position)
 	to.y = 0
 	var dir := to.normalized()
+	# rakip ağır saldırı hazırlıyorsa geri sıçra (seviyeyle artar)
+	if _evade_cd <= 0.0 and d < reach + 0.9:
+		var oa = opponent.get("_atk")
+		if oa != null and String(oa) in ["charge", "heavy"]:
+			_evade_cd = randf_range(1.4, 2.6)
+			if randf() < clampf(0.1 + level * 0.035, 0.1, 0.5):
+				_backstep(dir, 4.4)
+				return
+	# kalkanının arkasına saklanan rakibe kalkan darbesi: gardı açar
+	if _op_block_t > 1.1 and _bash_cd <= 0.0 and d < reach + 0.3 and level >= 2:
+		_begin_bash()
+		return
 	if d > 7.0:
 		walk_to(op - dir * 1.6, true)
 	elif d > reach + 0.2:
@@ -177,8 +243,13 @@ func _fight(delta: float) -> void:
 
 func _begin_attack() -> void:
 	_has_goal = false
-	_atk_heavy = randf() < 0.22 + level * 0.01
+	_feinted = false
+	_bash = false
+	var prev := _atk_anim
+	_atk_heavy = randf() < 0.22 + level * 0.01 and _combo_left <= 0
 	var opts := ["attack", "slash", "sword_attack"]
+	if prev in opts:
+		opts.erase(prev) # seride aynı yerden iki kez vurma
 	_atk_anim = "heavy" if _atk_heavy else opts[randi() % opts.size()]
 	# oyuncunun ekranında darbenin geldiği taraf (rakibin sağı = oyuncunun solu)
 	atk_dir = {"attack": "thrust", "slash": "right", "sword_attack": "left", "heavy": "top"}[_atk_anim]
@@ -193,23 +264,63 @@ func _begin_attack() -> void:
 	if _atk_heavy:
 		Sfx.play_at("grunt", global_position + Vector3.UP * 1.6, -2.0, 18.0)
 
+## Aldatma: hazırlık yarıda kesilir, başka yönden daha kısa bir hazırlıkla saldırır.
+func _feint() -> void:
+	var opts := ["attack", "slash", "sword_attack"]
+	opts.erase(_atk_anim)
+	_atk_heavy = false
+	_atk_anim = opts[randi() % opts.size()]
+	atk_dir = {"attack": "thrust", "slash": "right", "sword_attack": "left"}[_atk_anim]
+	var windup := 0.42 / clampf(aggression, 0.8, 1.4)
+	windup_total = windup
+	var spd := clampf((body.anim_length(_atk_anim) * 0.45) / windup, 0.6, 2.2)
+	oneshot(_atk_anim, "combat_idle", spd)
+	_st = windup
+	Sfx.play_at("dodge", global_position + Vector3.UP * 1.2, -8.0, 14.0)
+
+## Kalkan darbesi: kısa hazırlık, ileri atılıp kalkanla iter. Savuşturulamaz, gardı açar.
+func _begin_bash() -> void:
+	_has_goal = false
+	_bash = true
+	_feinted = true
+	_atk_heavy = true
+	_atk_anim = "block"
+	atk_dir = "bash"
+	windup_total = 0.45
+	state = "windup"
+	_st = 0.45
+	_bash_cd = randf_range(4.5, 8.0)
+	_op_block_t = 0.0
+	oneshot("block", "combat_idle", 0.8)
+	Sfx.play_at("effort", global_position + Vector3.UP * 1.6, -2.0, 18.0)
+
 ## Vuruşa kalan süre (hazırlık yoksa -1).
 func time_to_strike() -> float:
 	return _st if state == "windup" else -1.0
 
 func _strike() -> void:
+	var dir_name := atk_dir
 	atk_dir = ""
 	state = "recover"
 	_st = 0.55 if not _atk_heavy else 0.8
 	_atk_cd = randf_range(1.2, 2.6)
+	last_attack_dir = dir_name
 	var fists := weapon_id == "fists"
-	Sfx.play_at("swing_fist" if fists else ("swing_heavy" if _atk_heavy else "swing"), global_position + Vector3.UP * 1.3, -2.0, 20.0)
+	var bash := _bash
+	_bash = false
+	if bash:
+		_st = 0.6
+		if _opponent_valid():
+			velocity += _dir_to_opp() * 5.0 # kalkanla ileri atıl
+		Sfx.play_at("whoosh", global_position + Vector3.UP * 1.3, -4.0, 18.0)
+	else:
+		Sfx.play_at("swing_fist" if fists else ("swing_heavy" if _atk_heavy else "swing"), global_position + Vector3.UP * 1.3, -2.0, 20.0)
 	if not _opponent_valid():
 		return
 	var op := opponent.global_position
 	var to := op - global_position
 	to.y = 0
-	if to.length() > reach + 0.5:
+	if to.length() > reach + (0.9 if bash else 0.5):
 		return
 	if (-global_basis.z).dot(to.normalized()) < 0.4:
 		return
@@ -217,23 +328,92 @@ func _strike() -> void:
 	var amount := dmg * (1.7 if _atk_heavy else 1.0) * randf_range(0.9, 1.1)
 	if fists:
 		amount *= 0.65
+	if bash:
+		amount = dmg * 0.4
 	var res := ""
 	if w and w.has_method("npc_hit_combatant"):
 		res = w.npc_hit_combatant(self, opponent, amount, _atk_heavy, not nonlethal)
 	elif opponent.has_method("take_hit"):
 		res = opponent.take_hit(amount, global_position, _atk_heavy, display_name, not nonlethal)
 	on_strike_result(res)
+	if bash or state != "recover":
+		return
+	# seri saldırı (kombo): usta dövüşçü ara vermeden başka yönden yeniden vurur
+	if _combo_left <= 0 and not _atk_heavy and level >= 3 and randf() < clampf(0.08 + level * 0.03, 0.0, 0.42):
+		_combo_left = 1 + (1 if level >= 7 and randf() < 0.4 else 0)
+	if _combo_left > 0:
+		_combo_left -= 1
+		_st = 0.16
+		_atk_cd = 0.0
+	elif randf() < 0.25 + level * 0.02:
+		_backstep_delay = 0.22 # vurup geri çekil
 
 func on_strike_result(res: String) -> void:
 	if res == "parried":
 		state = "stagger"
 		_st = 1.3
 		oneshot("hit_head", "combat_idle")
-		Sfx.play_at("parry", global_position + Vector3.UP * 1.3, 0.0, 20.0)
+		if body and opponent is Node3D:
+			var away := global_position - (opponent as Node3D).global_position
+			body.flinch(away, "torso", 1.2)
+	# ses ve efekt: yerel oyuncu ve NPC'ler kendi take_hit'lerinde çalar; uzak oyuncunun
+	# take_hit'i başka cihazda çalıştığı için ev sahibinde burada çalınır
+	if not (opponent is RemotePlayer):
+		return
+	var rp := opponent as RemotePlayer
+	var at := rp.global_position + Vector3.UP * 1.3
+	var n := global_position - rp.global_position
+	n.y = 0.0
+	n = n.normalized() if n.length() > 0.01 else Vector3.FORWARD
+	if res == "parried":
+		Sfx.play_at("parry", at, 0.0, 20.0)
+		Fx.sparks(at + n * 0.4, n, 1.2)
 	elif res == "blocked":
-		Sfx.play_at("block", global_position + Vector3.UP * 1.3, -2.0, 20.0)
+		var sk := Fx.shield_kind(String(rp.current_shield_id()))
+		Sfx.play_at("punch" if sk == "arm" else ("clang" if sk == "metal" else "block"), at, -2.0, 20.0)
+		Fx.surface_hit(sk, at + n * 0.45, n, 1.5 if _atk_heavy else 1.0)
 	elif res == "hit":
-		Sfx.play_at("punch" if weapon_id == "fists" else "flesh_hit", global_position + Vector3.UP * 1.3, -2.0, 20.0)
+		Sfx.play_at(_hit_sound(weapon_id), at, -2.0, 20.0)
+		Fx.flesh(at + n * 0.15, -n, weapon_id, 1.5 if _atk_heavy else 1.0)
+		if rp.body:
+			rp.body.flinch(-n, "torso", 1.0)
+
+## Silah türüne göre ete isabet sesi (kesici silahla saplamada delme sesi).
+static func _hit_sound(wid: String, dir: String = "") -> String:
+	match Fx.weapon_kind(wid):
+		"fist":
+			return "punch"
+		"blade":
+			return "stab" if dir in ["thrust", "master"] else "slash_flesh"
+	return "flesh_hit"
+
+## Yerel oyuncu dışındaki saldırılarda (NPC'ler arası, co-op'ta başka oyuncu) darbe efekti.
+## Yerel oyuncunun vuruşunun efekti nişan noktasında oyuncunun kendisinde çıkar.
+func _impact_fx(res: String, attacker: Node, heavy: bool, zone: String) -> void:
+	if attacker is Player or body == null:
+		return
+	var from := (attacker as Node3D).global_position if attacker is Node3D else global_position - global_basis.z
+	var n := from - global_position
+	n.y = 0.0
+	n = n.normalized() if n.length() > 0.01 else -global_basis.z
+	var core := body.bone_world("Head" if zone == "head" else "UpperChest")
+	if core == Vector3.INF:
+		core = global_position + Vector3(0, 1.6 if zone == "head" else 1.3, 0)
+	var pos := core + n * (0.1 if zone == "head" else 0.15)
+	var wid: String = String(attacker.current_weapon_id()) if attacker and attacker.has_method("current_weapon_id") else "rudis"
+	var st := 1.5 if heavy else 1.0
+	if res == "blocked":
+		var sp := pos
+		if body._shield and is_instance_valid(body._shield) and body._shield.visible:
+			sp = body._shield.global_position + n * 0.06
+		Fx.surface_hit(Fx.shield_kind(shield_id), sp, n, st)
+		body.flinch(-n, "torso", 0.35 * st)
+	elif res in ["hit", "dead"]:
+		var side := n.cross(Vector3.UP)
+		Fx.flesh(pos, (-n + side * randf_range(-0.7, 0.7) + Vector3.UP * 0.15).normalized(), wid, st)
+		body.flinch(-n, zone, st)
+		if Fx.weapon_kind(wid) == "blade" and Fx.gore():
+			body.add_wound(pos, 0.07 + 0.03 * st, -n)
 
 ## Bu NPC'ye bir saldırı geldi (ev sahibinde çalışır). Sonuç: hit/blocked/parried/dodged/dead
 func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: String = "", _lethal: bool = true, attacker: Node = null) -> String:
@@ -250,6 +430,23 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 		bc = minf(0.85, bc * 2.0 + 0.15)
 	# yönlü saldırı: gardın kapattığı yöne vurulursa çoğunlukla bloklanır, açık yöne nadiren
 	var adir: String = String(attacker.get("last_attack_dir")) if attacker and attacker.get("last_attack_dir") != null else ""
+	if adir == "bash":
+		# kalkan darbesi: gard kırılır, sendeler (hasar az)
+		hp -= amount
+		_poise = 0.0
+		_guard_t = 0.0
+		_combo_left = 0
+		state = "stagger"
+		_st = 0.9
+		oneshot("shield_break", "combat_idle", 1.2)
+		velocity += -to.normalized() * 3.5
+		if body:
+			body.flinch(-to.normalized(), "torso", 1.4)
+		if hp > 0.0 and hp <= max_hp * 0.25:
+			dazed = true
+			_st = 1.5
+		_check_down(attacker_name)
+		return "hit" if is_alive() else "dead"
 	if adir == "master":
 		bc = 0.0 # ustaca vuruş: savuşturmanın ardından gelen karşılık bloklanamaz
 	elif adir != "":
@@ -261,6 +458,12 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 		if randf() < 0.45:
 			guard_dir = adir
 			_guard_change_t = randf_range(0.8, 1.8)
+	var zone := "torso"
+	if attacker and attacker.get("last_hit_zone") != null:
+		zone = String(attacker.get("last_hit_zone"))
+	elif attacker is Fighter and (attacker as Fighter)._atk_heavy and randf() < 0.4:
+		zone = "head"
+	var awid: String = String(attacker.current_weapon_id()) if attacker != null and attacker.has_method("current_weapon_id") else ""
 	if facing and state in ["fight", "block"] and randf() < bc:
 		state = "block"
 		_st = 0.45
@@ -268,25 +471,42 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 		var through := amount * (0.35 if heavy else 0.12)
 		hp -= through
 		_guard_t = 1.0
-		Sfx.play_at("punch" if shield_id == "none" else "block", global_position + Vector3.UP * 1.3, 0.0, 20.0)
+		var sk := Fx.shield_kind(shield_id)
+		var bs := "punch" if sk == "arm" else ("clang" if sk == "metal" or (sk == "wood" and heavy and Fx.weapon_kind(awid) == "blade") else "block")
+		Sfx.play_at(bs, global_position + Vector3.UP * 1.3, 0.0, 20.0)
+		_impact_fx("blocked", attacker, heavy, "torso")
 		# blok sonrası karşı saldırı fırsatı
 		_atk_cd = minf(_atk_cd, randf_range(0.0, 0.4))
 		_check_down(attacker_name)
 		return "blocked"
 	hp -= amount
-	_poise += amount * (2.0 if heavy else 1.0)
+	_poise += amount * (2.0 if heavy else 1.0) * (1.6 if zone == "head" else 1.0)
 	_poise_t = 1.2
 	_guard_t = 1.6
-	var punched: bool = attacker != null and attacker.has_method("current_weapon_id") and attacker.current_weapon_id() == "fists"
-	Sfx.play_at("punch" if punched else "flesh_hit", global_position + Vector3.UP * 1.3, 0.0, 20.0)
+	if zone == "legs":
+		_leg_t = 3.0
+	var adir2: String = String(attacker.get("last_attack_dir")) if attacker and attacker.get("last_attack_dir") != null else ""
+	var hs := _hit_sound(awid if awid != "" else "rudis", adir2)
+	Sfx.play_at(hs, global_position + Vector3.UP * 1.3, 0.0, 20.0)
+	if zone == "head" and Fx.weapon_kind(awid) != "blade":
+		Sfx.play_at("bone", global_position + Vector3.UP * 1.6, -4.0, 18.0)
+	if is_alive() and hp > 0.0 and randf() < 0.7:
+		Sfx.play_at("pain", global_position + Vector3.UP * 1.6, -3.0, 22.0)
+	_impact_fx("hit", attacker, heavy, zone)
 	if state == "windup" and not heavy and _atk_heavy:
 		pass # ağır saldırı zırhı: kesilmez
 	elif heavy or _poise >= poise_max or state == "idle":
 		_poise = 0.0
 		state = "stagger"
 		_st = 0.6 if heavy else 0.4
-		oneshot("hit" if randf() < 0.6 else "hit_head", "combat_idle")
+		_combo_left = 0
+		oneshot("hit_head" if zone == "head" or randf() < 0.4 else "hit", "combat_idle")
 		velocity += -to.normalized() * (3.0 if heavy else 1.2)
+		if hp > 0.0 and hp <= max_hp * 0.25:
+			# sersemledi: kısa bir süre savunmasız (infaz fırsatı)
+			dazed = true
+			_st = 1.5
+			oneshot("hit_head", "combat_idle", 0.7)
 	else:
 		# sendelemeden darbeyi yer, çoğu zaman hemen karşılık verir
 		velocity += -to.normalized() * 0.6
@@ -310,7 +530,8 @@ func _check_down(_by: String) -> void:
 		oneshot("death", "")
 		body._oneshot_return = ""
 		collision_layer = 0
-		Sfx.play_at("fall", global_position, 0.0, 25.0)
+		Sfx.play_at("body_fall", global_position, 0.0, 25.0)
+		Fx.dust(global_position + Vector3(0, 0.05, 0), 1.5)
 	if state == "dead":
 		remove_from_group("damageable")
 	defeated.emit(self)
@@ -319,6 +540,8 @@ func _update_anim(delta: float, hspeed: float) -> void:
 	# dövüşte adı ekranın üstündeki rakip çubuğunda yazar; baş üstü yazısı görüşü kapatmasın
 	if _name_tag and not sleeping:
 		_name_tag.visible = not (state in ["fight", "windup", "recover", "block", "stagger"])
+	if _backstep_t > 0.0 and state in ["recover", "fight"]:
+		return # geri sıçrama animasyonu sürüyor
 	if state in ["windup", "stagger", "block", "dead", "yielded"]:
 		return
 	if state in ["fight", "recover"]:

@@ -33,6 +33,22 @@ var _leather: StandardMaterial3D
 var _strap: StandardMaterial3D
 var _manica: Node3D
 var _shield_grip: MeshInstance3D
+## Ağırlık hissi: savuruşta gövde (tüm kollar) savuruş yönüne döner, saplamada öne atılır;
+## isabette kısa bir sarsılma. Kılıç ağzının arkasında silik bir iz kalır.
+var _body_rot := Vector3.ZERO # derece (tween ile)
+var _lunge := Vector3.ZERO
+var _jolt := Vector3.ZERO
+var _base_pos := Vector3.ZERO
+var _hide_y := 0.0
+var _tw_body: Tween
+var _trail: MeshInstance3D
+var _trail_mesh: ImmediateMesh
+var _trail_pts: Array = [] # [uç, kök, zaman] kamera uzayında
+var _trail_on := false
+var _trail_clock := 0.0
+var _blade_tip := Vector3.ZERO # silah tutucusu uzayında
+var _blade_base := Vector3.ZERO
+var _trail_col := Color(1, 1, 1, 0)
 
 ## Kol pozu: bilek konumu, dirseğin yaklaşık yeri (ön kol yönü için), ön kolun kendi ekseninde dönüşü
 ## ve bilek açıları (derece: x = sapma/kılıcın öne eğimi, y = bükülme, z = ön kol dönüşü).
@@ -135,6 +151,27 @@ func _ready() -> void:
 	hand_l.grip.add_child(_shield_grip)
 	refresh_gear()
 	Game.stats_changed.connect(_on_stats_changed)
+	_trail_mesh = ImmediateMesh.new()
+	_trail = MeshInstance3D.new()
+	_trail.name = "Trail"
+	_trail.mesh = _trail_mesh
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tm := StandardMaterial3D.new()
+	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tm.vertex_color_use_as_albedo = true
+	tm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	tm.no_depth_test = false
+	tm.render_priority = 2
+	_trail.material_override = tm
+	_trail.extra_cull_margin = 4.0
+	call_deferred("_attach_trail")
+
+func _attach_trail() -> void:
+	# iz kameraya bağlı (kolların sallanmasından bağımsız, kamera uzayında)
+	var c := get_parent()
+	if c and is_instance_valid(_trail) and _trail.get_parent() == null:
+		c.add_child(_trail)
 
 var _gear_key := ""
 ## Dükkândan alınan ya da Doktore'nin verdiği teçhizat anında ele geçsin.
@@ -310,7 +347,10 @@ func refresh_gear() -> void:
 	unarmed = wid == "fists" or not DB.ITEMS.has(wid)
 	shieldless = sid == "none" or not DB.ITEMS.has(sid)
 	if not unarmed:
-		weapon_holder.add_child(Gear.weapon(wid))
+		var wn := Gear.weapon(wid)
+		weapon_holder.add_child(wn)
+		_measure_blade(wn)
+	_trail_col = Color(0.95, 0.95, 1.0, 0.42) if Fx.weapon_kind(wid) == "blade" else (Color(0.9, 0.82, 0.62, 0.22) if not unarmed else Color(1, 1, 1, 0))
 	if not shieldless:
 		shield_holder.add_child(Gear.shield(sid, true))
 	_shield_grip.visible = not shieldless
@@ -370,7 +410,128 @@ func _vm_mat(src: StandardMaterial3D) -> StandardMaterial3D:
 
 func _process(delta: float) -> void:
 	_sway = _sway.lerp(Vector2.ZERO, minf(1.0, delta * 6.0))
-	position = position.lerp(Vector3(-_sway.x * 0.004, _sway.y * 0.004, 0) + _offset, minf(1.0, delta * 10.0))
+	_jolt = _jolt.lerp(Vector3.ZERO, minf(1.0, delta * 14.0))
+	_base_pos = _base_pos.lerp(Vector3(-_sway.x * 0.004, _sway.y * 0.004, 0) + _offset + _lunge, minf(1.0, delta * 10.0))
+	position = _base_pos + _jolt + Vector3(0, _hide_y, 0)
+	rotation = Vector3(deg_to_rad(_body_rot.x), deg_to_rad(_body_rot.y), rotation.z if _dodging else deg_to_rad(_body_rot.z))
+	_update_trail(delta)
+
+## Silah modelinin ağız ucu ve kökü (tutucu uzayında): en uzun eksenin kabzadan uzak ucu.
+func _measure_blade(wn: Node3D) -> void:
+	var ab := AABB()
+	var first := true
+	for m in wn.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m
+		if mi.mesh == null:
+			continue
+		var x := _rel(mi, weapon_holder)
+		var b := x * mi.mesh.get_aabb()
+		ab = b if first else ab.merge(b)
+		first = false
+	if first:
+		_blade_tip = Vector3.ZERO
+		_blade_base = Vector3.ZERO
+		return
+	var ax := ab.get_longest_axis_index()
+	var lo := ab.position
+	var hi := ab.end
+	var c := ab.get_center()
+	var a := c
+	var b2 := c
+	a[ax] = lo[ax]
+	b2[ax] = hi[ax]
+	# kabza tutucunun başlangıcına yakın: uzak uç namlunun ucu
+	if a.length() > b2.length():
+		_blade_tip = a
+		_blade_base = a.lerp(b2, 0.7)
+	else:
+		_blade_tip = b2
+		_blade_base = b2.lerp(a, 0.7)
+
+func _rel(n: Node3D, root: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var c: Node = n
+	while c != null and c != root:
+		if c is Node3D:
+			t = (c as Node3D).transform * t
+		c = c.get_parent()
+	return t
+
+func _trail_start() -> void:
+	_trail_on = not unarmed and _trail_col.a > 0.0 and _blade_tip != _blade_base
+	_trail_pts.clear()
+
+func _trail_stop() -> void:
+	_trail_on = false
+
+func _update_trail(delta: float) -> void:
+	if _trail == null or _trail_mesh == null:
+		return
+	_trail_clock += delta
+	var cam := get_parent() as Node3D
+	if _trail_on and cam and weapon_holder.is_inside_tree():
+		var inv := cam.global_transform.affine_inverse()
+		var wt := weapon_holder.global_transform
+		_trail_pts.append([inv * (wt * _blade_tip), inv * (wt * _blade_base), _trail_clock])
+	var life := 0.11
+	while not _trail_pts.is_empty() and _trail_clock - float(_trail_pts[0][2]) > life:
+		_trail_pts.pop_front()
+	_trail_mesh.clear_surfaces()
+	if _trail_pts.size() < 2:
+		_trail.visible = false
+		return
+	_trail.visible = true
+	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(_trail_pts.size() - 1):
+		var p0: Array = _trail_pts[i]
+		var p1: Array = _trail_pts[i + 1]
+		var a0 := clampf(1.0 - (_trail_clock - float(p0[2])) / life, 0.0, 1.0)
+		var a1 := clampf(1.0 - (_trail_clock - float(p1[2])) / life, 0.0, 1.0)
+		var c0 := Color(_trail_col.r, _trail_col.g, _trail_col.b, _trail_col.a * a0 * a0)
+		var c1 := Color(_trail_col.r, _trail_col.g, _trail_col.b, _trail_col.a * a1 * a1)
+		var cb0 := Color(c0.r, c0.g, c0.b, 0.0)
+		var cb1 := Color(c1.r, c1.g, c1.b, 0.0)
+		# uç parlak, köke doğru silinir
+		_trail_mesh.surface_set_color(c0)
+		_trail_mesh.surface_add_vertex(p0[0])
+		_trail_mesh.surface_set_color(cb0)
+		_trail_mesh.surface_add_vertex(p0[1])
+		_trail_mesh.surface_set_color(c1)
+		_trail_mesh.surface_add_vertex(p1[0])
+		_trail_mesh.surface_set_color(c1)
+		_trail_mesh.surface_add_vertex(p1[0])
+		_trail_mesh.surface_set_color(cb0)
+		_trail_mesh.surface_add_vertex(p0[1])
+		_trail_mesh.surface_set_color(cb1)
+		_trail_mesh.surface_add_vertex(p1[1])
+	_trail_mesh.surface_end()
+
+## Gövde dönüşü + öne atılma (savuruşun ağırlığı). rot derece, d süre.
+func _body(rot: Vector3, lunge: Vector3, d: float, trans := Tween.TRANS_SINE, ease := Tween.EASE_IN_OUT) -> Tween:
+	var tw := _tw_body
+	tw.tween_property(self, "_body_rot", rot, d).set_trans(trans).set_ease(ease)
+	tw.parallel().tween_property(self, "_lunge", lunge, d).set_trans(trans).set_ease(ease)
+	return tw
+
+## Kılıç bir şeye çarptı: ete girişte kısa takılma, kalkana çarpınca sert sekme.
+func impact(heavy: bool, blocked: bool) -> void:
+	var m := 1.5 if heavy else 1.0
+	if blocked:
+		_jolt += Vector3(0.0, 0.012, 0.03) * m
+		if _tw_body and _tw_body.is_valid():
+			_tw_body.kill()
+		_tw_body = create_tween()
+		_body(Vector3(3.0 * m, 0, 0), Vector3.ZERO, 0.06, Tween.TRANS_EXPO, Tween.EASE_OUT)
+		_body(Vector3.ZERO, Vector3.ZERO, 0.3)
+		_trail_stop()
+	else:
+		_jolt += Vector3(0.0, -0.006, 0.012) * m
+		if _tw_r and _tw_r.is_valid():
+			# et/kemik direnci: savuruş bir an yavaşlar
+			_tw_r.set_speed_scale(0.45)
+			get_tree().create_timer(0.09 * m).timeout.connect(func():
+				if _tw_r and _tw_r.is_valid():
+					_tw_r.set_speed_scale(1.0))
 
 func add_sway(look: Vector2) -> void:
 	_sway += look.limit_length(40.0) * 0.6
@@ -388,7 +549,7 @@ func set_hidden(v: bool) -> void:
 		return
 	_hidden = v
 	var tw := create_tween()
-	tw.tween_property(self, "position:y", -0.25 if v else 0.0, 0.25)
+	tw.tween_property(self, "_hide_y", -0.25 if v else 0.0, 0.25)
 	visible = true
 	if v:
 		tw.tween_callback(func(): visible = false)
@@ -454,9 +615,39 @@ func swing_dir(dir: String, duration: float, heavy: bool = false) -> void:
 				hit = P_R_THRUST
 	var w := 0.34 if heavy else 0.28
 	_to(_tw_r, right, hand_r, wind, duration * w, Tween.TRANS_SINE, Tween.EASE_OUT)
+	_tw_r.tween_callback(_trail_start)
 	_to(_tw_r, right, hand_r, hit, duration * 0.2, Tween.TRANS_EXPO, Tween.EASE_IN)
+	_tw_r.tween_callback(_trail_stop)
 	_tw_r.tween_interval(duration * 0.08)
 	_to(_tw_r, right, hand_r, _r_rest, duration * (0.72 - w))
+	# gövde: hazırlıkta savuruşun başladığı yana, vuruşta öbür yana döner (ağır savuruşta daha geniş)
+	var m := 1.6 if heavy else 1.0
+	var r_wind := Vector3.ZERO
+	var r_hit := Vector3.ZERO
+	var l_wind := Vector3.ZERO
+	var l_hit := Vector3.ZERO
+	match dir:
+		"left":
+			r_wind = Vector3(1.0, 5.0, 2.0)
+			r_hit = Vector3(-1.5, -6.0, -3.0)
+		"right":
+			r_wind = Vector3(1.0, -5.0, -2.0)
+			r_hit = Vector3(-1.5, 6.0, 3.0)
+		"top":
+			r_wind = Vector3(5.0, 0.0, 0.0)
+			r_hit = Vector3(-7.0, 0.0, 0.0)
+		_:
+			r_wind = Vector3(1.0, 0.0, 0.0)
+			r_hit = Vector3(-1.5, 0.0, 0.0)
+			l_wind = Vector3(0.0, 0.0, 0.05)
+			l_hit = Vector3(0.0, 0.0, -0.09)
+	if _tw_body and _tw_body.is_valid():
+		_tw_body.kill()
+	_tw_body = create_tween()
+	_body(r_wind * m, l_wind * m, duration * w, Tween.TRANS_SINE, Tween.EASE_OUT)
+	_body(r_hit * m, l_hit * m, duration * 0.2, Tween.TRANS_EXPO, Tween.EASE_IN)
+	_tw_body.tween_interval(duration * 0.08)
+	_body(Vector3.ZERO, Vector3.ZERO, duration * (0.72 - w))
 
 ## Ustaca vuruş: kalkanla savuşturmanın hemen ardından kısa ve sert bir saplama.
 func master_strike(duration: float) -> void:
@@ -503,6 +694,21 @@ func set_block(v: bool) -> void:
 	_tw_l = create_tween()
 	_to(_tw_l, left, hand_l, _l_block if v else _l_rest, 0.12 if v else 0.2, Tween.TRANS_SINE, Tween.EASE_OUT)
 
+## Kalkan darbesi: sol kol (kalkan) hızla öne itilir, sonra gard pozuna döner.
+func shield_bash() -> void:
+	_kill_l()
+	_tw_l = create_tween()
+	var t: Transform3D = _l_block[0]
+	t.origin += Vector3(0.05, 0.03, -0.16)
+	_tw_l.tween_property(left, "transform", t, 0.08).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_tw_l.tween_interval(0.06)
+	_to(_tw_l, left, hand_l, _l_block if _blocking else _l_rest, 0.25)
+	if _tw_body and _tw_body.is_valid():
+		_tw_body.kill()
+	_tw_body = create_tween()
+	_body(Vector3(-2.0, -5.0, -2.0), Vector3(0, 0, -0.06), 0.08, Tween.TRANS_EXPO, Tween.EASE_OUT)
+	_body(Vector3.ZERO, Vector3.ZERO, 0.3)
+
 ## Kalkana darbe geldiğinde sarsılma.
 func block_impact(strong: bool) -> void:
 	_kill_l()
@@ -512,10 +718,13 @@ func block_impact(strong: bool) -> void:
 	left.transform = t
 	_to(_tw_l, left, hand_l, _l_block if _blocking else _l_rest, 0.2)
 
+var _dodging := false
 func dodge_tilt(dir: float) -> void:
+	_dodging = true
 	var tw := create_tween()
 	tw.tween_property(self, "rotation:z", deg_to_rad(-12.0 * dir), 0.1)
 	tw.tween_property(self, "rotation:z", 0.0, 0.25)
+	tw.tween_callback(func(): _dodging = false)
 
 # --- günlük işler (tımar, yemek): silah ve kalkan bırakılır, ele iş aleti alınır
 var P_R_GROOM_A := _pose(Vector3(0.15, -0.2, -0.5), Vector3(0.3, -0.3, -0.22), 85.0, Vector3(0, 25, 0))

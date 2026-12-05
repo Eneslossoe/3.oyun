@@ -368,6 +368,8 @@ func _populate_crowd() -> void:
 # ------------------------------------------------------------------ akış
 func after_spawn() -> void:
 	Sfx.play_music("arena", 2.0, -12.0)
+	if player:
+		Fx.motes(player.cam, 80) # güneşte süzülen kum tozu
 	Sfx.stop_amb("crowd", 1.0)
 	Sfx.stop_amb("day", 1.0)
 	Sfx.stop_amb("market", 1.0)
@@ -566,6 +568,14 @@ func on_player_master_strike(_p: Node, _res: String) -> void:
 	_masters += 1
 	crowd.cheer(1.0)
 	crowd_audio.react("master")
+	_refresh_goals()
+
+## İnfaz: kalabalık ayağa kalkar.
+func on_player_finisher(_p: Node, _t: Node) -> void:
+	_masters += 1
+	crowd.cheer(1.0)
+	crowd_audio.react("master")
+	crowd_audio.react("enemy_down")
 	_refresh_goals()
 
 func _on_enemy_defeated(_f: Fighter) -> void:

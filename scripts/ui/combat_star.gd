@@ -60,6 +60,10 @@ func _draw() -> void:
 			# gardı küçük bir kalkan çizgisiyle de belli et
 			var d := Vector2.from_angle(a)
 			draw_line(d * (R - 9.0), d * (R + 9.0), col, 3.0, true)
+	# kalkan darbesi geliyor: bloklanamaz, tüm halka turuncu yanıp söner (kaçın!)
+	if incoming == "bash" and tts >= 0.0:
+		var pulse2 := 0.55 + 0.45 * sin(_t * 26.0)
+		draw_arc(Vector2.ZERO, R + 10.0, 0.0, TAU, 48, Color(1.0, 0.5, 0.08, 0.9 * pulse2), 7.0, true)
 	# gelen darbe
 	if incoming != "" and SLOTS.has(incoming) and tts >= 0.0:
 		var a: float = SLOTS[incoming]

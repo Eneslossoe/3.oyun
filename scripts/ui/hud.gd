@@ -45,6 +45,10 @@ var _progress_bar: ProgressBar
 var _progress_hint: Label
 var _flash: ColorRect
 var _vignette: TextureRect
+## Ağır darbede ekran kenarına sıçrayan kan ve darbenin geldiği yönü gösteren kırmızı yaylar.
+var _blood: TextureRect
+var _dmg: Control
+var _dmg_marks: Array = [] # [dünya konumu, kalan süre]
 var _big: Label
 var _big_sub: Label
 var _big_t := 0.0
@@ -143,11 +147,62 @@ func _build_effects(root: Control) -> void:
 	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
 	_vignette.modulate.a = 0.0
 	root.add_child(_vignette)
+	_blood = TextureRect.new()
+	_blood.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blood.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blood.texture = load("res://assets/textures/fx/blood_screen.png")
+	_blood.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_blood.stretch_mode = TextureRect.STRETCH_SCALE
+	_blood.modulate.a = 0.0
+	_blood.visible = false
+	root.add_child(_blood)
 	_flash = ColorRect.new()
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash.color = Color(0.7, 0.05, 0.02, 0.0)
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_flash)
+	_dmg = Control.new()
+	_dmg.set_anchors_preset(Control.PRESET_CENTER)
+	_dmg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dmg.draw.connect(_draw_dmg)
+	root.add_child(_dmg)
+
+## Darbenin geldiği yön: ekran merkezinin çevresinde, saldırana doğru kırmızı bir yay.
+func _draw_dmg() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var r := minf(vs.x, vs.y) * 0.2
+	for m in _dmg_marks:
+		var d: Vector3 = cam.global_transform.affine_inverse() * (m[0] as Vector3)
+		var ang := atan2(d.x, -d.z)
+		var a := clampf(float(m[1]) / 0.5, 0.0, 1.0)
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var n := 10
+		for i in n + 1:
+			var t := ang - 0.42 + 0.84 * i / n
+			pts.append(Vector2(sin(t), -cos(t)) * r)
+		for i in range(n, -1, -1):
+			var t := ang - 0.42 + 0.84 * i / n
+			var w := 1.0 - absf(float(i) / n - 0.5) * 1.2
+			pts.append(Vector2(sin(t), -cos(t)) * (r + 14.0 * w + 4.0))
+		for i in pts.size():
+			cols.append(Color(0.85, 0.06, 0.03, 0.75 * a))
+		_dmg.draw_polygon(pts, cols)
+
+func damage_dir(from_pos: Vector3) -> void:
+	_dmg_marks.append([from_pos, 1.1])
+	if _dmg_marks.size() > 4:
+		_dmg_marks.pop_front()
+
+## Ekran kenarlarına kan sıçraması (0..1), birkaç saniyede kurur.
+func blood_splash(strength: float = 0.6) -> void:
+	_blood.visible = true
+	_blood.flip_h = randf() < 0.5
+	_blood.flip_v = randf() < 0.3
+	_blood.modulate.a = clampf(maxf(_blood.modulate.a, 0.35 + strength * 0.6), 0.0, 0.95)
 
 func _build_status(root: Control) -> void:
 	var p := UIK.panel(10, Color(0.05, 0.04, 0.03, 0.55))
@@ -326,7 +381,7 @@ func _build_center(root: Control) -> void:
 	root.add_child(_big_sub)
 
 	# vuruş yazısı (KOMBO!, USTACA VURUŞ!...): nişangâhın hemen altında
-	_ctext = UIK.label("", 30, Color(1, 0.9, 0.6), HORIZONTAL_ALIGNMENT_CENTER, true)
+	_ctext = UIK.label("", 25, Color(1, 0.9, 0.6), HORIZONTAL_ALIGNMENT_CENTER, true)
 	_ctext.set_anchors_preset(Control.PRESET_CENTER)
 	_ctext.position = Vector2(-300, 74)
 	_ctext.custom_minimum_size.x = 600
@@ -420,6 +475,14 @@ func _process(delta: float) -> void:
 	_vignette.modulate.a = lerpf(_vignette.modulate.a, low * pulse, minf(1.0, delta * 5.0))
 	if _flash.color.a > 0.0:
 		_flash.color.a = maxf(0.0, _flash.color.a - delta * 1.6)
+	if _blood.visible:
+		_blood.modulate.a = maxf(0.0, _blood.modulate.a - delta * 0.38)
+		_blood.visible = _blood.modulate.a > 0.01
+	if not _dmg_marks.is_empty():
+		for m in _dmg_marks:
+			m[1] = float(m[1]) - delta
+		_dmg_marks = _dmg_marks.filter(func(m): return float(m[1]) > 0.0)
+		_dmg.queue_redraw()
 	if _sub_t > 0.0:
 		_sub_t -= delta
 		if _sub_t <= 0.0:

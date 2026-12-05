@@ -39,6 +39,14 @@ var _guard := 0.0
 ## Günlük işte (tımar, yemek, tuvalet) silah ve kalkan görünmez; ele iş aleti alınır.
 var gear_stowed := false
 var _props: Array[Node3D] = []
+## Darbe sarsılması (iskelet düzenleyici) ve yaralar (ağın üstüne kan izi).
+var _flinch: Flinch
+const WOUND_SHADER := preload("res://assets/shaders/wounds.gdshader")
+const WOUND_BONES := ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftUpperArm", "RightUpperArm",
+	"LeftLowerArm", "RightLowerArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"]
+var _wounds: Array = [] # [kemik, kemik uzayında konum, yarıçap (m), doğuş zamanı, kemik uzayında yön]
+var _wound_mat: ShaderMaterial
+var _wound_t := 0.0
 
 func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> void:
 	model_id = id
@@ -116,6 +124,11 @@ func sole_height() -> float:
 	return low - model.position.y
 
 func _process(delta: float) -> void:
+	if _wound_mat:
+		_wound_t -= delta
+		if _wound_t <= 0.0:
+			_wound_t = 1.0 / 30.0
+			_update_wounds()
 	if _shield:
 		if is_instance_valid(_shield):
 			_shield.visible = not lying and not gear_stowed and model != null and model.visible
@@ -136,6 +149,90 @@ func _process(delta: float) -> void:
 	var k := 18.0 if target > _lift else 6.0
 	_lift = lerpf(_lift, target, 1.0 - exp(-delta * k))
 	model.position.y = _lift
+
+# ------------------------------------------------------------------ darbe: sarsılma ve yara
+## Kemiğin dünyadaki yeri (yoksa Vector3.INF).
+func bone_world(bn: String) -> Vector3:
+	if skel == null:
+		return Vector3.INF
+	var i := skel.find_bone(bn)
+	if i < 0:
+		return Vector3.INF
+	return skel.global_transform * skel.get_bone_global_pose(i).origin
+
+## Darbe: beden itme yönüne esner (zone: head/torso/legs). swing: silahın gidiş yönü.
+func flinch(dir: Vector3, zone: String, strength: float, swing: Vector3 = Vector3.ZERO) -> void:
+	if skel == null or lying:
+		return
+	if _flinch == null:
+		# ilk darbede kurulur: hiç vurulmayan kalabalık/kasaba halkı boşuna işlem yapmasın
+		_flinch = Flinch.new()
+		_flinch.name = "Flinch"
+		skel.add_child(_flinch)
+	_flinch.hit(dir, zone, strength, swing)
+
+## Kesik/delik izi: en yakın kemiğe bağlanır, darbe yönüne bakan yüzeye yansır, kanı aşağı akar.
+## dir: darbenin yönü (dünya; bedenin içine doğru). En çok 8 yara (eskisi silinir).
+func add_wound(world_pos: Vector3, radius: float, dir: Vector3 = Vector3.ZERO) -> void:
+	if skel == null or mesh_instances.is_empty():
+		return
+	var lp := skel.global_transform.affine_inverse() * world_pos
+	if dir.length() < 0.01:
+		# yön verilmediyse: gövdenin ortasından dışarıya bakan yüzey
+		dir = (global_position + Vector3(0, world_pos.y - global_position.y, 0)) - world_pos
+	var ldir := (skel.global_basis.inverse() * dir).normalized()
+	var best := -1
+	var bd := 1e9
+	for bn in WOUND_BONES:
+		var i := skel.find_bone(bn)
+		if i < 0:
+			continue
+		var d := skel.get_bone_global_pose(i).origin.distance_to(lp)
+		if d < bd:
+			bd = d
+			best = i
+	if best < 0:
+		return
+	if _wounds.size() >= 8:
+		_wounds.pop_front()
+	var bp := skel.get_bone_global_pose(best)
+	_wounds.append([best, bp.affine_inverse() * lp, radius, Time.get_ticks_msec() / 1000.0, (bp.basis.inverse() * ldir).normalized()])
+	if _wound_mat == null:
+		_wound_mat = ShaderMaterial.new()
+		_wound_mat.shader = WOUND_SHADER
+		_wound_mat.set_shader_parameter("noise_tex", load("res://assets/textures/fx/noise.png"))
+		for m in mesh_instances:
+			m.material_overlay = _wound_mat
+	_update_wounds()
+
+## Yaraları sil (iyileşince / dirilince).
+func clear_wounds() -> void:
+	_wounds.clear()
+	_wound_mat = null
+	for m in mesh_instances:
+		if is_instance_valid(m):
+			m.material_overlay = null
+
+func _update_wounds() -> void:
+	if skel == null or _wound_mat == null:
+		return
+	var sc := skel.global_basis.get_scale().x
+	var now := Time.get_ticks_msec() / 1000.0
+	var arr := PackedVector4Array()
+	var dirs := PackedVector4Array()
+	for w in _wounds:
+		var bp := skel.get_bone_global_pose(w[0])
+		var p: Vector3 = bp * (w[1] as Vector3)
+		var d: Vector3 = (bp.basis * (w[4] as Vector3)).normalized()
+		var grow := clampf((now - float(w[3])) / 0.6, 0.35, 1.0)
+		arr.append(Vector4(p.x, p.y, p.z, float(w[2]) * grow / maxf(sc, 0.0001)))
+		dirs.append(Vector4(d.x, d.y, d.z, 0.0))
+	while arr.size() < 8:
+		arr.append(Vector4.ZERO)
+		dirs.append(Vector4(0, 0, 1, 0))
+	_wound_mat.set_shader_parameter("wounds", arr)
+	_wound_mat.set_shader_parameter("wound_dirs", dirs)
+	_wound_mat.set_shader_parameter("unit_scale", sc)
 
 ## Sırtüstü yatır: baş yerel +Z yönüne, yüz yukarı. Ayaklar düğüm orijininde kalır.
 func _lie(on: bool) -> void:

@@ -18,6 +18,7 @@ var max_hp := 100.0
 var hit_radius := 0.4
 var walk_speed := 1.5
 var run_speed := 4.2
+var speed_mul := 1.0 # bacağından yaralanınca topallar
 var idle_anim := "idle"
 var talk_point: Interactable
 var sleeping := false
@@ -319,7 +320,7 @@ func _locomotion(delta: float) -> void:
 				to = _goal - global_position
 				to.y = 0
 				d = maxf(to.length(), 0.01)
-			var spd := run_speed if _running else walk_speed
+			var spd := (run_speed if _running else walk_speed) * speed_mul
 			var dir := to / d
 			if _sidestep_t > 0.0:
 				_sidestep_t -= delta

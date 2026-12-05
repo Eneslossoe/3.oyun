@@ -1109,8 +1109,77 @@ def gen_sfx_chores():
         sfx("hoof_%d" % i, y, 0.7)
 
 
+def gen_sfx_combat():
+    """Dövüş hissi: kesik, saplama, tunç çınlaması, kemik, acı, öldürücü darbe, kalp atışı."""
+    print("SFX (dövüş)")
+    r = np.random.default_rng(4155)
+    # kılıç ete: keskin ağız sesi + ıslak ezilme + gövde tokluğu + kan fışkırma hışırtısı
+    for i in range(1, 4):
+        n = N(0.5)
+        edge = hp(white(n), r.uniform(2400, 3200)) * expdec(n, 0.006) * 0.9
+        wet = bp(white(n), r.uniform(350, 450), r.uniform(2200, 2800))
+        wet = reson(wet, r.uniform(380, 520), 2.5) * 0.6 + wet * 0.5
+        wet *= expdec(n, r.uniform(0.07, 0.1)) * (0.6 + 0.4 * smooth_noise(n, 90))
+        body = thud(n, r.uniform(120, 150), 55, 0.07) * 0.9
+        spray = hp(white(n), 3500) * contour(n, [(0, 0), (0.06, 1), (0.3, 0.25), (1, 0)]) * 0.22
+        y = edge + wet + body + spray
+        sfx("slash_flesh_%d" % i, y, 0.92, (0.08, 0.35))
+    # saplama: tok giriş, ıslak sürtünme, kısa emme sesiyle çekiş
+    for i in range(1, 3):
+        n = N(0.6)
+        y = thud(n, r.uniform(150, 180), 60, 0.06) * 1.0
+        y += bp(white(n), 300, 1800) * contour(n, [(0, 0), (0.03, 1), (0.25, 0.5), (0.4, 0.0), (1, 0)]) * smooth_noise(n, 70) * 0.8
+        pull = bp(white(N(0.18)), 500, 2500) * contour(N(0.18), [(0, 0), (0.3, 1), (1, 0)]) * 0.45
+        place(y, reson(pull, 700, 3) * 0.7 + pull * 0.3, 0.32)
+        sfx("stab_%d" % i, y, 0.9, (0.08, 0.35))
+    # tunç kalkan / miğfer: uyumsuz kısmi tonlarla çınlama, sert tık ve gövde
+    for i in range(1, 4):
+        n = N(1.4)
+        f = r.uniform(520, 760)
+        ratios = np.array([1, 1.58, 2.24, 2.92, 3.81, 5.13, 6.4])
+        mt = metal(f * ratios, [0.55, 0.42, 0.33, 0.24, 0.17, 0.11, 0.07], n, [1, 0.75, 0.6, 0.45, 0.32, 0.2, 0.12])
+        click = hp(white(N(0.05)), 3000) * expdec(N(0.05), 0.004)
+        y = mt * att(n, 0.0008) * 0.8 + thud(n, 160, 80, 0.05) * 0.5
+        place(y, click, 0, 1.0)
+        sfx("clang_%d" % i, y, 0.88, (0.2, 0.9))
+    # kemik / kafa: kuru çatırtı + tok vuruş
+    for i in range(1, 3):
+        n = N(0.3)
+        y = thud(n, r.uniform(210, 250), 90, 0.03) * 0.9
+        y += hp(white(n), 1500) * expdec(n, 0.004) * 1.1
+        y += grains(n, 900, 1200, 7000, 0.0015) * expdec(n, 0.025) * 1.5
+        sfx("bone_%d" % i, y, 0.85)
+    # rakibin acı sesleri (kalın erkek sesleri)
+    for i, (f0a, f0b, vw, d) in enumerate([(150, 92, "ah", 0.38), (135, 85, "a", 0.42), (165, 100, "e", 0.3), (128, 80, "o", 0.45)], 1):
+        n = N(d)
+        env = att(n, 0.006) * contour(n, [(0, 1), (0.35, 0.85), (1, 0)])
+        y = voice(contour(n, [(0, f0a), (0.2, f0a * 0.97), (1, f0b)]), vw, 0.45, env, jitter=0.03)
+        sfx("pain_%d" % i, y, 0.8, (0.06, 0.3))
+    # öldürücü darbe: derin gümleme + çatırtı (kalabalıktan önce)
+    n = N(1.6)
+    y = thud(n, 95, 32, 0.4) * 1.2
+    y += lp(brown(n), 160) * expdec(n, 0.35) * 0.8
+    y += grains(n, 700, 500, 5000, 0.002) * expdec(n, 0.08) * 1.2
+    y += hp(white(n), 2500) * expdec(n, 0.01) * 0.6
+    sfx("kill_hit", y, 0.95, (0.3, 1.6))
+    # kalp atışı (düşük can): lub-dub
+    n = N(0.9)
+    y = np.zeros(n)
+    place(y, thud(N(0.25), 70, 40, 0.07), 0.0, 1.0)
+    place(y, thud(N(0.22), 85, 48, 0.05), 0.24, 0.7)
+    y = lp(y, 220)
+    sfx("heartbeat", y, 0.8)
+    # yere ağır düşüş + toz
+    for i in range(1, 3):
+        n = N(0.9)
+        y = thud(n, r.uniform(80, 100), 38, 0.22) * 1.1
+        y += grains(n, 1600, 300, 4500, 0.002) * contour(n, [(0, 0), (0.05, 1), (0.5, 0.3), (1, 0)]) * 1.0
+        y += lp(white(n), 900) * contour(n, [(0, 0), (0.08, 0.6), (0.6, 0.15), (1, 0)]) * 0.5
+        sfx("body_fall_%d" % i, y, 0.9, (0.15, 0.7))
+
+
 if __name__ == "__main__":
-    which = set(sys.argv[1:]) or {"sfx", "amb", "music", "extra", "chores"}
+    which = set(sys.argv[1:]) or {"sfx", "amb", "music", "extra", "chores", "combat"}
     if "sfx" in which:
         gen_sfx()
     if "extra" in which or "sfx" in which:
@@ -1121,3 +1190,5 @@ if __name__ == "__main__":
         gen_music()
     if "chores" in which:
         gen_sfx_chores()
+    if "combat" in which:
+        gen_sfx_combat()

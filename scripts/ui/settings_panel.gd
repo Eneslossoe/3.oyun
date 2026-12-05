@@ -92,6 +92,20 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 	wc.toggled.connect(func(v): s["waypoints"] = v)
 	box.add_child(wc)
 
+	var vb := CheckBox.new()
+	vb.text = "Titreşim (darbe hissi)"
+	vb.button_pressed = bool(s.get("vibrate", true))
+	vb.add_theme_font_size_override("font_size", 22)
+	vb.toggled.connect(func(v): s["vibrate"] = v)
+	box.add_child(vb)
+
+	var bl := CheckBox.new()
+	bl.text = "Kan efektleri"
+	bl.button_pressed = bool(s.get("gore", true))
+	bl.add_theme_font_size_override("font_size", 22)
+	bl.toggled.connect(func(v): s["gore"] = v)
+	box.add_child(bl)
+
 	var note := UIK.label("Grafik ayarı bir sonraki sahnede uygulanır.", 16, UIK.C_DIM)
 	box.add_child(note)
 	var fill := Control.new()

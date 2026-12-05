@@ -40,8 +40,39 @@ var _dodge_t := 0.0
 var _iframes := 0.0
 var _dodge_vel := Vector3.ZERO
 var _stagger := 0.0
-var _shake := 0.0
-var _step_t := 0.0
+## Kamera hissi: travma (gürültülü sarsıntı), yaylı tepme (bakış açısı), FOV darbesi,
+## adımlara bağlı baş sallanması ve iniş çöküşü. Gerçek zamanla işler (vuruş duraklamasında da titrer).
+var _trauma := 0.0
+var _kick := Vector3.ZERO # derece: x eğim (yukarı +), y sapma (sola +), z yuvarlanma
+var _kick_v := Vector3.ZERO
+var _fov_kick := 0.0
+var _fov_v := 0.0
+var _land_y := 0.0
+var _land_v := 0.0
+var _tilt := 0.0
+var _bob_phase := 0.0
+var _bob_amt := 0.0
+var _hspeed := 0.0
+var _on_floor_now := true
+var _air_vy := 0.0
+var _noise := FastNoiseLite.new()
+var _noise_t := 0.0
+var _hb_t := 0.0
+var _low := 0.0
+## İnfaz: canı azalmış ve sersemlemiş rakibe bitirici vuruş (etkileşim düğmesiyle).
+var _finish_target: Node3D
+var _finishing := false
+## Gölge bedeni: görünmez, yalnız gölge düşüren beden (yere kendi gölgeni görürsün).
+var _shadow: Humanoid
+var _shadow_key := ""
+var _shadow_anim := ""
+var _bash_cd := 0.0
+const BASE_FOV := 75.0
+## Son isabetin bölgesi (rakip bunu okur): "head", "torso", "legs"
+var last_hit_zone := "torso"
+const ZONE_MULT := {"head": 1.45, "torso": 1.0, "legs": 0.8}
+## Miğferli modeller: kafaya gelen darbe metalde kıvılcım çıkarır, hasarı daha az artar.
+const HELMETED := ["murmillo", "hoplo", "guard"]
 var _net_t := 0.0
 var _interact_t := 0.0
 var _interact_target: Interactable
@@ -84,8 +115,10 @@ func _ready() -> void:
 	cam.name = "Camera"
 	cam.near = 0.03
 	cam.far = 600.0
-	cam.fov = 75.0
+	cam.fov = BASE_FOV
 	cam.current = true
+	_noise.seed = randi()
+	_noise.frequency = 1.0
 	head.add_child(cam)
 	vm = Viewmodel.new()
 	cam.add_child(vm)
@@ -95,6 +128,7 @@ func _ready() -> void:
 	rotation.y = 0.0
 	floor_snap_length = 0.3
 	recapture_mouse()
+	_build_shadow_body()
 
 func recapture_mouse() -> void:
 	if not Game.is_mobile() and not (hud and hud.is_ui_open()):
@@ -102,6 +136,68 @@ func recapture_mouse() -> void:
 
 func refresh_gear() -> void:
 	vm.refresh_gear()
+	_build_shadow_body()
+
+## Zırha göre model; silah ve kalkanla birlikte yalnız gölge düşürür (gölgeler kapalıysa kurulmaz).
+func _build_shadow_body() -> void:
+	if Game.quality() < 1:
+		return
+	var armor := String(Game.p.get("armor", "rags"))
+	var key := "%s|%s|%s" % [armor, Game.eq_weapon(), Game.eq_shield()]
+	if key == _shadow_key and _shadow and is_instance_valid(_shadow):
+		return
+	_shadow_key = key
+	if _shadow and is_instance_valid(_shadow):
+		_shadow.queue_free()
+	_shadow = Humanoid.new()
+	_shadow.name = "ShadowBody"
+	add_child(_shadow)
+	var model := "tiro"
+	match armor:
+		"murmillo":
+			model = "murmillo"
+		"hoplomachus", "bronze", "spartan", "champion":
+			model = "hoplo"
+	_shadow.setup(model)
+	_shadow.hold_weapon(Gear.weapon(Game.eq_weapon()))
+	_shadow.hold_shield(Gear.shield(Game.eq_shield()))
+	for g in _shadow.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_shadow_anim = ""
+	_shadow.play("combat_idle")
+
+func _update_shadow_body() -> void:
+	if _shadow == null or not is_instance_valid(_shadow):
+		return
+	if _anim_state == _shadow_anim:
+		return
+	_shadow_anim = _anim_state
+	match _anim_state:
+		"attack0":
+			_shadow.play_once("slash", "combat_idle", 0.1, 1.4)
+		"attack1":
+			_shadow.play_once("attack", "combat_idle", 0.1, 1.4)
+		"heavy":
+			_shadow.play_once("heavy", "combat_idle", 0.1, 1.2)
+		"block":
+			_shadow.play_once("block", "combat_idle", 0.1, 1.5)
+		"hit":
+			_shadow.play_once("hit", "combat_idle")
+		"dodge":
+			_shadow.play_once("roll", "combat_idle", 0.1, 1.6)
+		"jump":
+			_shadow.play_once("jump", "combat_idle")
+		"dead":
+			_shadow.play_once("death", "")
+			_shadow._oneshot_return = ""
+		"run":
+			_shadow.play("run", 0.2)
+		"walk":
+			_shadow.play("fight_walk", 0.2)
+		"groom", "eat", "toilet":
+			_shadow.play(_anim_state, 0.3)
+		_:
+			_shadow.play("combat_idle", 0.3)
 
 func current_weapon_id() -> String:
 	return Game.eq_weapon()
@@ -193,18 +289,22 @@ func _physics_process(delta: float) -> void:
 			Game.train_stat("agi", 0.3)
 	if not ui and not downed and _activity.is_empty() and Input.is_action_just_pressed("dodge"):
 		_try_dodge(dir if moving else -transform.basis.z * -1.0)
+	_air_vy = velocity.y
 	move_and_slide()
 
-	# --- iniş ve adım sesi
+	# --- iniş ve adım sesi (adım sesi baş sallanmasının en alt noktasında)
 	var on_floor := is_on_floor()
 	if on_floor and not _was_on_floor:
-		Sfx.play("land", -8.0)
+		_on_land(_air_vy)
 	_was_on_floor = on_floor
 	var hspeed := Vector2(velocity.x, velocity.z).length()
-	if on_floor and hspeed > 0.5:
-		_step_t -= delta * hspeed
-		if _step_t <= 0.0:
-			_step_t = 1.9
+	_hspeed = hspeed
+	_on_floor_now = on_floor
+	if on_floor and hspeed > 0.5 and _dodge_t <= 0.0:
+		var step_len := lerpf(1.55, 2.0, clampf((hspeed - WALK) / (RUN - WALK), 0.0, 1.0))
+		var prev := floori(_bob_phase / PI)
+		_bob_phase += delta * hspeed / step_len * PI
+		if floori(_bob_phase / PI) != prev:
 			Sfx.play("step", -14.0 if not sprint else -9.0, 0.15)
 	vm.bob(hspeed, delta, on_floor)
 
@@ -238,7 +338,9 @@ func _physics_process(delta: float) -> void:
 		_interact_t = 0.12
 		_find_interactable()
 	if not ui and not downed and Input.is_action_just_pressed("interact"):
-		if not _activity.is_empty():
+		if _finish_target and is_instance_valid(_finish_target) and not _finishing:
+			_do_finisher(_finish_target)
+		elif not _activity.is_empty():
 			_activity["prog"] = float(_activity["prog"]) + float(_activity["mash"])
 			Sfx.play("effort", -10.0, 0.2)
 		elif _interact_target:
@@ -246,18 +348,8 @@ func _physics_process(delta: float) -> void:
 
 	_process_activity(delta)
 
-	# --- kamera sarsıntısı
-	if _shake > 0.0:
-		_shake = maxf(0.0, _shake - delta * 3.0)
-		cam.h_offset = randf_range(-1, 1) * _shake * 0.05
-		cam.v_offset = randf_range(-1, 1) * _shake * 0.05
-	else:
-		cam.h_offset = 0.0
-		cam.v_offset = 0.0
-	var target_tilt := 0.0
-	if downed:
-		target_tilt = deg_to_rad(70)
-	cam.rotation.z = lerpf(cam.rotation.z, target_tilt, delta * 3.0)
+	# --- yere düşünce bakış yana yatar (sarsıntı, tepme ve sallanma _process'te)
+	_tilt = lerpf(_tilt, deg_to_rad(70) if downed else 0.0, delta * 3.0)
 	var eye := EYE
 	if downed:
 		eye = 0.35
@@ -267,8 +359,9 @@ func _physics_process(delta: float) -> void:
 		eye = EYE - 0.25
 	head.position.y = lerpf(head.position.y, eye, delta * (3.0 if chore_kind == "toilet" else 6.0))
 
-	# --- ağ durumu
+	# --- ağ durumu ve gölge bedeni
 	_anim_state = _compute_anim(hspeed, sprint, on_floor)
+	_update_shadow_body()
 	if Net.online and world:
 		_net_t -= delta
 		if _net_t <= 0.0:
@@ -278,6 +371,77 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < -30.0:
 		global_position = world.spawn_point() if world and world.has_method("spawn_point") else Vector3(0, 2, 0)
 		velocity = Vector3.ZERO
+
+# ------------------------------------------------------------------ kamera hissi
+func _process(delta: float) -> void:
+	if cam == null:
+		return
+	# gerçek zaman: vuruş duraklamasında dünya donar ama kamera sarsıntısı sürer
+	var rd := minf(delta / maxf(Engine.time_scale, 0.01), 0.05)
+	_trauma = maxf(0.0, _trauma - rd * 1.6)
+	_noise_t += rd * 24.0
+	var sh := _trauma * _trauma
+	var n_p := _noise.get_noise_2d(_noise_t, 0.0)
+	var n_y := _noise.get_noise_2d(0.0, _noise_t)
+	var n_r := _noise.get_noise_2d(_noise_t, 77.0)
+	# yaylar (biraz salınımlı dönüş)
+	var k := 230.0
+	_kick_v += (-_kick * k - _kick_v * 2.0 * sqrt(k) * 0.6) * rd
+	_kick += _kick_v * rd
+	_fov_v += (-_fov_kick * 170.0 - _fov_v * 2.0 * sqrt(170.0) * 0.7) * rd
+	_fov_kick += _fov_v * rd
+	_land_v += (-_land_y * 120.0 - _land_v * 2.0 * sqrt(120.0) * 0.75) * rd
+	_land_y += _land_v * rd
+	# adım sallanması: dikeyde adım başına bir çöküş, yanda iki adımda bir salınım
+	var run_f := clampf((_hspeed - WALK) / (RUN - WALK), 0.0, 1.0)
+	var bob_target := clampf(_hspeed / WALK, 0.0, 1.0) if (_on_floor_now and _dodge_t <= 0.0 and not downed) else 0.0
+	_bob_amt = lerpf(_bob_amt, bob_target, 1.0 - exp(-rd * 8.0))
+	var ay := lerpf(0.02, 0.042, run_f) * _bob_amt
+	var ax := lerpf(0.011, 0.02, run_f) * _bob_amt
+	var bob_y := -ay * (1.0 + cos(2.0 * _bob_phase)) * 0.5
+	var bob_x := ax * sin(_bob_phase)
+	var bob_roll := -sin(_bob_phase) * deg_to_rad(lerpf(0.35, 0.7, run_f)) * _bob_amt
+	var bob_pitch := -cos(2.0 * _bob_phase) * deg_to_rad(0.25) * _bob_amt
+	cam.rotation = Vector3(
+		deg_to_rad(_kick.x) + deg_to_rad(2.8) * sh * n_p + bob_pitch,
+		deg_to_rad(_kick.y) + deg_to_rad(2.8) * sh * n_y,
+		_tilt + deg_to_rad(_kick.z) + deg_to_rad(4.5) * sh * n_r + bob_roll)
+	cam.position = Vector3(bob_x + 0.045 * sh * n_y, bob_y + _land_y + 0.03 * sh * n_p, 0.0)
+	cam.fov = clampf(BASE_FOV + _fov_kick, 55.0, 95.0)
+	# düşük can: kalp atışı ve boğuk dünya
+	var hpf := float(Game.p.get("hp", 100.0)) / maxf(1.0, Game.max_hp())
+	var low_t := clampf((0.3 - hpf) / 0.3, 0.0, 1.0) if not downed else 0.0
+	_low = lerpf(_low, low_t, 1.0 - exp(-rd * 3.0))
+	Fx.low_health(_low)
+	if _low > 0.05:
+		_hb_t -= rd
+		if _hb_t <= 0.0:
+			_hb_t = lerpf(1.05, 0.62, _low)
+			Sfx.play("heartbeat", lerpf(-16.0, -3.0, _low), 0.02)
+
+## Sarsıntı ekle (0..1; karesi alınarak uygulanır).
+func add_trauma(t: float) -> void:
+	_trauma = clampf(_trauma + t, 0.0, 1.0)
+
+## Yaylı bakış tepmesi (derece). snap: anında sıçrar (darbe alınca), yoksa hızla ivmelenir (savuruş).
+func kick(deg: Vector3, snap: bool = false) -> void:
+	if snap:
+		_kick += deg
+		_kick_v += deg * 6.0
+	else:
+		_kick_v += deg * 22.0
+
+func fov_punch(d: float) -> void:
+	_fov_v += d * 16.0
+
+func _on_land(vy: float) -> void:
+	var f := clampf(-vy, 0.0, 14.0)
+	Sfx.play("land", -13.0 + f * 0.7)
+	_land_v -= f * 0.3
+	if f > 6.5:
+		add_trauma(0.12 + (f - 6.5) * 0.03)
+		Fx.dust(global_position + Vector3(0, 0.05, 0), 1.0)
+		Fx.buzz(30, 0.4)
 
 func _compute_anim(hspeed: float, sprint: bool, on_floor: bool) -> String:
 	if downed:
@@ -391,9 +555,13 @@ func _combat(delta: float) -> void:
 
 	# saldırı
 	var spd := Game.attack_speed()
+	_bash_cd -= delta
 	match _atk:
 		"":
-			if Input.is_action_just_pressed("attack") and not blocking and _stagger <= 0.0 and _activity.is_empty():
+			# kalkan kaldırılıyken saldırı: kalkanla it (rakibin gardını kırar)
+			if Input.is_action_just_pressed("attack") and blocking and _bash_cd <= 0.0 and _stagger <= 0.0 and _activity.is_empty():
+				_shield_bash()
+			elif Input.is_action_just_pressed("attack") and not blocking and _stagger <= 0.0 and _activity.is_empty():
 				_atk = "charge"
 				_charge_t = 0.0
 		"charge":
@@ -429,14 +597,17 @@ func _start_attack(heavy: bool, spd: float) -> void:
 	_atk_hit_done = false
 	_atk_variant += 1
 	last_attack_dir = aim_dir
+	kick(_swing_dir_kick() * (0.55 if heavy else 0.35))
+	if last_attack_dir == "thrust":
+		fov_punch(-1.5 if heavy else -0.8)
 	if heavy:
 		_atk_dur = 0.85 / spd
-		_atk_hit_at = _atk_dur * 0.4
+		_atk_hit_at = _atk_dur * 0.5 # kılıç inişinin sonuna doğru (bkz. Viewmodel.swing_dir)
 		vm.swing_dir(last_attack_dir, _atk_dur, true)
 		Sfx.play("swing_fist" if vm.unarmed else "swing_heavy", -3.0)
 	else:
 		_atk_dur = 0.5 / spd
-		_atk_hit_at = _atk_dur * 0.42
+		_atk_hit_at = _atk_dur * 0.44
 		vm.swing_dir(last_attack_dir, _atk_dur, false)
 		Sfx.play("swing_fist" if vm.unarmed else "swing", -4.0)
 	activity_level += 0.1
@@ -480,6 +651,13 @@ func _do_hit(heavy: bool) -> void:
 		var mult := 1.0 if i == 0 else 0.6
 		if open_side:
 			mult *= 1.25 if Game.has_perk("okuyucu") else 1.12
+		# nişan: bakış ışınının hedefe indiği bölge (kafa / gövde / bacak)
+		var zone := _aim_zone(t as Node3D)
+		last_hit_zone = String(zone["zone"])
+		var zm: float = float(ZONE_MULT.get(last_hit_zone, 1.0))
+		if bool(zone["helmet"]):
+			zm = 1.15
+		mult *= zm
 		# kombo: farklı yönlerden art arda üç isabet
 		var combo := false
 		if i == 0 and _combo.size() >= 2:
@@ -490,7 +668,10 @@ func _do_hit(heavy: bool) -> void:
 			if combo:
 				mult *= 1.7 if Game.has_perk("kombo") else 1.4
 		var res: String = world.apply_hit(t, dmg * mult, heavy, self) if world else ""
+		if res == "":
+			continue
 		hud.hit_marker()
+		_impact(t as Node3D, res, zone, heavy, i == 0)
 		if i == 0 and res in ["hit", "dead"]:
 			if combo:
 				_combo.clear()
@@ -500,7 +681,10 @@ func _do_hit(heavy: bool) -> void:
 					world.on_player_combo(self)
 			else:
 				_combo.append([last_attack_dir, now])
-				if open_side:
+				if last_hit_zone == "head" and not bool(zone["helmet"]):
+					hud.combat_text("Kafaya!", Color(1, 0.55, 0.4), 0.7)
+					Game.train_stat("tec", 0.3)
+				elif open_side:
 					hud.combat_text("Açık bölge!", Color(1, 0.9, 0.6), 0.7)
 					Game.train_stat("tec", 0.25)
 		elif i == 0 and res == "blocked":
@@ -508,17 +692,202 @@ func _do_hit(heavy: bool) -> void:
 		if res == "parried":
 			_stagger = 0.9
 			vm.recoil()
-			_shake = 0.6
 			hud.toast("Savuşturuldun!", Color(1, 0.6, 0.3))
 		elif res == "blocked":
 			vm.recoil()
-			_shake = 0.2
 			Game.change_need("stamina", -5.0)
-		else:
-			_shake = maxf(_shake, 0.25 if heavy else 0.12)
 		if t.has_method("training_target") or t.is_in_group("combatant"):
 			Game.train_stat("str", 0.6 if heavy else 0.35)
 	activity_level += 0.3
+
+## Kalkan darbesi: kalkanla (kalkansızsa omuzla) öne itme. Az hasar ama gardı kırar, sersemletir.
+func _shield_bash() -> void:
+	if not _use_stamina(16.0):
+		return
+	_bash_cd = 1.3
+	vm.shield_bash()
+	kick(Vector3(-1.0, 0, 0))
+	velocity += -global_basis.z * 2.6
+	Sfx.play("effort", -5.0, 0.1)
+	Sfx.play("whoosh", -8.0)
+	activity_level += 0.2
+	await get_tree().create_timer(0.11).timeout
+	if downed:
+		return
+	var t := focus_enemy()
+	if t == null:
+		return
+	var to := t.global_position - global_position
+	to.y = 0.0
+	if to.length() > 2.1 or (-global_basis.z).dot(to.normalized()) < 0.5:
+		return
+	var prev := last_attack_dir
+	last_attack_dir = "bash"
+	last_hit_zone = "torso"
+	var res: String = world.apply_hit(t, Game.attack_damage(false) * 0.35, true, self) if world else ""
+	last_attack_dir = prev
+	if res == "":
+		return
+	var kind := Fx.shield_kind(current_shield_id())
+	var hp_pt := t.global_position + Vector3(0, 1.25, 0) - to.normalized() * 0.3
+	Fx.surface_hit("wood" if kind == "arm" else kind, hp_pt, -to.normalized(), 1.3)
+	Sfx.play("clang" if kind == "metal" else ("punch" if kind == "arm" else "block"), -1.0)
+	Fx.hit_stop(0.07, 0.05)
+	kick(Vector3(1.2, 0, 0), true)
+	add_trauma(0.22)
+	Fx.buzz(45, 0.75)
+	hud.hit_marker()
+	if res == "hit":
+		hud.combat_text("Gardı kırıldı!", Color(1, 0.8, 0.4), 0.8)
+		Game.train_stat("str", 0.5)
+
+## Bakış ışınının hedefe indiği yer: hedefin gövde ekseninde, ışının o uzaklıktaki yüksekliği
+## kafa / gövde / bacak kemiklerine göre bölge seçer. Dönüş: zone, pos (yüzey noktası),
+## normal (hedeften bana doğru), helmet.
+func _aim_zone(t: Node3D) -> Dictionary:
+	var o := cam.global_position
+	var f := -cam.global_basis.z
+	var base := t.global_position
+	var to := base - o
+	to.y = 0.0
+	var fh := maxf(Vector2(f.x, f.z).length(), 0.25)
+	var d := maxf(0.3, to.length() - 0.15)
+	var h := o.y + f.y * d / fh - base.y
+	if last_attack_dir == "top":
+		h += 0.14 # tepeden iniş kafaya/omza gelir
+	var neck := 1.5
+	var head := 1.68
+	var hips := 0.95
+	var head_w := Vector3.INF
+	var chest_w := Vector3.INF
+	var body = t.get("body")
+	var model := ""
+	if body is Humanoid and (body as Humanoid).skel:
+		var hb: Humanoid = body
+		model = hb.model_id
+		var nw := hb.bone_world("Neck")
+		head_w = hb.bone_world("Head")
+		var hw := hb.bone_world("Hips")
+		chest_w = hb.bone_world("UpperChest")
+		if chest_w == Vector3.INF:
+			chest_w = hb.bone_world("Chest")
+		if nw != Vector3.INF and head_w != Vector3.INF and hw != Vector3.INF:
+			neck = nw.y - base.y
+			head = head_w.y - base.y + 0.06 # kemik kafanın altında, kafa ortası biraz üstte
+			hips = hw.y - base.y
+	var zone := "torso"
+	if h >= (neck + head) * 0.5 - 0.03:
+		zone = "head"
+	elif h < hips - 0.06:
+		zone = "legs"
+	var y := clampf(h, 0.4, head)
+	var core := Vector3(base.x, base.y + y, base.z)
+	if zone == "head" and head_w != Vector3.INF:
+		core = head_w + Vector3(0, 0.06, 0)
+	elif zone == "torso" and chest_w != Vector3.INF:
+		core = Vector3(chest_w.x, base.y + y, chest_w.z)
+	var nrm := o - core
+	nrm.y = 0.0
+	nrm = nrm.normalized() if nrm.length() > 0.01 else -fwd_dir()
+	var rad: float = {"head": 0.1, "torso": 0.15, "legs": 0.08}[zone]
+	return {"zone": zone, "pos": core + nrm * rad, "normal": nrm, "helmet": zone == "head" and model in HELMETED}
+
+func fwd_dir() -> Vector3:
+	return -cam.global_basis.z
+
+## Savuruşun dünya uzayındaki gidiş yönü (kan bu yöne sıçrar, kamera bu yöne kayar).
+func _swing_vec() -> Vector3:
+	var b := cam.global_basis
+	match last_attack_dir:
+		"left":
+			return b.x
+		"right":
+			return -b.x
+		"top":
+			return -b.y
+	return -b.z
+
+## Vuruşun hissi: duraklama, kamera, titreşim, kan/kıvılcım/kıymık, hedefin sarsılması ve yarası.
+func _impact(t: Node3D, res: String, zone: Dictionary, heavy: bool, primary: bool) -> void:
+	var pos: Vector3 = zone["pos"]
+	var nrm: Vector3 = zone["normal"]
+	var str_ := 1.5 if heavy else 1.0
+	var wid := current_weapon_id()
+	var body = t.get("body")
+	var hb: Humanoid = body if body is Humanoid else null
+	var zn: String = zone["zone"]
+	match res:
+		"hit", "dead":
+			if hb == null and not (t is Actor):
+				# idman kazığı: tahta
+				Fx.surface_hit("wood", pos, nrm, str_)
+			else:
+				var spray := (_swing_vec() * 0.75 - nrm * 0.55).normalized()
+				if bool(zone["helmet"]):
+					Fx.sparks(pos, nrm, 0.9)
+					Sfx.play_at("clang", pos, -2.0, 20.0)
+				Fx.flesh(pos, spray, wid, str_ * (1.25 if zn == "head" else 1.0))
+				if hb:
+					hb.flinch(-nrm, zn, str_ * (1.3 if zn == "head" else 1.0), _swing_vec())
+					if Fx.weapon_kind(wid) == "blade" and Fx.gore() and not bool(zone["helmet"]):
+						hb.add_wound(pos, 0.07 + 0.03 * str_, -nrm)
+			if primary:
+				Fx.hit_stop((0.11 if heavy else 0.07) + (0.02 if zn == "head" else 0.0))
+				var sv := _swing_dir_kick()
+				kick(-sv * (0.9 if heavy else 0.6), true) # bıçak ete takılır: geri sarsılma
+				add_trauma(0.24 if heavy else 0.13)
+				fov_punch(-2.0 if heavy else -1.0)
+				Fx.buzz(45 if heavy else 26, 0.85 if heavy else 0.55)
+				vm.impact(heavy, false)
+			if res == "dead":
+				_kill_moment(t)
+		"blocked":
+			var sp := pos
+			var kind := "arm"
+			if t.has_method("current_shield_id"):
+				kind = Fx.shield_kind(String(t.current_shield_id()))
+			if hb and hb._shield and is_instance_valid(hb._shield) and hb._shield.visible:
+				sp = hb._shield.global_position + nrm * 0.06 + Vector3(0, 0.05, 0)
+			Fx.surface_hit(kind, sp, nrm, str_)
+			if hb:
+				hb.flinch(-nrm, "torso", 0.35 * str_, _swing_vec())
+			if primary:
+				Fx.hit_stop(0.06 if heavy else 0.045, 0.05)
+				kick(Vector3(1.4 if heavy else 0.9, -_swing_dir_kick().y * 0.8, 0), true)
+				add_trauma(0.22 if heavy else 0.14)
+				Fx.buzz(22, 0.45)
+				vm.impact(heavy, true)
+		"parried":
+			Fx.sparks(pos, nrm, 1.2)
+			if primary:
+				Fx.hit_stop(0.09, 0.04)
+				kick(Vector3(2.0, 0, 0), true)
+				add_trauma(0.45)
+				Fx.buzz(50, 0.8)
+
+## Savuruş yönünün kamera tepmesi karşılığı (derece): sola-sağa savuruşta sapma, tepeden inişte eğim.
+func _swing_dir_kick() -> Vector3:
+	match last_attack_dir:
+		"left":
+			return Vector3(0, -1.3, -0.9) # sağa doğru savuruş
+		"right":
+			return Vector3(0, 1.3, 0.9)
+		"top":
+			return Vector3(-1.6, 0, 0)
+	return Vector3(-0.4, 0, 0)
+
+## Öldürücü darbe: ağır çekim, yakınlaşma, kalabalık (arena kendi tepkisini verir).
+func _kill_moment(t: Node3D) -> void:
+	var training: bool = t != null and t.get("nonlethal") == true
+	if training:
+		Fx.slow_mo(0.4, 0.45)
+		fov_punch(-4.0)
+	else:
+		Fx.slow_mo(0.75, 0.28)
+		fov_punch(-7.0)
+		Sfx.play("kill_hit", -4.0, 0.03)
+	add_trauma(0.3)
+	Fx.buzz(90, 1.0)
 
 ## Bir saldırı bu oyuncuya isabet etti (yerel olarak uygulanır). Sonuç: hit/blocked/parried/dodged
 func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String = "", lethal: bool = false) -> String:
@@ -532,17 +901,47 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 	to.y = 0
 	var facing := (-transform.basis.z).dot(to.normalized()) > 0.25
 	_last_hit_by = attacker_name
+	# saldıranın ekrandaki tarafı: + sağ, - sol
+	var side := cam.global_basis.x.dot(to.normalized())
 	var p: Dictionary = Game.p
+	var src := _attacker_at(from_pos)
+	if src != null and src.get("last_attack_dir") == "bash":
+		# kalkan darbesi: savuşturulamaz; gard açılır, sendelersin (yalnız kaçınarak kurtulunur)
+		var kind0 := Fx.shield_kind(current_shield_id())
+		Fx.surface_hit(kind0, _my_shield_point(), to.normalized(), 1.5)
+		Sfx.play("guard_break" if blocking else "punch", -1.0)
+		if blocking:
+			blocking = false
+			vm.set_block(false)
+			vm.block_impact(true)
+			Game.change_need("stamina", -22.0)
+			hud.toast("Kalkan darbesi! Gardın açıldı — kaçınarak kurtul", Color(1, 0.55, 0.3))
+		_stagger = 0.75
+		velocity += -to.normalized() * 4.0
+		kick(Vector3(3.2, -side * 1.6, -side * 1.8), true)
+		add_trauma(0.5)
+		Fx.hit_stop(0.07, 0.06)
+		Fx.buzz(80, 0.9)
+		_apply_damage(dmg * 0.5 * (1.0 - Game.damage_reduction()), lethal)
+		_hit_event("blocked", true)
+		return "blocked"
 	if blocking and facing:
 		var now := Time.get_ticks_msec() / 1000.0
 		var win := PERFECT_WIN * (1.5 if Game.has_perk("genis") else 1.0)
+		var sp := _my_shield_point()
+		var nrm := to.normalized()
 		if now - _block_start < win:
 			# mükemmel savunma (KCD'deki "master block"): saldıran sendeler
 			Sfx.play("parry", 0.0)
 			Game.change_need("stamina", 10.0 if not heavy else -6.0)
 			Game.train_stat("tec", 1.2)
 			vm.block_impact(heavy)
-			_shake = 0.15
+			Fx.sparks(sp, nrm, 1.3)
+			Fx.hit_stop(0.08, 0.04)
+			Fx.slow_mo(0.3, 0.4)
+			kick(Vector3(1.2, -side * 0.8, -side * 0.6), true)
+			add_trauma(0.18)
+			Fx.buzz(40, 0.7)
 			if Game.has_perk("ustaca") and _atk in ["", "charge"]:
 				_master_target = _attacker_at(from_pos)
 				if _master_target:
@@ -559,9 +958,14 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 		Game.change_need("stamina", -cost)
 		_stam_delay = 0.6
 		vm.block_impact(heavy)
-		Sfx.play("punch" if current_shield_id() == "none" else "block", -2.0)
+		var kind := Fx.shield_kind(current_shield_id())
+		Sfx.play("punch" if kind == "arm" else ("clang" if kind == "metal" else "block"), -2.0)
+		Fx.surface_hit(kind, sp, nrm, 1.4 if heavy else 1.0)
+		Fx.hit_stop(0.07 if heavy else 0.045, 0.06)
+		kick(Vector3(2.2 if heavy else 1.2, -side * (1.2 if heavy else 0.6), -side * 0.8), true)
+		add_trauma(0.32 if heavy else 0.17)
+		Fx.buzz(55 if heavy else 30, 0.75 if heavy else 0.5)
 		Game.train_stat("tec", 0.5)
-		_shake = 0.3 if heavy else 0.15
 		if float(p["stamina"]) <= 0.5:
 			# gardı kırıldı
 			blocking = false
@@ -570,6 +974,9 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 			through += dmg * 0.35
 			Sfx.play("guard_break", 0.0)
 			hud.toast("Gardın kırıldı!", Color(1, 0.5, 0.3))
+			kick(Vector3(3.5, -side * 2.0, -side * 2.0), true)
+			add_trauma(0.4)
+			Fx.buzz(90, 1.0)
 		_apply_damage(through * (1.0 - Game.damage_reduction()) * (0.9 if Game.has_perk("tas") else 1.0), lethal)
 		_hit_event("blocked", heavy)
 		return "blocked"
@@ -579,13 +986,31 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 	if _atk == "charge" or (_atk == "light" and not heavy):
 		_atk = ""
 		vm.charge(0.0)
-	_shake = 0.6 if heavy else 0.35
 	velocity += -to.normalized() * (4.0 if heavy else 2.0)
 	Sfx.play("hurt", -2.0)
-	Sfx.play("flesh_hit", -2.0)
-	hud.damage_flash(0.45 if heavy else 0.3)
+	var akind := "blade"
+	var atk_node := _attacker_at(from_pos)
+	if atk_node and atk_node.has_method("current_weapon_id"):
+		akind = Fx.weapon_kind(String(atk_node.current_weapon_id()))
+	var thrust: bool = atk_node != null and atk_node.get("_atk_anim") == "attack"
+	Sfx.play("punch" if akind == "fist" else (("stab" if thrust else "slash_flesh") if akind == "blade" else "flesh_hit"), -2.0)
+	# darbe: baş geriye ve saldırının tersine savrulur, ekran sarsılır, kenarlara kan sıçrar
+	kick(Vector3(3.0 if heavy else 1.8, -side * (2.6 if heavy else 1.5), side * (3.5 if heavy else 2.0)), true)
+	add_trauma(0.62 if heavy else 0.42)
+	fov_punch(3.0 if heavy else 1.5)
+	Fx.hit_stop(0.08 if heavy else 0.05, 0.06)
+	Fx.buzz(110 if heavy else 65, 1.0 if heavy else 0.7)
+	hud.damage_flash(0.4 if heavy else 0.25)
+	hud.damage_dir(from_pos)
+	if akind == "blade" and Fx.gore():
+		hud.blood_splash(0.9 if heavy else 0.5)
 	_hit_event("hit", heavy)
 	return "hit"
+
+## Kendi kalkanımın dünyadaki yeri (kalkana gelen darbenin kıvılcımı/kıymığı burada çıkar).
+func _my_shield_point() -> Vector3:
+	# kalkanın üst kenarı: efekt kalkanın arkasında kalmasın, kenarından taşsın
+	return cam.global_transform * Vector3(0.05, 0.1, -0.7)
 
 ## Dünyaya (arena: kalabalık tepkisi) oyuncunun aldığı darbeyi bildir.
 func _hit_event(res: String, heavy: bool) -> void:
@@ -615,11 +1040,17 @@ func _do_master_strike() -> void:
 		return
 	var prev := last_attack_dir
 	last_attack_dir = "master"
+	last_hit_zone = "torso"
 	var res: String = world.apply_hit(t, Game.attack_damage(true) * 1.15, true, self) if world else ""
-	last_attack_dir = prev
 	hud.hit_marker()
 	hud.combat_text("USTACA VURUŞ!", Color(1, 0.6, 0.2), 1.4)
-	_shake = maxf(_shake, 0.35)
+	if res in ["hit", "dead"]:
+		var zone := _aim_zone(t)
+		zone["zone"] = "torso"
+		zone["helmet"] = false
+		_impact(t, res, zone, true, true)
+		Fx.slow_mo(0.35, 0.4)
+	last_attack_dir = prev
 	Game.train_stat("tec", 2.0)
 	Game.train_stat("str", 0.4)
 	if world and world.has_method("on_player_master_strike"):
@@ -660,10 +1091,10 @@ func set_downed(v: bool) -> void:
 func knockback(dir: Vector3, force: float, stagger: float = 0.5) -> void:
 	velocity += dir.normalized() * force + Vector3.UP * force * 0.3
 	_stagger = maxf(_stagger, stagger)
-	_shake = 0.5
+	add_trauma(0.45)
 
 func shake(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	add_trauma(amount * 0.8)
 
 # ------------------------------------------------------------------ etkileşim
 func _find_interactable() -> void:
@@ -687,13 +1118,88 @@ func _find_interactable() -> void:
 			best_d = score
 			best = it
 	_interact_target = best
+	_finish_target = _finisher_target()
 	if hud:
 		if not _activity.is_empty():
 			hud.set_prompt("")
+		elif _finish_target and not _finishing:
+			hud.set_prompt("İNFAZ ET")
 		elif best and not downed:
 			hud.set_prompt(best.prompt)
 		else:
 			hud.set_prompt("")
+
+## İnfaz edilebilecek rakip: bana karşı dövüşen, sersemlemiş (canı az) ve önümde, yakında.
+func _finisher_target() -> Node3D:
+	if downed or _finishing or not _activity.is_empty() or Game.eq_weapon() == "":
+		return null
+	for n in get_tree().get_nodes_in_group("combatant"):
+		if not (n is Fighter) or not is_instance_valid(n):
+			continue
+		var f: Fighter = n
+		if not f.is_alive() or not f.dazed or f.state != "stagger" or f.opponent != self:
+			continue
+		var to := f.global_position - global_position
+		to.y = 0.0
+		if to.length() > 2.6:
+			continue
+		if (-global_basis.z).dot(to.normalized()) < 0.5:
+			continue
+		return f
+	return null
+
+## Bitirici vuruş: ağır çekim, yakın çekim, öne atılıp saplama; kan ve kalabalık.
+## İdmanda rakip yalnız yere düşer (pes eder), arenada ölür.
+func _do_finisher(t: Node3D) -> void:
+	_finishing = true
+	_finish_target = null
+	hud.set_prompt("")
+	_iframes = 1.6
+	_atk = "master"
+	blocking = false
+	vm.set_block(false)
+	var to := t.global_position - global_position
+	to.y = 0.0
+	yaw = atan2(-to.x, -to.z)
+	pitch = deg_to_rad(-6.0)
+	velocity += to.normalized() * 3.2
+	Fx.slow_mo(1.2, 0.25)
+	fov_punch(-9.0)
+	kick(Vector3(-2.2, 0, 0))
+	add_trauma(0.15)
+	vm.swing_dir("thrust", 0.62, true)
+	Sfx.play("effort", -1.0, 0.05)
+	Sfx.play("swing_heavy", -2.0)
+	await get_tree().create_timer(0.24).timeout
+	if not is_instance_valid(t) or not t.is_alive() or downed:
+		_finishing = false
+		_atk = ""
+		return
+	var prev := last_attack_dir
+	last_attack_dir = "master"
+	last_hit_zone = "torso"
+	var hp_left: float = float(t.get("hp")) if t.get("hp") != null else 100.0
+	var res: String = world.apply_hit(t, hp_left + 60.0, true, self) if world else ""
+	var zone := _aim_zone(t)
+	zone["zone"] = "torso"
+	zone["helmet"] = false
+	_impact(t, res, zone, true, true)
+	last_attack_dir = prev
+	var pos: Vector3 = zone["pos"]
+	var nrm: Vector3 = zone["normal"]
+	if Fx.weapon_kind(current_weapon_id()) == "blade":
+		Fx.blood(pos, (-nrm + Vector3.UP * 0.35).normalized(), 2.2)
+		Fx.blood(pos, (-nrm + Vector3.UP * 0.1).normalized(), 1.6)
+		Sfx.play("stab", -1.0)
+	Sfx.play("kill_hit", -2.0, 0.03)
+	hud.combat_text("İNFAZ!", Color(1, 0.35, 0.25), 1.6)
+	Game.train_stat("str", 1.5)
+	Game.train_stat("tec", 1.0)
+	if world and world.has_method("on_player_finisher"):
+		world.on_player_finisher(self, t)
+	await get_tree().create_timer(0.45).timeout
+	_atk = ""
+	_finishing = false
 
 ## Zamanlı iş/idman (taş kaldırma, değirmen, tımar...). Hareket edince iptal olur.
 ## `chore`: işin birinci şahıs görüntüsü — "groom" (fırçayla tımar), "eat" (kâse ve kaşık),
@@ -756,7 +1262,6 @@ func _process_activity(delta: float) -> void:
 	if st > 0.0:
 		hint = "El düğmesine hızlı hızlı bas!" if (hud.touch and hud.touch.visible) else "[E] tuşuna hızlı hızlı bas!"
 	hud.set_progress(String(_activity["title"]), frac, hint)
-	_shake = maxf(_shake, 0.03)
 	if frac >= 1.0:
 		var cb: Callable = _activity["done"]
 		_activity = {}
