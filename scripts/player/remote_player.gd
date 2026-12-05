@@ -120,6 +120,10 @@ func _physics_process(delta: float) -> void:
 				body.play("run", 0.2)
 			"walk":
 				body.play("fight_walk", 0.2)
+			"groom":
+				body.play("groom", 0.3)
+			"eat", "toilet":
+				body.play("idle", 0.3)
 			_:
 				body.play("combat_idle", 0.3)
 

@@ -616,11 +616,28 @@ func goto_scene(path: String, tag: String = "") -> void:
 	tw2.tween_property(_fade, "color:a", 0.0, 0.6)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-## Altyazı göster; `voiced` ise konuşmacının sesiyle de seslendir (arayüz sesi).
+## Altyazı göster; `voiced` ise konuşmacının sesiyle de seslendir. Konuşan sahnedeki bir kişiyse
+## ses onun ağzından gelir (uzaktaysa uzaktan, kısık); değilse (anlatıcı, sunucu) arayüz sesi.
 func say(speaker: String, text: String, t: float = 4.0, voiced: bool = true) -> void:
 	subtitle.emit(speaker, text, t)
 	if voiced:
-		Voice.speak(Voice.voice_for_name(speaker), text)
+		var at := speaker_node(speaker)
+		Voice.speak(Voice.voice_for_name(speaker), text, at, 0.5 if at else 0.0)
+
+## Sahnede bu adla görünen kişi (Doktore, Aşçı Phoebus...) ya da null.
+func speaker_node(speaker: String) -> Node3D:
+	if speaker == "":
+		return null
+	var scene := get_tree().current_scene
+	if scene == null or not ("npcs" in scene):
+		return null
+	var npcs = scene.get("npcs")
+	if not (npcs is Dictionary):
+		return null
+	for a in npcs.values():
+		if a is Node3D and is_instance_valid(a) and a.is_inside_tree() and String(a.get("display_name")) == speaker:
+			return a
+	return null
 
 ## İlk dövüşte bir kez: yön yıldızının nasıl okunacağı (Doktore'den).
 func combat_hint() -> void:

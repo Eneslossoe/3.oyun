@@ -13,6 +13,9 @@ var doctore: Doctore
 var lanista: Actor
 var comrades: Array = []
 var mill_wheel: Node3D
+## Ahır atları (Horse) ve bulundukları hat (çite paralel)
+var horses: Array = []
+const HORSE_Z := 22.45
 var _lazy_t := 60.0
 var _ate_meal := ""
 var _prayed_day := -1
@@ -175,7 +178,9 @@ func build() -> void:
 	B.box(self, Vector3(0.4, 3, 3.4), Vector3(27.7, 1.5, 19.3), plaster)
 	B.box(self, Vector3(0.4, 0.6, 1.4), Vector3(27.7, 2.7, 16.9), plaster, false)
 	B.box(self, Vector3(8.3, 3, 0.4), Vector3(31.85, 1.5, 21.0), plaster)
-	B.prop(self, "latrine", Vector3(33.2, 0, 18), -PI * 0.5)
+	# mermer oturak sırası: biraz gömülü, oturak yüzeyi ~0.58 m (Roma forica'sı yüksekliği)
+	B.prop(self, "latrine", Vector3(33.2, -LATRINE_SINK, 18), -PI * 0.5)
+	points["latrine_seats"] = [Vector3(32.75, LATRINE_TOP, 16.4), Vector3(32.75, LATRINE_TOP, 19.6), Vector3(32.75, LATRINE_TOP, 17.3)]
 	var rl := B.box(self, Vector3(8.6, 0.25, 6.8), Vector3(31.8, 3.15, 18), roof, false)
 	rl.rotation.x = deg_to_rad(4)
 	Interactable.make(self, Vector3(32, 0.8, 18), "Tuvaleti kullan", _use_latrine, 2.8)
@@ -188,9 +193,28 @@ func build() -> void:
 	B.box(self, Vector3(16, 0.12, 0.1), Vector3(26, 0.55, 21.7), wood, false)
 	var rs := B.box(self, Vector3(17, 0.25, 8), Vector3(26, 3.4, 26), roof, false)
 	rs.rotation.x = deg_to_rad(-6)
-	for hx in [20.0, 25.0, 30.0]:
-		B.prop(self, "horse", Vector3(hx, 0, 26), 0.0)
-		Interactable.make(self, Vector3(hx, 1.2, 23.5), "Atı tımarla", _use_horse, 2.4)
+	# atlar böğürleri çite dönük, yan yana bağlı durur: çitin üstünden tımarlanır.
+	# Başları sırayla doğuya/batıya; başın önünde yerde saman (otlarken oradan yer).
+	horses.clear()
+	var hay_m := _hay_mat()
+	for i in 3:
+		var hx := 20.0 + i * 5.0
+		var yaw := PI * 0.5 if i % 2 == 0 else -PI * 0.5
+		var h := Horse.make(self, Vector3(hx, 0, HORSE_Z), yaw, 2.4, 155 + i)
+		horses.append(h)
+		var head := Vector3(hx + (0.95 if i % 2 == 0 else -0.95), 0, HORSE_Z)
+		var hay := MeshInstance3D.new()
+		var hm := SphereMesh.new()
+		hm.radius = 0.42
+		hm.height = 0.3
+		hm.radial_segments = 12
+		hm.rings = 5
+		hay.mesh = hm
+		hay.material_override = hay_m
+		hay.position = head + Vector3(0, 0.04, 0)
+		hay.scale = Vector3(1.0, 1.0, 1.3)
+		add_child(hay)
+		Interactable.make(self, Vector3(hx, 1.2, HORSE_Z - 0.6), "Atı tımarla", _use_horse.bind(i), 2.4)
 	B.prop(self, "crates", Vector3(33.5, 0, 28))
 	B.sign(self, "STABVLVM", "Ahır", Vector3(17.2, 0, 20.6), B.face_yaw(Vector3(17.2, 0, 20.6), Vector3(0, 0, 4)))
 	points["stable"] = Vector3(25, 0, 20)
@@ -430,6 +454,8 @@ func bed_pose(i: int) -> Dictionary:
 	return {"feet": c + Vector3(sz.x * 0.5 - 0.22, 0, 0), "head_dir": Vector3(-1, 0, 0)}
 
 const SEAT_H := 0.47
+const LATRINE_SINK := 0.35
+const LATRINE_TOP := 0.935 - LATRINE_SINK
 
 ## Uzun yemek masası + iki yanında sıra.
 func _dining_table(c: Vector3, wood: Material) -> void:
@@ -473,7 +499,16 @@ func comrade_spot(f: Comrade, routine: String) -> Dictionary:
 		"mill":
 			return {"pos": points["mill"] + Vector3(2.2, 0, 0), "look": points["mill"]}
 		"horses":
-			return {"pos": points["stable"], "look": Vector3(25, 0, 26)}
+			# her biri bir atın böğrünün karşısında, çitin dışında
+			var hx := 20.0 + float(i % 3) * 5.0 + (0.35 if i < 3 else -0.45)
+			return {"pos": Vector3(hx, 0, 21.35), "look": Vector3(hx, 0, HORSE_Z), "horse": i % 3}
+		"latrine":
+			var lp: Array = points.get("latrine_seats", [])
+			if lp.is_empty():
+				return {"pos": Vector3(30.5, 0, 17.0), "look": Vector3(33, 0, 17.0)}
+			var st: Vector3 = lp[i % lp.size()]
+			# sırtı duvara, yüzü odaya (batıya) dönük oturur
+			return {"pos": Vector3(st.x - 0.9, 0, st.z), "look": Vector3(st.x - 3.0, 0, st.z), "seat": st}
 		"chat":
 			var spot := Vector3(17.5, 0, 11.5) if i % 2 == 0 else Vector3(-17.5, 0, -11.5)
 			var off := Vector3(0.8, 0, 0) if i < 2 else Vector3(-0.8, 0, 0.4)
@@ -694,14 +729,31 @@ func _use_kitchen(_by: Node) -> void:
 		if _ate_meal == key:
 			Game.say("Aşçı Phoebus", "Payını aldın! Bir kase daha istiyorsan denarius göster.", 4.0)
 			return
-		_ate_meal = key
-		Game.change_need("hunger", 55.0)
-		Game.change_need("energy", 8.0)
-		Sfx.play("eat")
-		Game.toast("Puls (arpa lapası) ve bakla yedin. Tokluk +55", Color(0.8, 1, 0.7))
+		if player.in_activity():
+			return
 		Game.say("Aşçı Phoebus", Lines.COOK_LINES[0], 4.0)
+		Sfx.play("eat")
+		player.start_activity("Puls yiyorsun", 4.5, 0.0, func():
+			_ate_meal = key
+			Game.change_need("hunger", 55.0)
+			Game.change_need("energy", 8.0)
+			Game.toast("Puls (arpa lapası) ve bakla yedin. Tokluk +55", Color(0.8, 1, 0.7)), 0.0, "eat")
+		_chore_sfx("eat")
 	else:
 		Game.say("Aşçı Phoebus", "Yemek vakti değil! Öğlen 12'de ve akşam 18'de gel. Ama acıktıysan bir şeyler satabilirim.", 5.0)
+
+var _chore_tok := 0
+## İş sürerken aralıklı ses: tımarda fırça darbeleri, yemekte çiğneme (görüntüdeki hareketle aynı ritimde).
+func _chore_sfx(kind: String) -> void:
+	_chore_tok += 1
+	var tok := _chore_tok
+	await get_tree().create_timer(0.45 if kind == "groom" else 1.1).timeout
+	while tok == _chore_tok and is_instance_valid(player) and player.in_activity() and player.chore_kind == kind:
+		if kind == "groom":
+			Sfx.play("brush", -5.0, 0.12)
+		else:
+			Sfx.play("chew", -3.0, 0.1)
+		await get_tree().create_timer(0.8 if kind == "groom" else 1.9).timeout
 
 func _use_well(_by: Node) -> void:
 	player.start_activity("Kuyudan su çekiyorsun", 2.0, 0.0, func():
@@ -714,21 +766,33 @@ func _use_latrine(_by: Node) -> void:
 	if float(Game.p["bladder"]) < 15.0:
 		Game.toast("Şu an ihtiyacın yok.", Color(0.8, 0.8, 0.8))
 		return
-	player.start_activity("Forica'dasın... (sünger çubuğu hazır)", 3.0, 0.0, func():
+	player.start_activity("Forica'dasın... (sünger çubuğu hazır)", 4.0, 0.0, func():
 		Game.p["bladder"] = 0.0
 		Game.stats_changed.emit()
 		Sfx.play("water")
-		Game.toast("Rahatladın.", Color(0.7, 0.9, 1)))
+		Game.toast("Rahatladın.", Color(0.7, 0.9, 1)), 0.0, "toilet")
+	# mermer sıranın ucuna, yüzün odaya dönük oturursun (arkadaşların oturduğu yerlerin arasında)
+	player.sit_at(Vector3(31.95, 0.05, 18.45), 90.0)
 
-func _use_horse(_by: Node) -> void:
+func _use_horse(_by: Node, i: int = 0) -> void:
 	if Game.phase() == "night":
 		Game.toast("Atlar uyuyor.", Color(0.8, 0.8, 0.8))
 		return
+	if player.in_activity():
+		return
+	var h: Horse = horses[i] if i < horses.size() and is_instance_valid(horses[i]) else null
+	if h:
+		h.calm(9.0)
 	player.start_activity("Atı tımarlıyorsun", 5.0, 4.0, func():
-		Sfx.play("horse")
+		if h and is_instance_valid(h):
+			h.calm(3.0)
+			Sfx.play_at("snort", h.head_pos(), -2.0, 20.0)
+		else:
+			Sfx.play("snort")
 		Game.task_progress("horses")
 		Game.train_stat("end", 0.6)
-		Game.change_need("energy", -2.0), 0.4)
+		Game.change_need("energy", -2.0), 0.4, "groom")
+	_chore_sfx("groom")
 
 func _use_mill(_by: Node) -> void:
 	player.start_activity("Değirmen taşını itiyorsun", 7.0, 7.0, func():
@@ -783,6 +847,9 @@ func _update_stone_lift(delta: float) -> void:
 var _granite: StandardMaterial3D
 
 ## Gri granit: gürültü dokulu, hafif pürüzlü.
+func _hay_mat() -> Material:
+	return B.mat("dry_grass", 1.5, Color(1.12, 1.0, 0.7))
+
 func _granite_mat() -> StandardMaterial3D:
 	if _granite:
 		return _granite

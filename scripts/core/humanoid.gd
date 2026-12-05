@@ -36,6 +36,9 @@ var _fist_key := ""
 ## Kalkan: el kemiğine bağlanmaz; her kare sol yumruğun önüne, gövdeyi kesmeyecek yöne konur.
 var _shield: Node3D
 var _guard := 0.0
+## Günlük işte (tımar, yemek, tuvalet) silah ve kalkan görünmez; ele iş aleti alınır.
+var gear_stowed := false
+var _props: Array[Node3D] = []
 
 func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> void:
 	model_id = id
@@ -115,11 +118,17 @@ func sole_height() -> float:
 func _process(delta: float) -> void:
 	if _shield:
 		if is_instance_valid(_shield):
-			_shield.visible = not lying and model != null and model.visible
+			_shield.visible = not lying and not gear_stowed and model != null and model.visible
 			if _shield.visible:
 				_place_shield(delta)
 		else:
 			_shield = null
+	# kâse gibi aletler elde dönse de dik dursun (içindeki dökülmesin)
+	for p in _props:
+		if is_instance_valid(p) and p.has_meta("upright"):
+			var gp := p.global_position
+			p.global_basis = Basis(Vector3.UP, global_rotation.y).scaled(Vector3.ONE * float(p.get_meta("upright")))
+			p.global_position = gp
 	if not foot_fix or _feet.is_empty() or not model.visible:
 		return
 	var target := clampf(-sole_height(), 0.0, 0.3)
@@ -254,6 +263,42 @@ func _on_finished(_n: StringName) -> void:
 		_oneshot_return = ""
 		current = ""
 		play(r, 0.25)
+
+## Silahı ve kalkanı bırak (görünmez yap) ya da geri al. Geri alınca eldeki iş aletleri atılır.
+func stow_gear(v: bool) -> void:
+	gear_stowed = v
+	for h in [right_hand, left_hand]:
+		if h == null:
+			continue
+		for c in h.get_children():
+			if c is Node3D and not c.has_meta("chore"):
+				(c as Node3D).visible = not v
+	if not v:
+		clear_props()
+
+## Ele iş aleti ver (yumruğun ortasına). `upright`: alet elle dönmez, hep dik durur (kâse).
+## `offset`: yumruk merkezine göre gerçek metre cinsinden kayma (karakterin yerel ekseninde değil, elin).
+func hold_prop(side: String, node: Node3D, rot: Vector3 = Vector3.ZERO, offset: Vector3 = Vector3.ZERO, upright: bool = false) -> void:
+	var h := right_hand if side == "Right" else left_hand
+	if h == null or model == null:
+		node.queue_free()
+		return
+	node.set_meta("chore", true)
+	h.add_child(node)
+	var inv := 1.0 / model.scale.x
+	var c := fist_center(side)
+	if c == Vector3.INF:
+		c = (GRIP_R.origin if side == "Right" else GRIP_L.origin) * inv
+	node.transform = Transform3D(Basis.from_euler(rot).scaled(Vector3.ONE * inv), c + offset * inv)
+	if upright:
+		node.set_meta("upright", model.scale.x * inv)
+	_props.append(node)
+
+func clear_props() -> void:
+	for p in _props:
+		if is_instance_valid(p):
+			p.queue_free()
+	_props.clear()
 
 ## Sağ ele silah, sol ele kalkan tak.
 func attach_right(node: Node3D) -> void:

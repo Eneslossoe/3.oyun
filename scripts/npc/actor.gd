@@ -126,13 +126,15 @@ func get_up(stand_pos: Vector3) -> void:
 	if _body_shape:
 		_body_shape.disabled = false
 	if body:
-		body.play(idle_anim if idle_anim != "sit" else "idle", 0.3)
+		body.play(idle_anim if not AnimLib.SEATED.has(idle_anim) else "idle", 0.3)
 	if _name_tag:
 		_name_tag.visible = true
 
 ## Sıraya otur: kalça `seat` noktasına (oturak yüzeyi) gelir, yüz `look` noktasına döner.
 ## Kalkınca `stand_pos`a çıkar.
-func sit_on(seat: Vector3, look: Vector3, stand_pos: Vector3) -> void:
+func sit_on(seat: Vector3, look: Vector3, stand_pos: Vector3, sit_anim: String = "sit") -> void:
+	if body and not body.has_anim(sit_anim):
+		sit_anim = "sit"
 	seated = true
 	_stand_pos = stand_pos
 	_has_goal = false
@@ -144,16 +146,17 @@ func sit_on(seat: Vector3, look: Vector3, stand_pos: Vector3) -> void:
 	if Vector2(d.x, d.z).length() > 0.01:
 		rotation.y = atan2(-d.x, -d.z)
 	_face_yaw = rotation.y
-	idle_anim = "sit"
+	idle_anim = sit_anim
 	var off := Vector3(-0.2, 0.63, 0.4) # tiro ölçüsünde yaklaşık değer
 	if body:
 		body.set_foot_fix(false)
-		var o := body.live_bone_pos("sit", "Hips", 0.5)
+		var o := body.live_bone_pos(sit_anim, "Hips", 0.5)
 		if o == Vector3.INF:
-			o = body.pose_bone_pos("sit", "Hips", 0.5)
+			o = body.pose_bone_pos(sit_anim, "Hips", 0.5)
 		if o != Vector3.INF:
 			off = body.transform * o
-		body.play("sit", 0.0)
+		body.current = ""
+		body.play(sit_anim, 0.0)
 	# kalça kemiği oturak yüzeyinin ~14 cm üstünde
 	var w := global_transform.basis * off
 	global_position = Vector3(seat.x - w.x, seat.y + 0.14 - off.y, seat.z - w.z)
@@ -167,7 +170,7 @@ func stand_up() -> void:
 	velocity = Vector3.ZERO
 	if _body_shape:
 		_body_shape.disabled = false
-	if idle_anim == "sit":
+	if AnimLib.SEATED.has(idle_anim):
 		idle_anim = "idle"
 	if body:
 		body.set_foot_fix(true)

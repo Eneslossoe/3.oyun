@@ -1066,8 +1066,51 @@ def gen_sfx_extra():
     sfx("equip", y, 0.75)
 
 
+def gen_sfx_chores():
+    """Ahır ve günlük işler: tımar fırçası, çiğneme, at burnu solukları, toynak vuruşu."""
+    print("SFX (işler)")
+    r = np.random.default_rng(3155)
+    # tımar fırçası: sert kılların deriye sürtünmesi; ileri vuruşta güçlü, dönüşte hafif
+    for i in range(1, 5):
+        d = r.uniform(0.42, 0.62)
+        n = N(d)
+        env = contour(n, [(0, 0), (0.12, 1.0), (0.7, 0.8), (1, 0)])
+        hiss = bp(white(n), r.uniform(1800, 2400), r.uniform(6500, 8000)) * env
+        bristle = grains(n, r.uniform(700, 1100), 2500, 7500, 0.002) * env * 0.9
+        hide = bp(brown(n), 120, 600) * env * 0.5
+        y = hiss * 0.7 + bristle + hide
+        sfx("brush_%d" % i, y, 0.55)
+    # çiğneme: yumuşak, ağız kapalı ezme + hafif çıtırtı
+    for i in range(1, 4):
+        n = N(0.9)
+        y = np.zeros(n)
+        for k in range(3):
+            at = k * 0.28 + r.uniform(0, 0.04)
+            m = N(0.2)
+            e = contour(m, [(0, 0), (0.2, 1), (1, 0)])
+            mush = lp(white(m), r.uniform(500, 800)) * e
+            crack = grains(m, r.uniform(80, 160), 1500, 4500, 0.002) * e * 0.5
+            place(y, mush + crack, at, 1.0)
+        sfx("chew_%d" % i, y, 0.5)
+    # at soluğu: burun deliklerinden titreşimli hava (horlama/fırlatma)
+    for i in range(1, 3):
+        d = r.uniform(0.6, 0.9)
+        n = N(d)
+        flutter = 1.0 + 0.6 * np.sin(2 * np.pi * r.uniform(28, 40) * tt(d))
+        env = contour(n, [(0, 0), (0.08, 1.0), (0.5, 0.7), (1, 0)])
+        air = bp(white(n), 250, 2600) * env * flutter
+        air = reson(air, r.uniform(380, 460), 4) * 0.6 + reson(air, r.uniform(900, 1100), 5) * 0.4
+        sfx("snort_%d" % i, air, 0.6, rev=(0.15, 0.6, 3000))
+    # toynak: samanlı toprağa vuruş
+    for i in range(1, 3):
+        n = N(0.35)
+        y = thud(n, r.uniform(120, 160), 60, 0.04)
+        y += grains(n, 300, 1500, 5000, 0.003) * expdec(n, 0.06) * 0.6
+        sfx("hoof_%d" % i, y, 0.7)
+
+
 if __name__ == "__main__":
-    which = set(sys.argv[1:]) or {"sfx", "amb", "music", "extra"}
+    which = set(sys.argv[1:]) or {"sfx", "amb", "music", "extra", "chores"}
     if "sfx" in which:
         gen_sfx()
     if "extra" in which or "sfx" in which:
@@ -1076,3 +1119,5 @@ if __name__ == "__main__":
         gen_amb()
     if "music" in which:
         gen_music()
+    if "chores" in which:
+        gen_sfx_chores()

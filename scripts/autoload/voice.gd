@@ -37,6 +37,9 @@ var tts_voices: Array = [] # Türkçe motor sesleri [{name, id}]
 var _tts_owner := "" # şu an TTS ile konuşanın anahtarı
 var _tts_id := 0
 var _tts_live := {} # konuşma kimliği -> anahtar
+## TTS repliği cümle cümle okunur; her cümlenin sesi o anki uzaklığa göre yeniden hesaplanır
+## (konuşan uzaklaşınca sesi de uzaktan gelir). anahtar -> {voice, at, loud, q, id}
+var _tts_rest := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -56,8 +59,8 @@ func _tts_init() -> void:
 			tts_voices.append({"name": String(v.get("name", "")), "id": String(v.get("id", ""))})
 	if tts_voices.is_empty():
 		return
-	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _on_tts_done)
-	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _on_tts_done)
+	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _on_tts_end)
+	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _on_tts_cancel)
 
 ## Telefonda Türkçe ses varsa ve ayarlarda kapatılmadıysa doğal (TTS) seslendirme kullanılır.
 func use_tts() -> bool:
@@ -68,44 +71,110 @@ func _tts_engine_voice(female: bool) -> String:
 	var i := int(Game.settings.get(key, 1 if female and tts_voices.size() > 1 else 0))
 	return String(tts_voices[clampi(i, 0, tts_voices.size() - 1)]["id"])
 
-func _on_tts_done(id: int) -> void:
-	call_deferred("_tts_finished", id)
+func _on_tts_end(id: int) -> void:
+	call_deferred("_tts_finished", id, true)
 
-func _tts_finished(id: int) -> void:
+func _on_tts_cancel(id: int) -> void:
+	call_deferred("_tts_finished", id, false)
+
+## Bir cümle bitti: aynı konuşmacının sırada cümlesi varsa onu (güncel uzaklıkla) okut.
+func _tts_finished(id: int, ended: bool) -> void:
 	var k: String = _tts_live.get(id, "")
 	_tts_live.erase(id)
-	if k != "" and k == _tts_owner and not _tts_live.values().has(k):
+	if k == "" or k != _tts_owner:
+		return
+	var d: Dictionary = _tts_rest.get(k, {})
+	if ended and not d.is_empty() and int(d["id"]) == id and not (d["q"] as Array).is_empty():
+		_tts_next(k)
+	elif not _tts_live.values().has(k):
+		_tts_rest.erase(k)
 		_tts_owner = ""
+
+## Türkçe küçük harf (I -> ı, İ -> i).
+static func tr_lower(t: String) -> String:
+	return t.replace("I", "ı").replace("İ", "i").to_lower()
+
+## Tamamı büyük harfle yazılmış kelimeler ("İÇTİMA", "EFES HALKI") telefon sesinde harf harf
+## kısaltma gibi okunur; ilk harf büyük kalacak şekilde küçültülür ("İçtima").
+static func _decaps(t: String) -> String:
+	var out := ""
+	var word := ""
+	for i in t.length() + 1:
+		var c := t[i] if i < t.length() else " "
+		if c.to_lower() != c.to_upper():
+			word += c
+			continue
+		if word.length() >= 2 and word == word.to_upper():
+			word = word.substr(0, 1) + tr_lower(word.substr(1))
+		out += word
+		word = ""
+		if i < t.length():
+			out += c
+	return out
 
 ## TTS'in Türkçeyi doğru okuması için küçük düzeltmeler.
 static func _tts_text(t: String) -> String:
 	t = t.replace("…", ",").replace("...", ",").replace(" — ", ", ").replace("—", ", ")
-	t = t.replace("Sv.", "seviye").replace("MISSIO", "missio")
-	return t
+	t = t.replace("Sv.", "seviye ").replace("  ", " ").replace("MISSIO", "missio")
+	return _decaps(t)
+
+## Konuşanın dinleyiciye (kameraya) uzaklığına göre ses: 3B seslerle aynı ters-mesafe yasası,
+## menzil sonuna doğru yumuşakça sıfıra iner. -1: duyulmaz / konuşan yok oldu.
+func _tts_volume(at: Node3D, loud: float, has_at: bool) -> float:
+	if not has_at:
+		return 1.0
+	if at == null or not is_instance_valid(at) or not at.is_inside_tree():
+		return -1.0
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return 1.0
+	var d := cam.global_position.distance_to(at.global_position + Vector3(0, 1.6, 0))
+	var ref := 2.5 + loud * 4.0 # bu mesafeye kadar tam ses
+	var far := 30.0 + loud * 30.0 # bunun ötesi duyulmaz
+	if d >= far:
+		return -1.0
+	var v := ref / maxf(d, ref)
+	v *= clampf((far - d) / (far * 0.25), 0.0, 1.0)
+	return v if v >= 0.03 else -1.0
 
 func _tts_speak(voice: String, text: String, at: Node3D, loud: float, key: String) -> bool:
-	var vol := 1.0
-	if at and is_instance_valid(at) and at.is_inside_tree():
-		var cam := get_viewport().get_camera_3d()
-		if cam:
-			var d := cam.global_position.distance_to(at.global_position)
-			var near := 5.0 + loud * 3.0
-			var far := 35.0 + loud * 15.0
-			if d > far:
-				return true # duyulmayacak kadar uzak
-			vol = clampf(1.0 - (d - near) / (far - near), 0.18, 1.0)
-	vol *= float(Game.settings.get("voice", 1.0))
-	var st: Array = TTS_STYLE.get(voice, [1.0, 1.0, false])
+	var has_at := at != null
+	if _tts_volume(at, loud, has_at) < 0.0:
+		return true # duyulmayacak kadar uzak
 	# başka biri konuşurken uzaktaki sıradan bir söz araya girmesin; diyalog/anons her zaman keser
 	var interrupt := key == "ui" or loud > 0.0 or _tts_owner == "" or _tts_owner == key
 	if not interrupt:
 		return true
+	var q: Array = Array(split(text))
+	if q.is_empty():
+		q = [text]
+	_tts_rest.clear() # yeni konuşma öncekini keser: onun kalan cümleleri de düşer
+	_tts_rest[key] = {"voice": voice, "at": at, "has_at": has_at, "loud": loud, "q": q, "id": 0}
+	_tts_next(key)
+	return true
+
+func _tts_next(key: String) -> void:
+	var d: Dictionary = _tts_rest.get(key, {})
+	if d.is_empty() or (d["q"] as Array).is_empty():
+		_tts_rest.erase(key)
+		return
+	var at: Node3D = d["at"] if is_instance_valid(d["at"]) else null
+	var vol := _tts_volume(at, float(d["loud"]), bool(d["has_at"]))
+	if vol < 0.0:
+		# konuşan duyulmayacak kadar uzaklaştı: repliğin kalanı duyulmaz
+		_tts_rest.erase(key)
+		if _tts_owner == key:
+			_tts_owner = ""
+		return
+	vol *= float(Game.settings.get("voice", 1.0))
+	var st: Array = TTS_STYLE.get(String(d["voice"]), [1.0, 1.0, false])
+	var sentence: String = (d["q"] as Array).pop_front()
 	_tts_id += 1
 	_tts_live[_tts_id] = key
 	_tts_owner = key
-	DisplayServer.tts_speak(_tts_text(text), _tts_engine_voice(bool(st[2])), int(vol * 100.0),
+	d["id"] = _tts_id
+	DisplayServer.tts_speak(_tts_text(sentence), _tts_engine_voice(bool(st[2])), clampi(int(round(vol * 100.0)), 1, 100),
 		float(st[0]), float(st[1]), _tts_id, true)
-	return true
 
 ## "Brennus (Galyalı, Sv.3)" gibi başlıkları da tanır.
 func voice_for_name(n: String) -> String:
@@ -172,7 +241,7 @@ func speak(voice: String, text: String, at: Node3D = null, loud: float = 0.0) ->
 		var k := "ui"
 		if at and is_instance_valid(at) and at.is_inside_tree():
 			k = str(at.get_instance_id())
-		_tts_speak(voice, text, at, loud, k)
+		_tts_speak(voice, text, at if k != "ui" else null, loud, k)
 		return
 	var q: Array = []
 	for s in split(text):
@@ -189,9 +258,11 @@ func speak(voice: String, text: String, at: Node3D = null, loud: float = 0.0) ->
 	if key != "ui":
 		var p3 := AudioStreamPlayer3D.new()
 		p3.bus = "Voice"
-		p3.unit_size = 5.0 + loud * 3.0
-		p3.max_distance = 35.0 + loud * 15.0
-		p3.attenuation_filter_cutoff_hz = 9000.0
+		# TTS ile aynı menzil: yakında tam ses, uzaklaştıkça ters-mesafe ile kısılır ve boğuklaşır
+		p3.unit_size = 2.5 + loud * 4.0
+		p3.max_distance = 30.0 + loud * 30.0
+		p3.attenuation_filter_cutoff_hz = 4500.0
+		p3.attenuation_filter_db = -18.0
 		p3.position = Vector3(0, 1.6, 0)
 		at.add_child(p3)
 		p = p3
@@ -224,6 +295,7 @@ func _next(key: String) -> void:
 
 ## Konuşmacıyı sustur (anahtar: "ui" ya da düğüm kimliği).
 func stop(key: String) -> void:
+	_tts_rest.erase(key)
 	if _tts_owner != "" and _tts_owner == key:
 		DisplayServer.tts_stop()
 		_tts_owner = ""

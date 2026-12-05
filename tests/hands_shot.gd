@@ -28,6 +28,10 @@ var shots := [
 	["p_thrust", "rudis", "wicker", "pose:P_R_THRUST"],
 	["p_hook", "fists", "none", "pose:P_R_HOOK"],
 	["p_upper", "fists", "none", "pose:P_R_UPPER"],
+	["groom_a", "rudis", "wicker", "chore:groom:0.4"],
+	["groom_b", "rudis", "wicker", "chore:groom:0.78"],
+	["eat_dip", "rudis", "wicker", "chore:eat:0.45"],
+	["eat_mouth", "rudis", "wicker", "chore:eat:1.15"],
 ]
 var i := 0
 var stage := 0
@@ -76,6 +80,7 @@ func _process(delta: float) -> void:
 			Game.p["weapon"] = s[1]
 			Game.p["shield"] = s[2]
 			vm.set_block(false)
+			vm.chore("")
 			vm.refresh_gear()
 			t = 0.0
 			stage = 1
@@ -88,6 +93,8 @@ func _process(delta: float) -> void:
 					"swing2": vm.swing_light(2.0, 1)
 					"heavy": vm.swing_heavy(2.0)
 					"charge": vm.charge(1.0)
+				if String(s[3]).begins_with("chore:"):
+					vm.chore(String(s[3]).get_slice(":", 1))
 				if String(s[3]).begins_with("pose:"):
 					vm._apply(vm.right, vm.hand_r, vm.get(String(s[3]).substr(5)))
 				t = 0.0
@@ -99,6 +106,8 @@ func _process(delta: float) -> void:
 				wait = 0.62
 			elif s[3] == "heavy":
 				wait = 0.8
+			elif String(s[3]).begins_with("chore:"):
+				wait = float(String(s[3]).get_slice(":", 2))
 			if t > wait:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("%s_%s.png" % [prefix, s[0]])

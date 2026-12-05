@@ -48,6 +48,7 @@ var _interact_target: Interactable
 var _was_on_floor := true
 var _anim_state := "idle"
 var _activity := {}
+var chore_kind := "" # süren günlük işin görüntüsü (bkz. start_activity)
 var _move_locked := false
 var _last_hit_by := ""
 var activity_level := 0.0 # Doktore tembellik kontrolü için
@@ -257,7 +258,14 @@ func _physics_process(delta: float) -> void:
 	if downed:
 		target_tilt = deg_to_rad(70)
 	cam.rotation.z = lerpf(cam.rotation.z, target_tilt, delta * 3.0)
-	head.position.y = lerpf(head.position.y, 0.35 if downed else (EYE - 0.25 if (blocking and _atk == "") else EYE), delta * 6.0)
+	var eye := EYE
+	if downed:
+		eye = 0.35
+	elif chore_kind == "toilet":
+		eye = EYE - 0.38 # forica'da oturuyor (oturak ~0.58 m)
+	elif blocking and _atk == "":
+		eye = EYE - 0.25
+	head.position.y = lerpf(head.position.y, eye, delta * (3.0 if chore_kind == "toilet" else 6.0))
 
 	# --- ağ durumu
 	_anim_state = _compute_anim(hspeed, sprint, on_floor)
@@ -284,6 +292,8 @@ func _compute_anim(hspeed: float, sprint: bool, on_floor: bool) -> String:
 		return "dodge"
 	if blocking:
 		return "block"
+	if chore_kind != "":
+		return chore_kind
 	if not on_floor:
 		return "jump"
 	if hspeed > 4.0:
@@ -686,17 +696,37 @@ func _find_interactable() -> void:
 			hud.set_prompt("")
 
 ## Zamanlı iş/idman (taş kaldırma, değirmen, tımar...). Hareket edince iptal olur.
-func start_activity(title: String, duration: float, stamina_per_sec: float, on_done: Callable, mash: float = 0.0) -> void:
+## `chore`: işin birinci şahıs görüntüsü — "groom" (fırçayla tımar), "eat" (kâse ve kaşık),
+## "toilet" (oturur: bakış alçalır) ya da "" (eller indirilir).
+func start_activity(title: String, duration: float, stamina_per_sec: float, on_done: Callable, mash: float = 0.0, chore: String = "") -> void:
 	_activity = {"title": title, "dur": duration, "prog": 0.0, "st": stamina_per_sec, "done": on_done, "mash": mash if mash > 0.0 else duration * 0.06}
-	vm.set_hidden(true)
+	chore_kind = chore
+	if chore in ["groom", "eat"]:
+		vm.set_hidden(false)
+		vm.chore(chore)
+	else:
+		vm.set_hidden(true)
 	blocking = false
 	_atk = ""
+
+## Oturarak yapılan iş için yerini ve yönünü ayarla (yaw derece; 0 = -Z'ye bakar).
+func sit_at(pos: Vector3, yaw_deg: float) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	yaw = deg_to_rad(yaw_deg)
+	pitch = deg_to_rad(-8.0)
+
+func _end_chore() -> void:
+	if vm.chore_kind != "":
+		vm.chore("")
+	chore_kind = ""
+	vm.set_hidden(false)
 
 func cancel_activity() -> void:
 	if _activity.is_empty():
 		return
 	_activity = {}
-	vm.set_hidden(false)
+	_end_chore()
 	if hud:
 		hud.set_progress("", -1.0)
 
@@ -730,7 +760,7 @@ func _process_activity(delta: float) -> void:
 	if frac >= 1.0:
 		var cb: Callable = _activity["done"]
 		_activity = {}
-		vm.set_hidden(false)
+		_end_chore()
 		hud.set_progress("", -1.0)
 		activity_level += 1.0
 		if cb.is_valid():

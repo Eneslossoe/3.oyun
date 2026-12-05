@@ -98,3 +98,97 @@ static func shield(id: String, fp: bool = false) -> Node3D:
 					bar.material_override = lm
 					root.add_child(bar)
 	return root
+
+# ---------------------------------------------------------------- günlük iş aletleri
+static var _chore_mats := {}
+
+static func _cmat(key: String, c: Color, rough: float = 0.8) -> StandardMaterial3D:
+	if not _chore_mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = rough
+		_chore_mats[key] = m
+	return _chore_mats[key]
+
+## Tımar fırçası (gerçek boyut, metre): ahşap sırt ve sert kıllar; orijin = tutulan yer, kıllar -Y.
+static func brush() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Brush"
+	var back := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.07, 0.035, 0.16)
+	back.mesh = bm
+	back.material_override = _cmat("wood", Color(0.45, 0.29, 0.16), 0.7)
+	root.add_child(back)
+	var hair := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(0.062, 0.03, 0.15)
+	hair.mesh = hm
+	hair.position = Vector3(0, -0.032, 0)
+	hair.material_override = _cmat("bristle", Color(0.16, 0.12, 0.09), 1.0)
+	root.add_child(hair)
+	return root
+
+## Pişmiş toprak kâse ve içinde puls (arpa lapası). Orijin kâsenin dibi.
+static func bowl() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Bowl"
+	var b := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.085
+	cm.bottom_radius = 0.05
+	cm.height = 0.06
+	cm.radial_segments = 16
+	b.mesh = cm
+	b.position = Vector3(0, 0.03, 0)
+	b.material_override = _cmat("clay", Color(0.6, 0.32, 0.19), 0.85)
+	root.add_child(b)
+	var food := MeshInstance3D.new()
+	var fm := CylinderMesh.new()
+	fm.top_radius = 0.075
+	fm.bottom_radius = 0.075
+	fm.height = 0.01
+	fm.radial_segments = 16
+	food.mesh = fm
+	food.position = Vector3(0, 0.057, 0)
+	food.material_override = _cmat("puls", Color(0.82, 0.74, 0.55), 0.9)
+	root.add_child(food)
+	return root
+
+## Tahta kaşık (cochlear): orijin = sapın ortası, sap +Y boyunca, kepçe +Y ucunda (içi -Z'ye bakar).
+static func spoon() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Spoon"
+	var m := _cmat("spoon", Color(0.62, 0.45, 0.27), 0.65)
+	var h := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.0055
+	hm.bottom_radius = 0.007
+	hm.height = 0.15
+	hm.radial_segments = 8
+	h.mesh = hm
+	h.material_override = m
+	root.add_child(h)
+	var c := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.024
+	sm.height = 0.022
+	sm.radial_segments = 12
+	sm.rings = 6
+	c.mesh = sm
+	c.scale = Vector3(1.0, 1.35, 1.0)
+	c.position = Vector3(0, 0.095, -0.004)
+	c.material_override = m
+	root.add_child(c)
+	var f := MeshInstance3D.new()
+	var fm := SphereMesh.new()
+	fm.radius = 0.019
+	fm.height = 0.012
+	fm.radial_segments = 10
+	fm.rings = 4
+	f.mesh = fm
+	f.scale = Vector3(1.0, 1.3, 1.0)
+	f.position = Vector3(0, 0.095, -0.012)
+	f.material_override = _cmat("puls", Color(0.82, 0.74, 0.55), 0.9)
+	root.add_child(f)
+	return root

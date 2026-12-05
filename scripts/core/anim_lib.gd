@@ -9,8 +9,12 @@ const FILES := {
 	"walk": "ual_walk_1", "run": "ual_sprint", "roll": "ual_roll", "get_up": "ual_get_up",
 	"hit_head": "ual_hit_head", "jump": "ual_jump_start", "crouch_walk": "ual_crouch_walk",
 	"shield_break": "ual_shield_broken", "sword_attack": "ual_sword_attack",
+	# günlük işler (Meshy metinden hareket): atı tımarlama, oturup yemek, tuvalette oturma
+	"groom": "m_groom", "eat": "m_eat", "toilet": "m_toilet",
 }
-const LOOPS := ["idle", "combat_idle", "talk", "sit", "fight_walk", "casual_walk", "walk", "run", "crouch_walk", "breath", "cheer", "shout", "wave"]
+const LOOPS := ["idle", "combat_idle", "talk", "sit", "fight_walk", "casual_walk", "walk", "run", "crouch_walk", "breath", "cheer", "shout", "wave", "groom", "eat", "toilet"]
+## Oturarak oynanan döngüler (sıraya/oturağa hizalanır)
+const SEATED := ["sit", "eat", "toilet"]
 
 static var _lib: AnimationLibrary = null
 

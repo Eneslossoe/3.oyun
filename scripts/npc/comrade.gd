@@ -15,6 +15,7 @@ var _spot := Vector3.ZERO
 var _look := Vector3.ZERO
 var _seat := Vector3.INF
 var _arrived := false
+var _horse := -1
 var vs_player := false
 var _spar_cd := 0.0
 var _spar_time := 0.0
@@ -74,6 +75,8 @@ func _choose_routine(ph: String) -> void:
 			say(["Yine mi sabah oldu...", "Ahh, sırtım...", "Kalk, kardeşim, Doktore bekletmez."][randi() % 3], 3.0)
 	_arrived = false
 	idle_anim = "idle"
+	if body:
+		body.stow_gear(false)
 	var w = world
 	var r := ""
 	match ph:
@@ -89,11 +92,16 @@ func _choose_routine(ph: String) -> void:
 			r = ["mill", "horses", "chat", "chat", "palus"][idx % 5]
 		"free":
 			r = ["chat", "chat", "rest", "spar", "rest"][idx % 5]
+	# iş ve serbest vakitte ara sıra tuvalete (kısa sürer)
+	if ph in ["work", "free"] and routine != "latrine" and randf() < 0.15:
+		r = "latrine"
+		_rt = randf_range(18.0, 28.0)
 	routine = r
 	var pts: Dictionary = w.comrade_spot(self, r)
 	_spot = pts.get("pos", global_position)
 	_look = pts.get("look", _spot + Vector3(0, 0, -1))
 	_seat = pts.get("seat", Vector3.INF)
+	_horse = int(pts.get("horse", -1))
 	walk_to(_spot, global_position.distance_to(_spot) > 15.0)
 
 func _do_routine(delta: float) -> void:
@@ -110,12 +118,28 @@ func _do_routine(delta: float) -> void:
 					idle_anim = "sit"
 				else:
 					lie_down(bp["feet"], bp["head_dir"])
-			"eat", "rest":
+			"eat", "rest", "latrine":
+				var anim: String = {"eat": "eat", "rest": "sit", "latrine": "toilet"}[routine]
 				if _seat != Vector3.INF:
-					sit_on(_seat, _look, _spot)
+					sit_on(_seat, _look, _spot, anim)
 				else:
-					body.play("sit", 0.4)
-					idle_anim = "sit"
+					body.play(anim if body.has_anim(anim) else "sit", 0.4)
+					idle_anim = anim if body.has_anim(anim) else "sit"
+				if body:
+					body.stow_gear(true) # oturunca kalkan ve kılıç bir kenara
+				if routine == "eat" and body:
+					# kâse sol elde (dik durur), kaşık sağ yumrukta
+					body.hold_prop("Left", Gear.bowl(), Vector3.ZERO, Vector3(0, 0, 0.03), true)
+					body.hold_prop("Right", Gear.spoon(), Vector3(0, 0, -PI * 0.5))
+			"horses":
+				if body:
+					body.stow_gear(true)
+					# fırça avucun altında: kıllar ata dönük, uzun kenarı parmaklar boyunca
+					body.hold_prop("Right", Gear.brush(), Vector3(-PI * 0.5, 0, 0), Vector3(0, -0.03, -0.02))
+					if body.has_anim("groom"):
+						idle_anim = "groom"
+						body.play("groom", 0.4)
+				_calm_horse(8.0)
 			"chat":
 				body.play("talk", 0.4)
 				idle_anim = "talk"
@@ -171,7 +195,17 @@ func _do_routine(delta: float) -> void:
 func engage(target: Node3D, lethal: bool = false) -> void:
 	if sleeping:
 		get_up(world.comrade_spot(self, "sleep")["pos"])
+	if body:
+		body.stow_gear(false)
 	super.engage(target, lethal)
+
+## Tımarladığı at sakin dursun (başını yemliğe eğip uzaklaşmasın).
+func _calm_horse(sec: float) -> void:
+	if _horse < 0 or world == null or not ("horses" in world):
+		return
+	var hs: Array = world.horses
+	if _horse < hs.size() and is_instance_valid(hs[_horse]):
+		hs[_horse].calm(sec)
 
 func _player_near(r: float) -> bool:
 	var pl := _local_player()

@@ -516,3 +516,92 @@ func dodge_tilt(dir: float) -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "rotation:z", deg_to_rad(-12.0 * dir), 0.1)
 	tw.tween_property(self, "rotation:z", 0.0, 0.25)
+
+# --- günlük işler (tımar, yemek): silah ve kalkan bırakılır, ele iş aleti alınır
+var P_R_GROOM_A := _pose(Vector3(0.15, -0.2, -0.5), Vector3(0.3, -0.3, -0.22), 85.0, Vector3(0, 25, 0))
+var P_R_GROOM_B := _pose(Vector3(-0.05, -0.24, -0.52), Vector3(0.18, -0.34, -0.26), 85.0, Vector3(0, 25, 0))
+var P_L_GROOM := _pose(Vector3(-0.28, -0.22, -0.54), Vector3(-0.36, -0.3, -0.3), -90.0, Vector3(0, 0, 0))
+var P_L_BOWL := _pose(Vector3(-0.05, -0.23, -0.4), Vector3(-0.24, -0.26, -0.16), 90.0, Vector3(0, 0, 0))
+var P_R_DIP := _pose(Vector3(0.1, -0.16, -0.42), Vector3(0.3, -0.3, -0.2), 0.0, Vector3(0, 0, 0))
+var P_R_LIFT := _pose(Vector3(0.0, -0.19, -0.29), Vector3(0.2, -0.39, -0.15), -80.0, Vector3(30, 0, 0))
+var P_R_MOUTH := _pose(Vector3(0.02, -0.25, -0.24), Vector3(0.2, -0.45, -0.1), -40.0, Vector3(0, 0, 0))
+var chore_kind := ""
+var _chore_props: Array[Node3D] = []
+
+## "groom" (fırça ile tımar), "eat" (kâse + kaşık) ya da "" (bırak, silaha dön).
+func chore(kind: String) -> void:
+	if kind == chore_kind:
+		return
+	chore_kind = kind
+	_kill_r()
+	_kill_l()
+	for n in _chore_props:
+		if is_instance_valid(n):
+			n.queue_free()
+	_chore_props.clear()
+	weapon_holder.visible = kind == ""
+	shield_holder.visible = kind == ""
+	_shield_grip.visible = kind == "" and not shieldless
+	if kind == "":
+		hand_r.set_pose("fist" if unarmed else "grip")
+		hand_l.set_pose("fist" if shieldless else "handle")
+		_tw_r = create_tween()
+		_to(_tw_r, right, hand_r, _r_rest, 0.3)
+		_tw_l = create_tween()
+		_to(_tw_l, left, hand_l, _l_block if _blocking else _l_rest, 0.3)
+		return
+	match kind:
+		"groom":
+			hand_r.set_pose("grip")
+			hand_l.set_pose("open")
+			var b := Gear.brush()
+			# fırçanın uzun ekseni avuçtaki kavrama ekseninde, kıllar ileri (yumruğun önüne)
+			b.basis = Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)).scaled(Vector3.ONE / HAND_SCALE)
+			b.position = Vector3(0, 0, -0.02)
+			hand_r.grip.add_child(b)
+			_chore_props.append(b)
+			_tw_l = create_tween()
+			_to(_tw_l, left, hand_l, P_L_GROOM, 0.35)
+			_tw_r = create_tween()
+			_to(_tw_r, right, hand_r, P_R_GROOM_A, 0.35)
+			_tw_r.tween_callback(_groom_loop)
+		"eat":
+			hand_r.set_pose("grip")
+			hand_l.set_pose("open")
+			var bw := Gear.bowl()
+			# kâse avuç içinde (sol el avucu +X), ağzı yukarı
+			bw.basis = Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)).scaled(Vector3.ONE * 0.85 / HAND_SCALE)
+			bw.position = Vector3(0.022, 0.0, -0.062)
+			hand_l.add_child(bw)
+			_chore_props.append(bw)
+			var sp := Gear.spoon()
+			# kaşık yumrukta: sap başparmak tarafından çıkar, kepçe serçe parmak tarafında (aşağıda)
+			sp.basis = Basis(Vector3.RIGHT, deg_to_rad(165)).scaled(Vector3.ONE / HAND_SCALE)
+			sp.position = Vector3(0, -0.02, 0)
+			hand_r.grip.add_child(sp)
+			_chore_props.append(sp)
+			_tw_l = create_tween()
+			_to(_tw_l, left, hand_l, P_L_BOWL, 0.35)
+			_tw_r = create_tween()
+			_to(_tw_r, right, hand_r, P_R_DIP, 0.35)
+			_tw_r.tween_callback(_eat_loop)
+
+func _groom_loop() -> void:
+	if chore_kind != "groom":
+		return
+	_tw_r = create_tween()
+	_to(_tw_r, right, hand_r, P_R_GROOM_B, 0.42)
+	_to(_tw_r, right, hand_r, P_R_GROOM_A, 0.38)
+	_tw_r.tween_callback(_groom_loop)
+
+func _eat_loop() -> void:
+	if chore_kind != "eat":
+		return
+	_tw_r = create_tween()
+	_tw_r.tween_interval(0.3)
+	_to(_tw_r, right, hand_r, P_R_LIFT, 0.35)
+	_to(_tw_r, right, hand_r, P_R_MOUTH, 0.25)
+	_tw_r.tween_interval(0.35)
+	_to(_tw_r, right, hand_r, P_R_LIFT, 0.25)
+	_to(_tw_r, right, hand_r, P_R_DIP, 0.4)
+	_tw_r.tween_callback(_eat_loop)
