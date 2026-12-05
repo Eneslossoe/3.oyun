@@ -152,6 +152,7 @@ func _draw() -> void:
 func _text(font: Font, at: Vector2, s: String, fs: int, col: Color, vw: float) -> void:
 	if s == "":
 		return
+	s = I18n.t(s)
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := at - Vector2(w * 0.5, 0)
 	p.x = clampf(p.x, 8.0, vw - w - 8.0) # ekran kenarında kesilmesin

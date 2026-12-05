@@ -22,6 +22,8 @@ func _initialize() -> void:
 	if a.size() > 5:
 		wait = float(a[5]) # ilk çekimden önce bekleme (NPC'ler yerine varsın)
 	root.get_node("Game").p["intro_seen"] = true
+	if OS.get_environment("LUDUS_LANG") != "":
+		root.get_node("I18n").set_lang(OS.get_environment("LUDUS_LANG"))
 	change_scene_to_file(a[0])
 
 var total := 0.0

@@ -1,0 +1,39 @@
+Yok	None
+Doktore	Doctore
+Kullan	Use
+Tamam	OK
+Kapat	Close
+DURAKLATILDI	PAUSED
+Karakter	Character
+Kaydet	Save
+Nitelikler	Attributes
+Yetenekler	Skills
+Uyuyor	Sleeping
+Yoklamada	At roll call
+Yemekte	Eating
+Dinleniyor	Resting
+Silah	Weapon
+Kalkan	Shield
+Geri	Back
+AYARLAR	SETTINGS
+Mutfak	Kitchen
+Kuyu	Well
+Tuvalet	Latrine
+Silahhane	Armory
+Revir	Infirmary
+Kalk	Get up
+ZAFER	VICTORY
+Dil	Language
+Türkçe	Türkçe
+Language	Language
+Doktore seni çağırıyor! Kürsüye git.	The Doctore is calling you! Go to the platform.
+[E] %s	[E] %s
+[center][b][color=#f0c060]%s:[/color][/b] %s[/center]	[center][b][color=#f0c060]%s:[/color][/b] %s[/center]
+[center]%s[/center]	[center]%s[/center]
+Co-op: %s	Co-op: %s
+[b][color=#f0c060]Telefonda:[/color][/b] Sol alttaki joystick ile yürü, ekranın sağını sürükleyerek etrafına bak. Kılıç düğmesi: dokun = hafif saldırı, basılı tut = ağır saldırı. Kalkan: basılı tut (tam zamanında basarsan SAVUŞTURMA). Ok: kaçınma, yukarı ok: zıpla, şimşek: koş. El düğmesi yakındaki kişi ve nesnelerle etkileşim içindir.	[b][color=#f0c060]On phone:[/color][/b] Walk with the joystick at the bottom left, drag the right side of the screen to look around. Sword button: tap = light attack, hold = heavy attack. Shield: hold (press at the right moment to PARRY). Arrow: dodge, up arrow: jump, lightning: sprint. The hand button interacts with nearby people and objects.
+[b][color=#f0c060]Bilgisayarda:[/color][/b] WASD, fare, Sol tık saldırı (basılı = ağır), Sağ tık kalkan, Boşluk zıpla, Shift koş, Q kaçın, E etkileşim, C karakter, Esc menü.	[b][color=#f0c060]On computer:[/color][/b] WASD, mouse, Left click attack (hold = heavy), Right click shield, Space jump, Shift sprint, Q dodge, E interact, C character, Esc menu.
+[b][color=#f0c060]Ludus hayatı:[/color][/b] 07:00 içtima, sonra Doktore'nin görevleri (palus, dönen direk, taş, değirmen, atlar, idman dövüşü). Yemeğini mutfakta ye, tuvaleti kullan, gece yatağında uyu (oyun kaydedilir). Açlık, enerji ve tuvalet ihtiyacını ihmal etme.	[b][color=#f0c060]Ludus life:[/color][/b] Roll call at 07:00, then the Doctore's tasks (palus, spinning pole, stone, mill, horses, sparring). Eat in the kitchen, use the latrine, sleep in your bed at night (the game is saved). Don't neglect hunger, energy and the latrine.
+[b][color=#f0c060]Gelişim:[/color][/b] Nitelikler kullandıkça gelişir; seviye atladıkça puan dağıtırsın. Seviye 3'te turnuvalara katılabilirsin; Doktore'nin güvenini (20) de kazanınca kasabaya çıkabilirsin. Turnuvalar her 3 günde bir. Silah ve zırhlar seviyeyle açılır — Spartalı zırhı için seviye 16!	[b][color=#f0c060]Progress:[/color][/b] Attributes improve with use; you spend points as you level up. At level 3 you can enter tournaments; once you also earn the Doctore's trust (20) you can go to town. Tournaments are every 3 days. Weapons and armor unlock with level — level 16 for the Spartan armor!
+[b][color=#f0c060]Co-op:[/color][/b] Aynı Wi-Fi ağındaki 4 kişiye kadar oyuncu. Biri oda kurar, diğerleri listeden ya da IP ile katılır.	[b][color=#f0c060]Co-op:[/color][/b] Up to 4 players on the same Wi-Fi network. One creates a room, the others join from the list or by IP.
+%s! %s	%s! %s

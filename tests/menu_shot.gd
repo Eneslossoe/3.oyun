@@ -6,6 +6,8 @@ var step := 0
 const STEPS := ["_show_main", "_show_new", "_show_help", "_show_coop"]
 
 func _initialize() -> void:
+	if OS.get_environment("LUDUS_LANG") != "":
+		root.get_node("I18n").set_lang(OS.get_environment("LUDUS_LANG"))
 	change_scene_to_file("res://scenes/main_menu.tscn")
 
 func _process(delta: float) -> bool:

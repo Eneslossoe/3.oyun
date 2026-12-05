@@ -8,6 +8,31 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 	var box: VBoxContainer = m["box"]
 	var s: Dictionary = Game.settings
 
+	# dil: Türkçe / English (seslendirme Türkçe kalır, yazılar çevrilir)
+	var lr := UIK.hbox(10)
+	lr.add_child(UIK.label("Dil", 22, UIK.C_TEXT))
+	var lsp := Control.new()
+	lsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lr.add_child(lsp)
+	var lbtns: Array[Button] = []
+	for code in ["tr", "en"]:
+		var lb := Button.new()
+		lb.text = "Türkçe" if code == "tr" else "English"
+		lb.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		lb.toggle_mode = true
+		lb.button_pressed = I18n.lang() == code
+		lb.custom_minimum_size = Vector2(150, 44)
+		lb.add_theme_font_size_override("font_size", 20)
+		lbtns.append(lb)
+		lr.add_child(lb)
+	for i in lbtns.size():
+		var code: String = ["tr", "en"][i]
+		lbtns[i].pressed.connect(func():
+			I18n.set_lang(code)
+			for j in lbtns.size():
+				lbtns[j].button_pressed = j == i)
+	box.add_child(lr)
+
 	box.add_child(_slider_row("Bakış hassasiyeti", 0.3, 2.5, float(s["sens"]), func(v): s["sens"] = v))
 	box.add_child(_slider_row("Müzik", 0.0, 1.0, float(s["music"]), func(v):
 		s["music"] = v
@@ -19,12 +44,12 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 		s["voice"] = v
 		Game.apply_settings()))
 	if not Voice.tts_voices.is_empty():
-		# telefonun Türkçe konuşma sentezi: kayıtlı seslerden çok daha doğal
+		# isteğe bağlı: telefonun Türkçe konuşma sentezi (varsayılan kapalı, karakterlere özgü kayıtlı sesler)
 		var tts := CheckBox.new()
-		tts.text = "Telefonun doğal Türkçe sesini kullan"
-		tts.button_pressed = bool(s.get("tts", true))
+		tts.text = "Telefonun Türkçe konuşma sesini kullan"
+		tts.button_pressed = bool(s.get("phone_tts", false))
 		tts.add_theme_font_size_override("font_size", 22)
-		tts.toggled.connect(func(v): s["tts"] = v)
+		tts.toggled.connect(func(v): s["phone_tts"] = v)
 		box.add_child(tts)
 		for pair in [["Erkek sesi", "tts_male", "Doktore", "Kılıcını kaldır, tiro! Gardını unutma."],
 				["Kadın sesi", "tts_female", "Fırıncı Myrtale", "Taze ekmek, sıcak puls! Buyur, gladyatör."]]:

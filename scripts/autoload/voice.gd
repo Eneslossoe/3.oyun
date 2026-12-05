@@ -62,9 +62,9 @@ func _tts_init() -> void:
 	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_ENDED, _on_tts_end)
 	DisplayServer.tts_set_utterance_callback(DisplayServer.TTS_UTTERANCE_CANCELED, _on_tts_cancel)
 
-## Telefonda Türkçe ses varsa ve ayarlarda kapatılmadıysa doğal (TTS) seslendirme kullanılır.
+## Ayarlarda açılırsa ve telefonda Türkçe ses varsa telefonun konuşma sentezi (TTS) kullanılır.
 func use_tts() -> bool:
-	return not tts_voices.is_empty() and bool(Game.settings.get("tts", true))
+	return not tts_voices.is_empty() and bool(Game.settings.get("phone_tts", false))
 
 func _tts_engine_voice(female: bool) -> String:
 	var key := "tts_female" if female else "tts_male"

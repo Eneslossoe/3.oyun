@@ -28,28 +28,28 @@ OUT = os.path.join(ROOT, "assets", "voice")
 # ------------------------------------------------------------------ ses profilleri
 # motor, espeak perdesi (0-99), hız (kelime/dk), r = gırtlak boyu (formant kaydırma), pürüz, oda, kazanç
 VOICES = {
-    "doctore":     dict(mb="tr1", p=26, s=126, r=0.88, rasp=0.45, room="hall_small", gain=1.0),
-    "brennus":     dict(mb="tr1", p=34, s=138, r=0.92, rasp=0.2, room="room"),
-    "sitalkes":    dict(mb="tr1", p=47, s=150, r=1.0, rasp=0.05, room="room"),
-    "juba":        dict(mb="tr1", p=40, s=136, r=0.95, rasp=0.1, room="room"),
-    "lykos":       dict(mb="tr1", p=60, s=164, r=1.07, rasp=0.0, room="room"),
-    "dorkas":      dict(mb="tr1", p=52, s=148, r=1.02, rasp=0.15, room="room"),
-    "lanista":     dict(mb="tr1", p=57, s=130, r=1.04, rasp=0.0, room="room", nasal=True),
-    "medicus":     dict(mb="tr1", p=50, s=128, r=1.0, rasp=0.0, room="room"),
-    "cook":        dict(mb="tr1", p=66, s=166, r=1.05, rasp=0.1, room="room"),
-    "armorer":     dict(mb="tr1", p=32, s=132, r=0.91, rasp=0.25, room="room"),
-    "guard":       dict(mb="tr1", p=40, s=148, r=0.95, rasp=0.25, room="room"),
-    "praeco":      dict(mb="tr1", p=55, s=122, r=1.0, rasp=0.05, room="arena", gain=1.1),
-    "philosopher": dict(mb="tr1", p=44, s=112, r=0.97, rasp=0.1, room="room", tremolo=True),
-    "man1":        dict(mb="tr1", p=45, s=150, r=1.0, rasp=0.05, room="open"),
-    "man2":        dict(mb="tr1", p=56, s=158, r=1.04, rasp=0.0, room="open"),
-    "woman1":      dict(mb="tr2", p=50, s=152, r=1.0, rasp=0.0, room="open"),
-    "woman2":      dict(mb="tr2", p=62, s=160, r=1.05, rasp=0.0, room="open"),
-    "kid":         dict(mb="tr2", p=74, s=165, r=1.2, rasp=0.0, room="open"),
-    "myrtale":     dict(mb="tr2", p=55, s=158, r=1.02, rasp=0.0, room="open"),
-    "lydia":       dict(mb="tr2", p=44, s=142, r=0.97, rasp=0.0, room="open"),
-    "nikandros":   dict(mb="tr1", p=50, s=138, r=1.01, rasp=0.0, room="open"),
-    "hephaistion": dict(mb="tr1", p=30, s=134, r=0.9, rasp=0.3, room="open"),
+    "doctore":     dict(mb="tr1", s=124, f0=86, fw=0.84, ex=1.55, br=0.10, rasp=0.45, room="hall_small", gain=1.0),
+    "brennus":     dict(mb="tr1", s=134, f0=96, fw=0.88, ex=1.35, br=0.05, rasp=0.2, room="room"),
+    "sitalkes":    dict(mb="tr1", s=152, f0=122, fw=1.0, ex=1.7, br=0.08, rasp=0.05, room="room"),
+    "juba":        dict(mb="tr1", s=132, f0=90, fw=0.86, ex=1.25, br=0.18, rasp=0.1, room="room"),
+    "lykos":       dict(mb="tr1", s=166, f0=140, fw=1.08, ex=1.9, br=0.12, rasp=0.0, room="room"),
+    "dorkas":      dict(mb="tr1", s=146, f0=106, fw=0.94, ex=1.45, br=0.06, rasp=0.15, room="room"),
+    "lanista":     dict(mb="tr1", s=128, f0=124, fw=1.03, ex=1.6, br=0.04, rasp=0.0, room="room", nasal=True),
+    "medicus":     dict(mb="tr1", s=124, f0=112, fw=0.98, ex=1.15, br=0.25, rasp=0.0, room="room"),
+    "cook":        dict(mb="tr1", s=168, f0=142, fw=1.02, ex=2.0, br=0.06, rasp=0.1, room="room"),
+    "armorer":     dict(mb="tr1", s=130, f0=94, fw=0.89, ex=1.3, br=0.05, rasp=0.25, room="room"),
+    "guard":       dict(mb="tr1", s=148, f0=104, fw=0.93, ex=1.2, br=0.05, rasp=0.25, room="room"),
+    "praeco":      dict(mb="tr1", s=120, f0=118, fw=0.97, ex=2.1, br=0.03, rasp=0.05, room="arena", gain=1.1),
+    "philosopher": dict(mb="tr1", s=110, f0=104, fw=0.95, ex=1.35, br=0.2, rasp=0.1, room="room", tremolo=True),
+    "man1":        dict(mb="tr1", s=150, f0=116, fw=0.99, ex=1.5, br=0.08, rasp=0.05, room="open"),
+    "man2":        dict(mb="tr1", s=158, f0=132, fw=1.05, ex=1.7, br=0.1, rasp=0.0, room="open"),
+    "woman1":      dict(mb="tr2", s=152, f0=200, fw=1.0, ex=1.6, br=0.15, rasp=0.0, room="open"),
+    "woman2":      dict(mb="tr2", s=162, f0=232, fw=1.07, ex=1.9, br=0.1, rasp=0.0, room="open"),
+    "kid":         dict(mb="tr2", s=166, f0=290, fw=1.24, ex=2.0, br=0.08, rasp=0.0, room="open"),
+    "myrtale":     dict(mb="tr2", s=158, f0=215, fw=1.04, ex=1.8, br=0.12, rasp=0.0, room="open"),
+    "lydia":       dict(mb="tr2", s=140, f0=178, fw=0.95, ex=1.4, br=0.3, rasp=0.0, room="open"),
+    "nikandros":   dict(mb="tr1", s=136, f0=122, fw=1.0, ex=1.35, br=0.15, rasp=0.0, room="open"),
+    "hephaistion": dict(mb="tr1", s=132, f0=88, fw=0.87, ex=1.3, br=0.08, rasp=0.3, room="open"),
 }
 COMRADES = ["brennus", "sitalkes", "juba", "lykos", "dorkas"]
 TOWNS = ["man1", "man2", "woman1", "woman2"]
@@ -242,8 +242,8 @@ def speakable(s):
 
 
 def espeak(text, prof, path, wav):
-    s = int(round(prof["s"] / prof["r"]))
-    p = int(round(min(99, max(0, prof["p"]))))
+    s = int(prof["s"])
+    p = 50
     cmd = ["espeak-ng", "-v", "mb-" + prof["mb"], "-s", str(s), "-p", str(p), "-w", wav, text]
     if path:
         cmd[1:1] = ["--path=" + path]
@@ -278,12 +278,51 @@ def ir(kind, sr):
     return IRS[key]
 
 
-def process(x, sr, prof, out_sr=22050):
-    r = prof["r"]
-    # gırtlak boyu: hızlandır/yavaşlat (perde + formant birlikte kayar)
-    n_out = max(16, int(len(x) * out_sr / (sr * r)))
-    y = signal.resample(x, n_out).astype(np.float32)
+def world_voice(x, sr, prof, seed):
+    """WORLD vokoderi ile karaktere özgü ses: perde ve gırtlak boyu (formant) ayrı ayrı, tonlama
+    genişliği (tekdüze MBROLA ezgisini canlandırır), doğal titreme ve nefeslilik."""
+    import pyworld as pw
+    xd = x.astype(np.float64)
+    f0, t = pw.harvest(xd, sr, f0_floor=60.0, f0_ceil=420.0, frame_period=5.0)
+    sp = pw.cheaptrick(xd, f0, t, sr)
+    ap = pw.d4c(xd, f0, t, sr)
+    rng = np.random.default_rng(seed)
+    v = f0 > 0
+    if v.sum() > 3:
+        lf = np.log(f0[v])
+        mu = np.median(lf)
+        n = len(lf)
+        # yavaş kayma + sözcük vurgusu gibi küçük dalgalanmalar + titreme (jitter)
+        drift = np.cumsum(rng.standard_normal(n)) * 0.004
+        drift -= np.linspace(drift[0], drift[-1], n)
+        wob = 0.035 * np.sin(np.arange(n) * 2 * np.pi / rng.uniform(55, 90) + rng.uniform(0, 6.3))
+        jit = signal.lfilter([0.3], [1, -0.7], rng.standard_normal(n)) * 0.012
+        lf2 = np.log(prof["f0"]) + (lf - mu) * prof["ex"] + drift + wob + jit
+        # cümle boyunca hafif düşüş (doğal konuşma eğilimi)
+        lf2 -= np.linspace(0, 0.06, n)
+        f0 = f0.copy()
+        f0[v] = np.exp(lf2)
+    # formant kaydırma: frekans ekseninde zarfı ölçekle
+    fw = prof["fw"]
+    nb = sp.shape[1]
+    src = np.clip(np.arange(nb) / fw, 0, nb - 1)
+    i0 = np.floor(src).astype(int)
+    i1 = np.minimum(i0 + 1, nb - 1)
+    fr = src - i0
+    sp = sp[:, i0] * (1 - fr) + sp[:, i1] * fr
+    # nefeslilik: periyodik olmayan payı artır (yüksek frekanslarda daha çok)
+    br = prof.get("br", 0.0)
+    if br > 0:
+        w = np.linspace(0.3, 1.0, ap.shape[1])
+        ap = np.clip(ap + br * w * (1 - ap), 0, 1)
+    y = pw.synthesize(np.ascontiguousarray(f0), np.ascontiguousarray(sp), np.ascontiguousarray(ap), sr, 5.0)
+    return y.astype(np.float32)
+
+
+def process(x, sr, prof, out_sr=22050, seed=0):
+    y = signal.resample(x, max(16, int(len(x) * out_sr / sr))).astype(np.float32)
     sr = out_sr
+    y = world_voice(y, sr, prof, seed)
     # sessizlikleri kırp
     env = np.abs(y)
     idx = np.where(env > 0.01)[0]
@@ -351,6 +390,21 @@ def write_ogg(y, sr, path):
     os.unlink(tmp)
 
 
+def _render(job):
+    v, k, t, dst, epath = job
+    prof = VOICES[v]
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
+        tmp = tf.name
+    err = espeak(t, prof, epath, tmp)
+    x, sr = load_wav(tmp)
+    os.unlink(tmp)
+    if len(x) < 100:
+        return err
+    y, osr = process(x, sr, prof, seed=int(k[:6], 16))
+    write_ogg(y, osr, dst)
+    return err
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--espeak-path", default=os.environ.get("ESPEAK_PATH", ""),
@@ -373,6 +427,7 @@ def main():
     warn = set()
     done = 0
     keep = set()
+    jobs = []
     for v, ss in sorted(data.items()):
         prof = VOICES[v]
         d = os.path.join(OUT, v)
@@ -389,20 +444,15 @@ def main():
             t = speakable(s)
             if not t:
                 continue
-            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
-                tmp = tf.name
-            err = espeak(t, prof, a.espeak_path, tmp)
+            jobs.append((v, k, t, dst, a.espeak_path))
+    import multiprocessing as mp
+    with mp.Pool(max(1, (os.cpu_count() or 2))) as pool:
+        for err in pool.imap_unordered(_render, jobs, chunksize=4):
             for w in re.findall(r"Warning: (\S+) unknown", err):
                 warn.add(w)
-            x, sr = load_wav(tmp)
-            os.unlink(tmp)
-            if len(x) < 100:
-                continue
-            y, osr = process(x, sr, prof)
-            write_ogg(y, osr, dst)
             done += 1
             if done % 50 == 0:
-                print("...", done, "/", total, flush=True)
+                print("...", done, "/", len(jobs), flush=True)
     # artık kullanılmayan dosyaları sil
     for v in os.listdir(OUT) if os.path.isdir(OUT) else []:
         d = os.path.join(OUT, v)

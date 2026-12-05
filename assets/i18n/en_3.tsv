@@ -1,0 +1,177 @@
+%s  ·  Sv. %d  %s	%s  ·  Lv. %d  %s
+  ·  TURNUVA GÜNÜ	  ·  TOURNAMENT DAY
+%s  ·  Sv. %d	%s  ·  Lv. %d
+prokonsül	proconsul
+nöbetçi	guard
+aşçı	cook
+Keseniz: %d denarius   ·   Seviye %d	Your purse: %d denarii   ·   Level %d
+   (Sv. %d)	   (Lv. %d)
+Kuşanıldı	Equipped
+Kuşan	Equip
+%d den.	%d den.
+%s satın alındı	%s bought
+Oda IP: %s	Room IP: %s
+Co-op oturumundasın	You are in a co-op session
+Devam Et	Continue
+Hızlı Mesaj	Quick Message
+Ana Menüye Dön	Back to Main Menu
+HIZLI MESAJ	QUICK MESSAGE
+Ave! Selam kardeşlerim!	Ave! Greetings, brothers!
+Buraya gelin!	Come here!
+Yardım edin!	Help!
+Arenaya gidelim!	Let's go to the arena!
+İdman dövüşü yapalım mı?	Shall we spar?
+Yemek vakti!	Mealtime!
+Uyuyorum, sabah görüşürüz.	I'm going to sleep, see you in the morning.
+Teçhizat	Equipment
+Çanta	Bag
+Görevler	Tasks
+Gladyatörler	Gladiators
+Seviye %d   ·   TP %d / %d   ·   Şöhret %d   ·   Doktore'nin güveni %d/100	Level %d   ·   XP %d / %d   ·   Fame %d   ·   Doctore's trust %d/100
+Galibiyet %d  ·  Mağlubiyet %d  ·  İdman zaferi %d  ·  Turnuva %d	Wins %d  ·  Losses %d  ·  Sparring wins %d  ·  Tournaments %d
+Dağıtılacak nitelik puanı: %d	Attribute points to spend: %d
+Hasar, ağır saldırı, taş kaldırma	Damage, heavy attacks, stone lifting
+Saldırı hızı, dayanıklılık (stamina)	Attack speed, stamina
+Azami can ve stamina	Max health and stamina
+Kalkan savunması, savuşturma	Shield defense, parrying
+Can %d  ·  Stamina %d  ·  Hasar %.0f  ·  Zırh %%%d  ·  Kalkan %%%d	Health %d  ·  Stamina %d  ·  Damage %.0f  ·  Armor %%%d  ·  Shield %%%d
+Nitelikler kullandıkça gelişir: palusa vur (Güç), kaç ve zıpla (Çeviklik), koş ve çalış (Dayanıklılık), savuştur (Teknik).	Attributes grow with use: strike the palus (Strength), dodge and jump (Agility), run and work (Endurance), parry (Technique).
+İdman dövüşünde	Sparring
+Palusa vuruyor	Striking the palus
+Taş kaldırıyor	Lifting the stone
+Koşuyor	Running
+Değirmende	At the mill
+Atlara bakıyor	Tending the horses
+Sohbet ediyor	Chatting
+%s  ·  %s  ·  Sv. %d	%s  ·  %s  ·  Lv. %d
+   ·   Can %d/%d	   ·   Health %d/%d
+Ludus yönetimi (kadro, eğitim programı, arena kayıtları) bir sonraki adımda geliyor.	Ludus management (roster, training plan, arena entries) is coming in a later update.
+Zırh	Armor
+Çantan boş. Agora'daki tezgâhlardan yiyecek ve ilaç alabilirsin.	Your bag is empty. You can buy food and medicine at the stalls in the Agora.
+Doktore'nin bugünkü emirleri	The Doctore's orders for today
+Günlük düzen	Daily routine
+07:00 İçtima (avluda sıraya gir) · 08-12 İdman · 12-13 Öğle yemeği\n13-18 Çalışma / serbest idman · 18-19 Akşam yemeği · 22:00 Uyku	07:00 Roll call (line up in the courtyard) · 08-12 Training · 12-13 Midday meal\n13-18 Work / free training · 18-19 Supper · 22:00 Sleep
+Turnuvalar her 3 günde bir yapılır (Gün 3, 6, 9...). Lanista ile konuş.	Tournaments are held every 3 days (Day 3, 6, 9...). Talk to the Lanista.
+Sıradaki hedef: %s (Seviye %d)	Next goal: %s (Level %d)
+Efes Gladyatörleri · MS 155, Asia Eyaleti	Gladiators of Ephesus · AD 155, Province of Asia
+Yeni Oyun	New Game
+Co-op (Yerel Ağ, 4 kişi)	Co-op (Local Network, 4 players)
+Nasıl Oynanır	How to Play
+Çıkış	Quit
+Modeller: Meshy AI · Animasyonlar: Meshy + Quaternius (CC0) · Godot 4	Models: Meshy AI · Animations: Meshy + Quaternius (CC0) · Godot 4
+OYUN GEÇEN SEFER BEKLENMEDİK ŞEKİLDE KAPANDI	THE GAME CLOSED UNEXPECTEDLY LAST TIME
+Bu ekranın görüntüsünü gönderirsen sorunu bulmamı çok kolaylaştırır. Kapanmadan önceki son adımlar:	Sending a screenshot of this screen makes the problem much easier to find. Last steps before the crash:
+Güvenli kip: grafik kalitesi \"Düşük\"e alındı (3B ağaçlar ve gölgeler kapalı). Oyun böyle açılıyorsa bunu da yaz; Ayarlar'dan geri açabilirsin.	Safe mode: graphics quality was set to \"Low\" (3D trees and shadows off). If the game starts like this, mention that too; you can turn them back on in Settings.
+YENİ GLADYATÖR	NEW GLADIATOR
+Adın:	Your name:
+Nereden geldin?	Where do you come from?
+Uyarı: mevcut kayıt silinecek.	Warning: the current save will be deleted.
+Ludus'a Gir	Enter the Ludus
+Karakteri Oluştur	Create Character
+NASIL OYNANIR	HOW TO PLAY
+CO-OP (YEREL AĞ)	CO-OP (LOCAL NETWORK)
+Karakterin: %s · Sv.%d %s	Your character: %s · Lv.%d %s
+Herkes aynı Wi-Fi ağında olmalı. Ev sahibinin dünyası (gün, saat) kullanılır; herkes kendi karakteriyle oynar.	Everyone must be on the same Wi-Fi network. The host's world (day, time) is used; everyone plays their own character.
+Oda Kur (Ev Sahibi)	Create Room (Host)
+Yakındaki odalar:	Nearby rooms:
+Ev sahibinin IP adresi (ör. 192.168.1.5)	Host's IP address (e.g. 192.168.1.5)
+Bağlan	Connect
+Karakteri Değiştir (Yeni)	Change Character (New)
+Bir IP adresi gir ya da listeden seç.	Enter an IP address or pick from the list.
+Bağlanılıyor: %s ...	Connecting: %s ...
+Aranıyor... (oda bulunamadı)	Searching... (no rooms found)
+%s'in odası  (%d/4)  —  %s	%s's room  (%d/4)  —  %s
+LOBİ	LOBBY
+Odan açık. Arkadaşların bu adresle katılabilir:	Your room is open. Friends can join with this address:
+(IP bulunamadı — Wi-Fi'a bağlı mısın?)	(No IP found — are you on Wi-Fi?)
+Odaya katıldın. Ev sahibinin başlatması bekleniyor...	You joined the room. Waiting for the host to start...
+Gladyatörler:	Gladiators:
+LUDUS'A GİR (Herkes)	ENTER THE LUDUS (Everyone)
+Ayrıl	Leave
+ (ev sahibi)	 (host)
+• %s — Sv.%d %s%s	• %s — Lv.%d %s%s
+Bakış hassasiyeti	Look sensitivity
+Müzik	Music
+Konuşmalar	Voices
+Telefonun Türkçe konuşma sesini kullan	Use the phone's Turkish speech voice
+Erkek sesi	Male voice
+Kılıcını kaldır, tiro! Gardını unutma.	Raise your sword, tiro! Mind your guard.
+Kadın sesi	Female voice
+Taze ekmek, sıcak puls! Buyur, gladyatör.	Fresh bread, hot puls! Help yourself, gladiator.
+Ses %d  (%s)	Voice %d  (%s)
+Düşük (eski telefon)	Low (old phone)
+Yüksek	High
+Orta	Medium
+Grafik	Graphics
+Ses	Sound
+Efektler	Effects
+Ayarlar	Settings
+Dikey bakışı ters çevir	Invert vertical look
+Dokunmatik kontrolleri göster	Show touch controls
+Görev yerlerini işaretle (hedef simgeleri)	Mark task locations (objective icons)
+Titreşim (darbe hissi)	Vibration (hit feedback)
+Kan efektleri	Blood effects
+Grafik ayarı bir sonraki sahnede uygulanır.	The graphics setting applies from the next scene.
+Düğmeleri düzenle	Edit buttons
+Kaydet ve Kapat	Save and Close
+Saldırı	Attack
+Kaçınma	Dodge
+Zıpla	Jump
+Koşma	Sprint
+Etkileşim	Interact
+  Saydamlık	  Opacity
+Varsayılan	Default
+İptal	Cancel
+Düğmeye dokun ve sürükle. Seçili düğmeyi −/+ ile küçült/büyüt. Joystick, sol alttaki dokunma bölgesinin merkezidir.	Touch a button and drag it. Shrink/enlarge the selected button with −/+. The joystick is centered in the bottom-left touch area.
+Düğme yerleşimi kaydedildi.	Button layout saved.
+Hasar %d	Damage %d
+Hız %.2f	Speed %.2f
+Menzil %.1f	Reach %.1f
+Savunma %%%d	Defense %%%d
+Zırh %d	Armor %d
+Tokluk +%d	Satiety +%d
+Enerji +%d	Energy +%d
+Can +%d	Health +%d
+Ludus'a dön	Return to the Ludus
+Prokonsül	Proconsul
+Prokonsül Locası	Proconsul's Box
+%s — Tur 1/%d	%s — Round 1/%d
+Gösteri dövüşü	Exhibition bout
+TUR %d/%d   ·   %02d:%02d	ROUND %d/%d   ·   %02d:%02d
+ (Şampiyon)	 (Champion)
+%d turu da kazan	Win all %d rounds
+Rakibini yen	Defeat your opponent
+Kombo yap (%d/%d)  +%d den.	Land combos (%d/%d)  +%d den.
+Ustaca vuruş (%d/%d)  +%d den.	Masterful strikes (%d/%d)  +%d den.
+Dövüşün!	Fight!
+SÜRE DOLDU	TIME'S UP
+Halk seni üstün buldu: rakip pes etti!	The crowd judged you the victor: your opponent yields!
+Halk rakibini üstün buldu...	The crowd judged your opponent the victor...
+%s — Tur %d/%d	%s — Round %d/%d
+TUR %d	ROUND %d
+Bir sonraki rakip geliyor...	The next opponent is coming...
+Tur kazanıldı	Round won
+ZAFER!	VICTORY!
+Halk adını haykırıyor!	The crowd is shouting your name!
+TURNUVA ŞAMPİYONU	TOURNAMENT CHAMPION
+ŞAMPİYON!	CHAMPION!
+%s kazanıldı! +%d denarius	%s won! +%d denarii
+Efes halkı! İşte %s şampiyonu: %s!	People of Ephesus! Behold the champion of the %s: %s!
+Gösteri dövüşü kazanıldı. +%d denarius	Exhibition bout won. +%d denarii
+Yan hedef ödülü: +%d denarius, +%d ün	Side objective reward: +%d denarii, +%d fame
+Zafer! Doğu kapısından (Porta Triumphalis) Ludus'a dön.	Victory! Return to the Ludus through the east gate (Porta Triumphalis).
+Arenadan sağ çıktın	You left the arena alive
+Halk başparmağını kaldırdı... Merhamet! Yaşayacaksın.	The crowd raised their thumbs... Mercy! You will live.
+Prokonsül halkın sesini duydu: MISSIO! Yenilen yaşayacak!	The proconsul heard the crowd: MISSIO! The defeated will live!
+YERE DÜŞTÜN	YOU FELL
+Kalabalık uğulduyor...	The crowd is murmuring...
+Dönen direği çalıştır	Start the spinning pole
+Dönen direği durdur	Stop the spinning pole
+Direk dönüyor! Alçak kolun üstünden zıpla, yüksek kolu kalkanla karşıla.	The pole is spinning! Jump over the low arm, meet the high arm with your shield.
+Alçak kol bacaklarını süpürdü! (Zıpla)	The low arm swept your legs! (Jump)
+Yüksek kol göğsüne çarptı! (Kalkanı kaldır)	The high arm hit your chest! (Raise your shield)
+Kallistratos'un Gladyatör Okulu	The Gladiator School of Kallistratos
+İdman Direkleri	Training Posts
+Koğuşlar	Barracks
+Senin Hücren	Your Cell
+Yatağın: Uyu / Dinlen	Your bed: Sleep / Rest

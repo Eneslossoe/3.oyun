@@ -467,8 +467,8 @@ func _process(delta: float) -> void:
 	_hp.value = lerpf(_hp.value, float(p["hp"]), minf(1.0, delta * 10.0))
 	_st.value = lerpf(_st.value, float(p["stamina"]), minf(1.0, delta * 14.0))
 	_hp_txt.text = "%d/%d" % [int(p["hp"]), int(Game.max_hp())]
-	_time_lbl.text = "%s  %s" % [Game.day_name(), Game.time_text()]
-	_phase_lbl.text = Game.phase_text() + ("  ·  TURNUVA GÜNÜ" if Game.is_tournament_day() else "")
+	_time_lbl.text = "%s  %s" % [I18n.t(Game.day_name()), Game.time_text()]
+	_phase_lbl.text = I18n.t(Game.phase_text()) + (I18n.t("  ·  TURNUVA GÜNÜ") if Game.is_tournament_day() else "")
 	var hp_frac := float(p["hp"]) / Game.max_hp()
 	var low := clampf((0.35 - hp_frac) / 0.35, 0.0, 1.0)
 	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.008)
@@ -803,7 +803,7 @@ func shop(title: String, greet: String, ids: Array) -> void:
 
 func open_pause() -> void:
 	var box := _open_modal("pause", "DURAKLATILDI", 520, 0)
-	box.add_child(UIK.label("%s  ·  %s" % [Game.day_name(), Game.time_text()], 20, UIK.C_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(UIK.label("%s  ·  %s" % [I18n.t(Game.day_name()), Game.time_text()], 20, UIK.C_DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	if Net.online:
 		var ips := ", ".join(Net.local_ips())
 		box.add_child(UIK.label(("Oda IP: %s" % ips) if Net.is_host() else "Co-op oturumundasın", 18, Color(0.7, 0.9, 1), HORIZONTAL_ALIGNMENT_CENTER))

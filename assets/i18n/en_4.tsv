@@ -1,0 +1,149 @@
+Kazandan yemek al (puls)	Take food from the cauldron (puls)
+Kuyudan su iç	Drink from the well
+Tuvaleti kullan	Use the latrine
+Atı tımarla	Groom the horse
+Ahır	Stable
+Değirmeni çevir	Turn the mill
+Değirmen	Mill
+Nemesis'e dua et	Pray to Nemesis
+Taş kaldır (%d kg)	Lift the stone (%d kg)
+Kaldırma Taşları	Lifting Stones
+Doktore ile konuş	Talk to the Doctore
+Lanista ile konuş	Talk to the Lanista
+Aşçıyla konuş	Talk to the cook
+Hekimle konuş	Talk to the physician
+Silahtarla konuş (teçhizat)	Talk to the armorer (equipment)
+Nöbetçiyle konuş (kapı)	Talk to the guard (gate)
+%s ile konuş	Talk to %s
+Kendine geldin mi? Arenada fena hırpalandın. Yaraların sarıldı, biraz dinlen.	Awake now? You took a bad beating in the arena. Your wounds are bandaged, rest a while.
+Demek yeni köle sensin. Ben Doktore'yim; bu okulda sözüm kanundur. Lanista Kallistratos seni Efes pazarından aldı. Artık sen bir tirosun: acemi. Arenaya çıkmayı hak edene kadar ter dökeceksin.	So you're the new slave. I am the Doctore; in this school my word is law. Lanista Kallistratos bought you at the market of Ephesus. Now you are a tiro: a novice. You will sweat until you earn the right to enter the arena.
+Anladım, Doktore.	I understand, Doctore.
+Her sabah 07:00'de içtima. Avluda, kürsümün önünde sıraya girersin. Sonra sana verdiğim görevleri yaparsın: palusa vur, dönen direğe dayan, değirmeni çevir, taş kaldır, atları tımarla. Yemek, uyku, tuvalet... hepsinin vakti var. Kaçırırsan güvenimi kaybedersin.	Roll call every morning at 07:00. You line up in the courtyard before my platform. Then you do the tasks I give you: strike the palus, endure the spinning pole, turn the mill, lift stones, groom the horses. Food, sleep, latrine... everything has its time. Miss it and you lose my trust.
+Ya arena?	And the arena?
+Arena mı? Ha! Önce üçüncü seviyeye ulaş. Turnuvalar her üç günde bir. Lanista'yla konuşursun. Ve unutma: kimse bir günde Spartalı olmaz. Kılıç da yok sana! Önce yumruklarınla palusu döv. Hak ettiğinde tahta kılıcını ben veririm. Şimdi git, palus seni bekliyor.	The arena? Ha! Reach level three first. Tournaments are every three days. You'll talk to the Lanista. And remember: no one becomes a Spartan in a day. No sword for you either! First beat the palus with your fists. When you've earned it, I'll give you your wooden sword. Now go, the palus is waiting.
+(Saldırı: dokun/tıkla · Ağır saldırı: basılı tut · Kalkan: basılı tut · C: karakter)	(Attack: tap/click · Heavy attack: hold · Shield: hold · C: character)
+Şafak. İçtima 07:00'de: avluda kürsünün önüne git.	Dawn. Roll call at 07:00: go to the platform in the courtyard.
+İÇTİMA! Avlunun kuzeyinde, beyaz çizginin önünde sıraya gir.	ROLL CALL! Line up at the white line on the north side of the courtyard.
+İdman vakti. Doktore'nin görevlerini yap (%s: görevler).	Training time. Do the Doctore's tasks (%s: tasks).
+miğfer düğmesi	helmet button
+Yemek vakti! Doğudaki mutfaktan yemeğini al.	Mealtime! Get your food from the kitchen in the east.
+Çalışma vakti: görevlerini bitir, arkadaşlarınla idman yap.	Work time: finish your tasks, spar with your comrades.
+Serbest zaman. Uyumak için koğuşundaki yatağına git.	Free time. Go to your bed in the barracks to sleep.
+Gece. Koğuşuna dön ve uyu.	Night. Return to your barracks and sleep.
+\nBugün turnuva günü! Lanista ile konuş.	\nToday is tournament day! Talk to the Lanista.
+Doktore seni çağırıyor! Kürsüye git ve onunla konuş.\n	The Doctore is calling you! Go to the platform and talk to him.\n
+Lanista — turnuva	Lanista — tournament
+İçtima yeri	Roll call spot
+Mutfak — yemek	Kitchen — food
+Yatağın	Your bed
+Dönen direk	Spinning pole
+Kaldırma taşları	Lifting stones
+İdman dövüşü: %s	Sparring: %s
+Tiro! Buraya gel. Sana vereceğim bir şey var.	Tiro! Come here. I have something for you.
+Yumruklarınla palusu dövdün, kardeşlerinle boğuştun. Yeter! Al şu rudisi. Tahtadandır ama kafanı yarar. Kabzayı sıkı tut, bileğini kilitle.	You've beaten the palus with your fists and wrestled your brothers. Enough! Take this rudis. It's wood, but it'll split your skull. Grip the hilt tight, lock your wrist.
+Rudisi al.	Take the rudis.
+Kalkansız bir gladyatör, ölü bir gladyatördür. Bu hasır kalkan senin artık. Sol kolun bir duvar olacak. Darbeyi karşıla, sonra kılıcınla cevap ver!	A gladiator without a shield is a dead gladiator. This wicker shield is yours now. Your left arm will be a wall. Meet the blow, then answer with your sword!
+Kalkanı al.	Take the shield.
+YENİ TEÇHİZAT	NEW EQUIPMENT
+Sen! Orada dikilip duruyorsun! 	You! Standing around there! 
+Sabaha kadar uyu (oyun kaydedilir)	Sleep until morning (game is saved)
+Biraz dinlen (1 saat)	Rest a while (1 hour)
+Bir saat dinlendin.	You rested for an hour.
+Koğuşun	Your barracks
+Saman yatak, yün bir battaniye ve taş duvarlar. Gladyatörün tek mülkü uykusudur.	A straw bed, a wool blanket and stone walls. Sleep is a gladiator's only possession.
+Ev sahibi uyuyunca sabah olur. Şimdilik dinlendin.	Morning comes when the host sleeps. You rested for now.
+Gece geçti... Şafak sökerken boru çalıyor.	The night passed... The horn sounds at daybreak.
+Bugün turnuva günü! Lanista seni bekliyor.	Today is tournament day! The Lanista is waiting for you.
+Payını aldın! Bir kase daha istiyorsan denarius göster.	You've had your share! Show me denarii if you want another bowl.
+Puls yiyorsun	Eating puls
+Puls (arpa lapası) ve bakla yedin. Tokluk +55	You ate puls (barley porridge) and beans. Satiety +55
+Yemek vakti değil! Öğlen 12'de ve akşam 18'de gel. Ama acıktıysan bir şeyler satabilirim.	It's not mealtime! Come at noon and at 18:00. But if you're hungry, I can sell you something.
+Kuyudan su çekiyorsun	Drawing water from the well
+Serin su. Enerji +4	Cool water. Energy +4
+Şu an ihtiyacın yok.	You don't need it right now.
+Forica'dasın... (sünger çubuğu hazır)	You're in the forica... (the sponge stick is ready)
+Rahatladın.	You feel relieved.
+Atlar uyuyor.	The horses are asleep.
+Atı tımarlıyorsun	Grooming the horse
+Değirmen taşını itiyorsun	Pushing the millstone
+Değirmen bir tur döndü.	The mill turned once.
+Bu taş için Güç %d gerekli.	This stone needs Strength %d.
+Taşı kaldırıyorsun (%d kg)	Lifting the stone (%d kg)
+Bugün zaten dua ettin.	You already prayed today.
+Nemesis'e dua ediyorsun	Praying to Nemesis
+Kaderin tanrıçası Nemesis... arenada adaletini göster.	Nemesis, goddess of fate... show your justice in the arena.
+Gözümün önünden kaybol. Sana güvenim kalmadı. Görevlerini yap da yüzüne bakayım.	Get out of my sight. I no longer trust you. Do your tasks, then I'll look at you.
+Bugünkü görevlerim neler?	What are my tasks today?
+Dinle:\n	Listen:\n
+Emredersin.	As you command.
+Görevlerimi tamamladım, Doktore.	I've completed my tasks, Doctore.
+Doktore'ye rapor	Report to the Doctore
+ Al şu birkaç sikkeyi. Lanista bilmesin.	 Take these few coins. Don't let the Lanista know.
+Bana bir idman eşi bul.	Find me a sparring partner.
+%s! Bu tiro seninle yumruk çalışacak. Kemiklerini kırma.	%s! This tiro will practice fists with you. Don't break his bones.
+Tamam.	All right.
+%s! Bu tiro seninle kılıç çalışacak. Kemiklerini kırma.	%s! This tiro will practice swords with you. Don't break his bones.
+Herkes meşgul. Palusa git.	Everyone is busy. Go to the palus.
+Arenaya ne zaman çıkacağım?	When will I fight in the arena?
+Sen mi? Daha seviye %d bir tirosun. Üçüncü seviyeye ulaş, sonra Lanista seni Taşra Oyunları'na yazdırır. Turnuvalar her üç günde bir.	You? You're a level %d tiro. Reach level three, then the Lanista will enter you in the Provincial Games. Tournaments are every three days.
+Lanista Kallistratos turnuvaları ayarlar. Villanın önünde bulursun. Bugün %s.	Lanista Kallistratos arranges the tournaments. You'll find him in front of the villa. Today: %s.
+turnuva günü	tournament day
+oyun yok, ama gösteri dövüşleri olabilir	no games, but there may be exhibition bouts
+Kasabaya çıkabilir miyim?	May I go to the town?
+Agora'ya git, ama gece olmadan dön. Kaçmaya kalkarsan seni kendi ellerimle çarmıha gererim.	Go to the Agora, but be back before nightfall. Try to run and I'll crucify you with my own hands.
+Sen daha okulun kapısından çıkacak adam değilsin. Önce üçüncü seviyeye ulaş.	You're not yet a man who leaves the school's gate. Reach level three first.
+Hiçbir şey, Doktore.	Nothing, Doctore.
+%s şu an meşgul.	%s is busy right now.
+%s (%s, Sv.%d)	%s (%s, Lv.%d)
+Bu hâlinle mi? Önce hekime görün, kardeşim.	In your state? See the physician first, brother.
+Başlayalım!	Let's begin!
+Sonra.	Later.
+Başka ne var ne yok?	What else is new?
+Görüşürüz.	See you.
+İDMAN DÖVÜŞÜ	SPARRING BOUT
+%s ile. Canı biten pes eder.	With %s. Whoever runs out of health yields.
+İdman zaferi: 	Sparring win: 
+%s pes etti!	%s yields!
+PES ETTİN	YOU YIELDED
+%s seni yendi. Yenilgi de öğretir.	%s beat you. Defeat teaches too.
+İdman tecrübesi	Sparring experience
+İçtimada hazır bulundun.	You were present at roll call.
+%s (Sv.%d) — ödül %d den.	%s (Lv.%d) — reward %d den.
+Gösteri dövüşü (tek maç, küçük ödül)	Exhibition bout (single match, small reward)
+Sadece selam vermek istedim.	I just wanted to say hello.
+\nBir sonraki oyunlar %d gün sonra.	\nThe next games are in %d days.
+\n(Gösteri dövüşleri için seviye 2, turnuvalar için seviye 3 gerekir.)	\n(Exhibition bouts need level 2, tournaments need level 3.)
+Yaralarımı sar (%s)	Bandage my wounds (%s)
+ücretsiz	free
+Asklepios bedava çalışmaz. Paran yok.	Asclepius doesn't work for free. You have no money.
+Hekim yaralarını sarıyor	The physician is bandaging your wounds
+Yaraların sarıldı. Can doldu.	Your wounds are bandaged. Health restored.
+İlaç satın al	Buy medicine
+Teşekkürler.	Thank you.
+Okulun silahları bende emanet. Kendi teçhizatını kuşanmak istersen söyle. Yeni silah zırh için Agora'daki demircilere git; ben sadece talim teçhizatı satarım.	The school's weapons are in my keeping. Tell me if you want to equip your own gear. For new weapons and armor, go to the smiths in the Agora; I only sell training gear.
+Teçhizatımı değiştir	Change my equipment
+Talim teçhizatı satın al	Buy training gear
+Basit ama sağlam.	Simple but sturdy.
+Doktore sana henüz güvenmiyor. İçtimaya çık, görevlerini yap, raporunu ver. (Doktore'nin güveni: %d/20)	The Doctore doesn't trust you yet. Attend roll call, do your tasks, give your report. (Doctore's trust: %d/20)
+Gece kapılar kapalı. Sabahı bekle.	The gates are closed at night. Wait for morning.
+Efes Agorası'na git	Go to the Agora of Ephesus
+Kal.	Stay.
+Efesli Artemis Tapınağı	Temple of Artemis of Ephesus
+İmparator Antoninus Pius	Emperor Antoninus Pius
+Çeşmeden su iç	Drink from the fountain
+Ludus Yolu	Road to the Ludus
+Arena nöbetçisiyle konuş	Talk to the arena guard
+Tezgâh kapalı, gladyatör. Sabah gel.	The stall is closed, gladiator. Come in the morning.
+Efes bağlarının en iyisi! Sulandırılmış elbette, gladyatör kafası lazım sana.	The best of the vineyards of Ephesus! Watered, of course, you need a gladiator's head.
+Konuş	Talk
+Nöbetçiyle konuş	Talk to the guard
+Ludus'un gladyatörü, ha? Agora'da kavga yok. Kılıcını kınında tut.	A gladiator from the Ludus, eh? No fighting in the Agora. Keep your sword sheathed.
+Filozofu dinle	Listen to the philosopher
+Bir tane daha anlat.	Tell me another.
+Kent içinde silah taşımak yasak. Silahın da kalkanın da kapıda emanet. Dönüşte geri alırsın.	Carrying weapons in the city is forbidden. Your sword and shield stay at the gate. You'll get them back when you leave.
+Efes Agorası. Tezgâhlardan alışveriş yap, halkla konuş. Gece olmadan Ludus'a dön (güney kapısı).	The Agora of Ephesus. Shop at the stalls, talk to the people. Return to the Ludus before nightfall (south gate).
+Efes... Asia eyaletinin incisi. Agora'nın gürültüsü kulaklarını dolduruyor.	Ephesus... the pearl of the province of Asia. The noise of the Agora fills your ears.
+Ludus'a dön (güney kapısı)	Return to the Ludus (south gate)
+Agora — tezgâhlar	Agora — stalls
+Gladyatör! Hava kararıyor. Ludus'una dön, yoksa seni zincirle götürürüz.	Gladiator! It's getting dark. Return to your Ludus, or we'll drag you there in chains.
+Nöbetçiler seni zorla Ludus'a götürdü. (Güven -3)	The guards dragged you back to the Ludus. (Trust -3)

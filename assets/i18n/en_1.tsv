@@ -1,0 +1,160 @@
+Gladyatör	Gladiator
++%d TP  %s	+%d XP  %s
+Doktore seni çağırıyor! Kürsüye git.	The Doctore is calling you! Go to the platform.
+SEVİYE %d! Rütbe: %s  (+2 nitelik puanı)	LEVEL %d! Rank: %s  (+2 attribute points)
+%s arttı: %d	%s increased: %d
+YENİ YETENEK: 	NEW SKILL: 
++%d denarius	+%d denarii
+Doktore'nin güveni +%d	Doctore's trust +%d
+Doktore'nin güveni %d	Doctore's trust %d
+Şöhret +%d	Fame +%d
+Seviye %d gerekli	Level %d required
+Yeterli denarius yok	Not enough denarii
+Zaten sende var	You already have it
+%s kuşanıldı	%s equipped
+%s kullanıldı	%s used
+Antrenman Tamamlandı!	Training Complete!
+%s   ·   +%d Deneyim	%s   ·   +%d Experience
+Gece - Uyku	Night - Sleep
+Şafak	Dawn
+İçtima	Roll Call
+İdman	Training
+Öğle Yemeği	Midday Meal
+Çalışma / Serbest	Work / Free
+Akşam Yemeği	Supper
+Serbest Zaman	Free Time
+Gün %d	Day %d
+Kendini tutamadın... Herkes sana gülüyor. (Güven -5)	You couldn't hold it... Everyone is laughing at you. (Trust -5)
+Karnın guruldıyor. Yemek vaktinde mutfağa git ya da agoradan yiyecek al.	Your stomach is growling. Go to the kitchen at mealtime or buy food at the agora.
+Açlıktan dizlerin titriyor! Hemen bir şeyler ye; yoksa canın azalacak.	Your knees shake with hunger! Eat something now, or your health will drop.
+Tuvalete gitmen gerek (Ludus'ta avlunun doğusunda, ahırın yanında).	You need the latrine (east of the courtyard in the Ludus, next to the stable).
+Daha fazla tutamayacaksın! Hemen tuvalete koş!	You can't hold it much longer! Run to the latrine!
+Gözlerin kapanıyor. Yatağında dinlen ya da uyu.	Your eyes are closing. Rest or sleep in your bed.
+Oyun kaydedildi	Game saved
+Saldırı düğmesine bas ve parmağını o yana kaydır	press the attack button and slide your finger that way
+Bakışını o yana oynatıp vur	move your view that way and strike
+Nişangâhın etrafına bak: mavi yay rakibin gardı, oraya vurma. %s; altın ok açık yanı gösterince vur! Kırmızı halka yeşile dönünce kalkanı kaldır.	Watch around the crosshair: the blue arc is your opponent's guard, don't strike there. %s; strike when the gold arrow shows the open side! Raise your shield when the red ring turns green.
+Yüzüne nişan al: kafaya inen darbe daha çok yaralar, bacağa vurursan topallar. Kalkanın kalkıkken saldırırsan kalkanınla itip gardını kırarsın.	Aim at the face: blows to the head wound more, hits to the leg make them limp. Attack with your shield raised to shove and break their guard.
+El düğmesine	the hand button
+E tuşuna	E
+Halka turuncu yanarsa kalkan darbesi geliyor: savunma işe yaramaz, kaç! Canı azalmış rakip sersemleyip sendelediğinde İNFAZ ET yazar: o an %s bas, işini bitir.	If the ring glows orange, a shield bash is coming: blocking won't help, dodge! When a wounded opponent staggers, EXECUTE appears: press %s then and finish them.
+Sunucu açılamadı (port %d meşgul olabilir)	Could not start the server (port %d may be in use)
+Bağlanılamadı	Could not connect
+%s oyundan ayrıldı	%s left the game
+Bağlantı başarısız. IP adresini ve aynı Wi-Fi ağında olduğunuzu kontrol edin.	Connection failed. Check the IP address and that you are on the same Wi-Fi network.
+Ev sahibiyle bağlantı koptu	Lost connection to the host
+%s okula katıldı!	%s joined the school!
+%s yolculuk başlattı	%s started a journey
+Lanista Kallistratos	Lanista Kallistratos
+Hekim Asklepiades	Asklepiades the Physician
+Aşçı Phoebus	Phoebus the Cook
+Silahtar Gaius	Gaius the Armorer
+Nöbetçi	Guard
+Kent Nöbetçisi	City Guard
+Arena Nöbetçisi	Arena Guard
+Praeco (Sunucu)	Praeco (Herald)
+Filozof Kleon	Kleon the Philosopher
+Fırıncı Myrtale	Myrtale the Baker
+Aktar Nikandros	Nikandros the Herbalist
+Demirci Hephaistion	Hephaistion the Smith
+Şarapçı Lydia	Lydia the Wine Seller
+Efesli	Ephesian
+Acemi (Tiro)	Novice (Tiro)
+Çaylak Gladyatör	Rookie Gladiator
+Kıdemli Gladyatör	Veteran Gladiator
+Primus Palus	Primus Palus
+Birinci Palus	First Palus
+Efes Şampiyonu	Champion of Ephesus
+Trakyalı	Thracian
+Çevik ve sert. +2 Çeviklik, +1 Güç	Agile and tough. +2 Agility, +1 Strength
+Galyalı	Gaul
+İri ve dayanıklı. +2 Dayanıklılık, +1 Güç	Big and enduring. +2 Endurance, +1 Strength
+İyonyalı Yunan	Ionian Greek
+Okumuş, disiplinli. +2 Teknik, +1 Çeviklik	Educated, disciplined. +2 Technique, +1 Agility
+Nubyalı	Nubian
+Güçlü kollar. +2 Güç, +1 Dayanıklılık	Strong arms. +2 Strength, +1 Endurance
+Miletli	Milesian
+Kapadokyalı	Cappadocian
+Çıplak Yumruk	Bare Fists
+Doktore sana kılıç verene dek yumrukların var.	Until the Doctore gives you a sword, you have your fists.
+Rudis (Tahta Kılıç)	Rudis (Wooden Sword)
+Okulun talim kılıcı. Ağırdır, kesmez.	The school's training sword. Heavy, and it doesn't cut.
+Roma'nın kısa kılıcı. Hızlı ve ölümcül.	Rome's short sword. Fast and deadly.
+Sica (Trak Kılıcı)	Sica (Thracian Blade)
+Kavisli Trak bıçağı. Kalkan arkasına uzanır.	Curved Thracian blade. It reaches behind shields.
+Uzun süvari kılıcı. Menzil sağlar.	Long cavalry sword. Gives reach.
+Sparta Kopisi	Spartan Kopis
+Lakonya demircilerinden. Ağır, öne eğik ağız.	From the smiths of Laconia. Heavy, forward-curved edge.
+Altın Kabzalı Gladius	Gold-Hilted Gladius
+Şampiyonlara layık bir kılıç.	A sword worthy of champions.
+Kalkansız (Önkol Gardı)	No Shield (Forearm Guard)
+Kollarınla korunursun. Darbelerin çoğu geçer.	You guard with your arms. Most blows get through.
+Hasır Talim Kalkanı	Wicker Training Shield
+Söğüt dalından örülmüş.	Woven from willow branches.
+Parma (Yuvarlak Kalkan)	Parma (Round Shield)
+Küçük, çevik bir kalkan.	A small, nimble shield.
+Büyük kavisli lejyoner kalkanı.	Large curved legionary shield.
+Sparta Aspisi	Spartan Aspis
+Lambda işaretli tunç kaplı hoplit kalkanı.	Bronze-faced hoplite shield marked with a lambda.
+Subligaculum (Peştamal)	Subligaculum (Loincloth)
+Bir köleye yakışır.	Fit for a slave.
+Deri Kemer ve Kolluk	Leather Belt and Arm Guard
+Tunç çivili kemer, deri manica.	Bronze-studded belt, leather manica.
+Keçe Bacaklık ve Manica	Felt Greaves and Manica
+Kapitone keçe sargılar.	Quilted felt wrappings.
+Murmillo Takımı	Murmillo Kit
+Geniş kenarlı tunç miğfer, ocrea.	Broad-brimmed bronze helmet, ocrea.
+Hoplomachus Takımı	Hoplomachus Kit
+Grifon sorguçlu miğfer, uzun tolgalar.	Griffin-crested helmet, long greaves.
+Tunç Göğüslük	Bronze Cuirass
+Kas biçimli tunç zırh.	Muscle-shaped bronze armor.
+Spartalı Hoplit Zırhı	Spartan Hoplite Armor
+Kızıl pelerin, Korinth miğferi. Efsane yolu.	Red cloak, Corinthian helmet. The path of legend.
+Şampiyonun Yaldızlı Zırhı	Champion's Gilded Armor
+Efes halkının armağanı.	A gift from the people of Ephesus.
+Arpa Ekmeği	Barley Bread
+Gladyatörlere 'hordearii' denmesinin sebebi.	The reason gladiators are called 'hordearii'.
+Kuru İncir	Dried Figs
+Efes bağlarından.	From the orchards of Ephesus.
+Izgara Balık	Grilled Fish
+Kaystros deltasından taze.	Fresh from the Kaystros delta.
+Sulandırılmış Şarap	Watered Wine
+Yorgunluğu alır.	Takes away fatigue.
+Kül İçeceği	Ash Drink
+Bitki külünden gladyatör içeceği. Kemikleri güçlendirir.	Gladiator drink of plant ash. Strengthens the bones.
+Galen Merhemi	Galen's Salve
+Bergama'lı hekimlerin merhemi.	A salve from the physicians of Pergamon.
+Palus'a %d darbe vur	Strike the palus %d times
+%d idman dövüşü kazan	Win %d sparring bouts
+Dönen direkte %d saniye dayan	Last %d seconds at the spinning pole
+Değirmeni %d tur çevir	Turn the mill %d times
+Ahırdaki %d atı tımarla	Groom %d horses in the stable
+Taşı %d kez kaldır	Lift the stone %d times
+Taşra Oyunları	Provincial Games
+Efes'in küçük amfitiyatrosunda ilk kanın.	Your first blood in Ephesus's small amphitheater.
+Efes Büyük Oyunları	Great Games of Ephesus
+Asia eyaletinin valisi izliyor.	The governor of the province of Asia is watching.
+Artemis Şenlikleri	Festival of Artemis
+Tanrıça adına kutsal oyunlar.	Sacred games in the goddess's name.
+İmparatorluk Oyunları	Imperial Games
+İmparator'un elçisi Efes'te. Şampiyonluk tacı.	The Emperor's envoy is in Ephesus. The champion's crown.
+Ustaca Vuruş	Masterful Strike
+Tam zamanında kalkan kaldırınca (mükemmel savunma) anında bloklanamaz bir karşı vuruş yaparsın.	Raising your shield at the perfect moment (perfect block) lets you counter at once with an unblockable strike.
+Kombo Ustası	Combo Master
+Farklı yönlerden art arda üç isabet: kombo hasarı %40 yerine %70 artar.	Three hits in a row from different directions: combo damage rises 70% instead of 40%.
+Kemik Kıran	Bonebreaker
+Ağır saldırıların %15 daha sert vurur.	Your heavy attacks hit 15% harder.
+Geniş Savuşturma	Wide Parry
+Mükemmel savunma için zaman aralığı %50 uzar.	The perfect block window is 50% longer.
+Çevik Adım	Nimble Step
+Kaçınmalar %35 daha az stamina harcar ve biraz daha uzun korur.	Dodges cost 35% less stamina and protect a little longer.
+Demir Ciğer	Iron Lungs
+Stamina %25 daha hızlı yenilenir.	Stamina regenerates 25% faster.
+Taş Gövde	Stone Body
+Aldığın tüm hasar %10 azalır.	All damage you take is reduced by 10%.
+Rakibi Oku	Read the Opponent
+Rakibin açık bölgesine vuruşların %12 yerine %25 daha sert.	Your hits to the opponent's open side are 25% harder instead of 12%.
+Güç	Strength
+Çeviklik	Agility
+Dayanıklılık	Endurance
+Teknik	Technique
