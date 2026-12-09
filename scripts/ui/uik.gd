@@ -224,17 +224,17 @@ static func scroll(min_h: float = 300) -> ScrollContainer:
 static func item_stats_text(it: Dictionary) -> String:
 	var parts: Array = []
 	if it.has("dmg"):
-		parts.append("Hasar %d" % int(it["dmg"]))
-		parts.append("Hız %.2f" % float(it["speed"]))
-		parts.append("Menzil %.1f" % float(it["reach"]))
+		parts.append(I18n.t("Hasar %d") % int(it["dmg"]))
+		parts.append(I18n.t("Hız %.2f") % float(it["speed"]))
+		parts.append(I18n.t("Menzil %.1f") % float(it["reach"]))
 	if it.has("block"):
-		parts.append("Savunma %%%d" % int(float(it["block"]) * 100))
+		parts.append(I18n.t("Savunma %%%d") % int(float(it["block"]) * 100))
 	if it.has("armor"):
-		parts.append("Zırh %d" % int(it["armor"]))
+		parts.append(I18n.t("Zırh %d") % int(it["armor"]))
 	if it.has("hunger"):
-		parts.append("Tokluk +%d" % int(it["hunger"]))
+		parts.append(I18n.t("Tokluk +%d") % int(it["hunger"]))
 	if it.has("energy"):
-		parts.append("Enerji +%d" % int(it["energy"]))
+		parts.append(I18n.t("Enerji +%d") % int(it["energy"]))
 	if it.has("heal"):
-		parts.append("Can +%d" % int(it["heal"]))
+		parts.append(I18n.t("Can +%d") % int(it["heal"]))
 	return "  ·  ".join(parts)

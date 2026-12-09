@@ -1,4 +1,6 @@
-# Ludus Ephesius: Efes Gladyatörleri
+# Losso-i Ludus
+
+*(eski adı: Ludus Ephesius — Efes Gladyatörleri)*
 
 **Efes, MS 155 — Roma'nın Asia eyaleti.** Zincirlerle getirildiğin Kallistratos'un gladyatör okulunda
 (ludus) bir hiçsin: elinde kılıç bile yok, üstünde peştamal. Doktore (baş eğitmen) seni her sabah
@@ -6,8 +8,16 @@ içtimada sayacak, palusa vurduracak, dönen direğin üstünden atlatacak. Yeme
 alacak, arkadaşlarınla idman dövüşü yapacak ve seviye seviye yükseleceksin. Ta ki Efes arenasında
 on binlerce kişi adını haykırana dek.
 
-Godot Engine 4 (GL Compatibility) ile yapılmış, **telefonda oynanmak üzere tasarlanmış** birinci
-şahıs (FPP) gladyatör eğitim ve arena oyunu. Aynı Wi-Fi ağında **4 kişiye kadar co-op** oynanır.
+Godot Engine 4 (GL Compatibility) ile yapılmış, **telefonda oynanmak üzere tasarlanmış** gladyatör
+eğitim ve arena oyunu; birinci şahıs ya da omuz üstü üçüncü şahıs kamera (Ayarlar → Kamera).
+Aynı Wi-Fi ağında **4 kişiye kadar co-op**, **oda koduyla** katılım.
+
+Ana menü canlı bir 3B arena lobisidir (tribünde gladyatörün, kumda idman dövüşü, seyirci, sancaklar,
+mangallar). Menüden: Hızlı Oyun, Çok Oyunculu, Gladyatörler (sınıf seçimi, 3B önizleme), Ekipman
+(geliştirme, kozmetik boyalar), Mağaza (denarius ile eşya; VIP Google Play üzerinden), Ödüller
+(günlük seri ödülü, ödüllü reklam), Ayarlar.
+
+Geliştirici belgeleri: `PROJECT_CONTEXT.md`, `SYSTEMS_MAP.md`, `CHANGELOG.md`, `NEXT_TASK.md`.
 
 ---
 
@@ -86,7 +96,7 @@ kenara yapışır ve yönünü okla gösterir. Ayarlardan kapatılabilir.
 | Koş | » (aç/kapa) | Shift |
 | Etkileşim | Etkileşim düğmesi (yakında bir şey varken belirir) | E / F |
 | Karakter / görevler | Miğfer düğmesi | C / Tab |
-| Menü | ☰ | Esc |
+| Menü | Duraklat (❚❚) | Esc |
 
 Ayarlar: hassasiyet, Y ekseni ters, müzik/efekt/konuşma sesi, grafik kalitesi (düşük/orta/yüksek),
 dokunmatik kontrolleri zorla aç/kapa, hedef işaretleri aç/kapa.
@@ -98,9 +108,10 @@ güvenli alanın içinde durur.
 
 ## Co-op (en fazla 4 kişi)
 1. Herkes **aynı Wi-Fi ağına** bağlanır.
-2. Bir kişi **Co-op → Oda Kur (Ev Sahibi)** der.
-3. Diğerleri **Co-op** ekranında listede çıkan odaya dokunur (ya da ev sahibinin ekranında
-   yazan IP'yi elle girer).
+2. Bir kişi **Çok Oyunculu → Oda Kur (Ev Sahibi)** der; ekranında **oda kodu** çıkar (ör. `94P-3ME`).
+3. Diğerleri **Çok Oyunculu → Koda katıl** alanına bu kodu yazar (ya da "Yakındaki odalar"
+   listesinden seçer). Kod, ev sahibinin yerel ağ adresini kısa ve sağlamalı biçimde taşır;
+   sunucu gerekmez, yazım hatalarının çoğu yakalanır.
 4. Ev sahibi **LUDUS'A GİR (Herkes)** der; herkes kendi karakteriyle ludusa girer.
 
 Dünya (NPC'ler, saat, arena) ev sahibinde çalışır, diğerlerine eşitlenir. Her oyuncunun

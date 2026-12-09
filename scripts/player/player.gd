@@ -65,6 +65,10 @@ var _finishing := false
 ## Gölge bedeni: görünmez, yalnız gölge düşüren beden (yere kendi gölgeni görürsün).
 var _shadow: Humanoid
 var _shadow_key := ""
+## Üçüncü şahıs kamera (Ayarlar > Kamera): omuz üstü, duvara girmez; nişan yine gözden alınır.
+var _tp := false
+var _tp_k := 1.0
+const TP_OFFSET := Vector3(0.5, 0.24, 2.35)
 var _shadow_anim := ""
 var _bash_cd := 0.0
 const BASE_FOV := 75.0
@@ -129,6 +133,7 @@ func _ready() -> void:
 	floor_snap_length = 0.3
 	recapture_mouse()
 	_build_shadow_body()
+	_apply_view_mode()
 
 func recapture_mouse() -> void:
 	if not Game.is_mobile() and not (hud and hud.is_ui_open()):
@@ -137,10 +142,38 @@ func recapture_mouse() -> void:
 func refresh_gear() -> void:
 	vm.refresh_gear()
 	_build_shadow_body()
+	_apply_view_mode()
+
+## Birinci/üçüncü şahıs: elde tutulan görünüm modeli ya da görünen tam gövde.
+func _apply_view_mode() -> void:
+	_tp = String(Game.settings.get("camera", "fp")) == "tp"
+	vm.visible = not _tp
+	if _tp and (_shadow == null or not is_instance_valid(_shadow)):
+		_build_shadow_body()
+	if _shadow and is_instance_valid(_shadow):
+		for g in _shadow.find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _tp else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+## Nişan ve vuruş hesapları için bakış dönüşümü (üçüncü şahısta kamera omuz arkasında olduğundan göz).
+func view_xf() -> Transform3D:
+	return head.global_transform if _tp else cam.global_transform
+
+## Omuz kamerası: arkada engel varsa yaklaşır (ani daralır, yavaş açılır).
+func _tp_cam_offset(delta: float) -> Vector3:
+	var eye := head.global_position
+	var want := head.global_transform * TP_OFFSET
+	var q := PhysicsRayQueryParameters3D.create(eye, want, 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var k := 1.0
+	if not hit.is_empty():
+		k = clampf((eye.distance_to(hit["position"]) - 0.3) / TP_OFFSET.length(), 0.12, 1.0)
+	_tp_k = k if k < _tp_k else lerpf(_tp_k, k, minf(1.0, delta * 3.0))
+	return TP_OFFSET * _tp_k
 
 ## Zırha göre model; silah ve kalkanla birlikte yalnız gölge düşürür (gölgeler kapalıysa kurulmaz).
 func _build_shadow_body() -> void:
-	if Game.quality() < 1:
+	if Game.quality() < 1 and String(Game.settings.get("camera", "fp")) != "tp":
 		return
 	var armor := String(Game.p.get("armor", "rags"))
 	var key := "%s|%s|%s|%s" % [armor, Game.eq_weapon(), Game.eq_shield(), Game.look_key()]
@@ -158,7 +191,7 @@ func _build_shadow_body() -> void:
 	_shadow.hold_weapon(Game.weapon_visual())
 	_shadow.hold_shield(Game.shield_visual())
 	for g in _shadow.find_children("*", "GeometryInstance3D", true, false):
-		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _tp else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_shadow_anim = ""
 	_shadow.play("combat_idle")
 
@@ -404,6 +437,11 @@ func _process(delta: float) -> void:
 		deg_to_rad(_kick.y) + deg_to_rad(2.8) * sh * n_y,
 		_tilt + deg_to_rad(_kick.z) + deg_to_rad(4.5) * sh * n_r + bob_roll)
 	cam.position = Vector3(bob_x + 0.045 * sh * n_y, bob_y + _land_y + 0.03 * sh * n_p, 0.0)
+	if _tp:
+		# omuz üstü; merkez ışını gözden çıkan nişan ışınıyla ~3 m ileride kesişsin
+		cam.position += _tp_cam_offset(rd)
+		cam.rotation.y += atan2(TP_OFFSET.x * _tp_k, TP_OFFSET.z * _tp_k + 3.0)
+		cam.rotation.x -= atan2(TP_OFFSET.y * _tp_k, TP_OFFSET.z * _tp_k + 3.0)
 	cam.fov = clampf(BASE_FOV + _fov_kick, 55.0, 95.0)
 	# düşük can: kalp atışı ve boğuk dünya
 	var hpf := float(Game.p.get("hp", 100.0)) / maxf(1.0, Game.max_hp())
@@ -621,7 +659,7 @@ func _start_attack(heavy: bool, spd: float) -> void:
 func _do_hit(heavy: bool) -> void:
 	var w := Game.weapon()
 	var reach: float = float(w.get("reach", 2.1))
-	var fwd := -cam.global_basis.z
+	var fwd := -view_xf().basis.z
 	var fwd_flat := Vector3(fwd.x, 0, fwd.z).normalized()
 	var origin := global_position + Vector3(0, 1.2, 0)
 	var targets: Array = []
@@ -751,8 +789,9 @@ func _shield_bash() -> void:
 ## kafa / gövde / bacak kemiklerine göre bölge seçer. Dönüş: zone, pos (yüzey noktası),
 ## normal (hedeften bana doğru), helmet.
 func _aim_zone(t: Node3D) -> Dictionary:
-	var o := cam.global_position
-	var f := -cam.global_basis.z
+	var vx := view_xf()
+	var o := vx.origin
+	var f := -vx.basis.z
 	var base := t.global_position
 	var to := base - o
 	to.y = 0.0
@@ -799,11 +838,11 @@ func _aim_zone(t: Node3D) -> Dictionary:
 	return {"zone": zone, "pos": core + nrm * rad, "normal": nrm, "helmet": zone == "head" and model in HELMETED}
 
 func fwd_dir() -> Vector3:
-	return -cam.global_basis.z
+	return -view_xf().basis.z
 
 ## Savuruşun dünya uzayındaki gidiş yönü (kan bu yöne sıçrar, kamera bu yöne kayar).
 func _swing_vec() -> Vector3:
-	var b := cam.global_basis
+	var b := view_xf().basis
 	match last_attack_dir:
 		"left":
 			return b.x
@@ -1016,7 +1055,7 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 ## Kendi kalkanımın dünyadaki yeri (kalkana gelen darbenin kıvılcımı/kıymığı burada çıkar).
 func _my_shield_point() -> Vector3:
 	# kalkanın üst kenarı: efekt kalkanın arkasında kalmasın, kenarından taşsın
-	return cam.global_transform * Vector3(0.05, 0.1, -0.7)
+	return view_xf() * Vector3(0.05, 0.1, -0.7)
 
 ## Dünyaya (arena: kalabalık tepkisi) oyuncunun aldığı darbeyi bildir.
 func _hit_event(res: String, heavy: bool) -> void:

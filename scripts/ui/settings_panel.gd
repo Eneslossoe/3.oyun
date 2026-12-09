@@ -2,11 +2,18 @@ class_name SettingsPanel
 ## Ayarlar penceresi (ana menü ve duraklatma menüsünde ortak).
 
 static func open(parent: Node, on_close: Callable = Callable()) -> Control:
-	var m := UIK.modal(parent, "AYARLAR", 680, 560)
+	var m := UIK.modal(parent, "AYARLAR", 700, 0)
 	var root: Control = m["root"]
 	root.process_mode = Node.PROCESS_MODE_ALWAYS
 	var box: VBoxContainer = m["box"]
 	var s: Dictionary = Game.settings
+	# içerik kaydırılabilir; alttaki düğmeler hep görünür
+	var sc := UIK.scroll(430)
+	sc.custom_minimum_size.x = 640
+	box.add_child(sc)
+	var inner := UIK.vbox(10)
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(inner)
 
 	# dil: Türkçe / English (seslendirme Türkçe kalır, yazılar çevrilir)
 	var lr := UIK.hbox(10)
@@ -31,16 +38,16 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 			I18n.set_lang(code)
 			for j in lbtns.size():
 				lbtns[j].button_pressed = j == i)
-	box.add_child(lr)
+	inner.add_child(lr)
 
-	box.add_child(_slider_row("Bakış hassasiyeti", 0.3, 2.5, float(s["sens"]), func(v): s["sens"] = v))
-	box.add_child(_slider_row("Müzik", 0.0, 1.0, float(s["music"]), func(v):
+	inner.add_child(_slider_row("Bakış hassasiyeti", 0.3, 2.5, float(s["sens"]), func(v): s["sens"] = v))
+	inner.add_child(_slider_row("Müzik", 0.0, 1.0, float(s["music"]), func(v):
 		s["music"] = v
 		Game.apply_settings()))
-	box.add_child(_slider_row("Efektler", 0.0, 1.0, float(s["sfx"]), func(v):
+	inner.add_child(_slider_row("Efektler", 0.0, 1.0, float(s["sfx"]), func(v):
 		s["sfx"] = v
 		Game.apply_settings()))
-	box.add_child(_slider_row("Konuşmalar", 0.0, 1.0, float(s.get("voice", 1.0)), func(v):
+	inner.add_child(_slider_row("Konuşmalar", 0.0, 1.0, float(s.get("voice", 1.0)), func(v):
 		s["voice"] = v
 		Game.apply_settings()))
 	if not Voice.tts_voices.is_empty():
@@ -50,7 +57,7 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 		tts.button_pressed = bool(s.get("phone_tts", false))
 		tts.add_theme_font_size_override("font_size", 22)
 		tts.toggled.connect(func(v): s["phone_tts"] = v)
-		box.add_child(tts)
+		inner.add_child(tts)
 		for pair in [["Erkek sesi", "tts_male", "Doktore", "Kılıcını kaldır, tiro! Gardını unutma."],
 				["Kadın sesi", "tts_female", "Fırıncı Myrtale", "Taze ekmek, sıcak puls! Buyur, gladyatör."]]:
 			var row := UIK.hbox(10)
@@ -73,7 +80,7 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 				s[key] = i
 				Voice.speak(Voice.voice_for_name(who), line))
 			row.add_child(ob)
-			box.add_child(row)
+			inner.add_child(row)
 
 	var q := UIK.hbox(10)
 	q.add_child(UIK.label("Grafik", 22, UIK.C_TEXT))
@@ -94,48 +101,85 @@ static func open(parent: Node, on_close: Callable = Callable()) -> Control:
 			s["quality"] = idx
 			for j in 3:
 				btns[j].button_pressed = j == idx)
-	box.add_child(q)
+	inner.add_child(q)
 
 	var inv := CheckBox.new()
 	inv.text = "Dikey bakışı ters çevir"
 	inv.button_pressed = bool(s["invert_y"])
 	inv.add_theme_font_size_override("font_size", 22)
 	inv.toggled.connect(func(v): s["invert_y"] = v)
-	box.add_child(inv)
+	inner.add_child(inv)
 
 	var tc := CheckBox.new()
 	tc.text = "Dokunmatik kontrolleri göster"
 	tc.button_pressed = bool(s.get("touch", Game.is_mobile()))
 	tc.add_theme_font_size_override("font_size", 22)
 	tc.toggled.connect(func(v): s["touch"] = v)
-	box.add_child(tc)
+	inner.add_child(tc)
 
 	var wc := CheckBox.new()
 	wc.text = "Görev yerlerini işaretle (hedef simgeleri)"
 	wc.button_pressed = bool(s.get("waypoints", true))
 	wc.add_theme_font_size_override("font_size", 22)
 	wc.toggled.connect(func(v): s["waypoints"] = v)
-	box.add_child(wc)
+	inner.add_child(wc)
 
 	var vb := CheckBox.new()
 	vb.text = "Titreşim (darbe hissi)"
 	vb.button_pressed = bool(s.get("vibrate", true))
 	vb.add_theme_font_size_override("font_size", 22)
 	vb.toggled.connect(func(v): s["vibrate"] = v)
-	box.add_child(vb)
+	inner.add_child(vb)
 
 	var bl := CheckBox.new()
 	bl.text = "Kan efektleri"
 	bl.button_pressed = bool(s.get("gore", true))
 	bl.add_theme_font_size_override("font_size", 22)
 	bl.toggled.connect(func(v): s["gore"] = v)
-	box.add_child(bl)
+	inner.add_child(bl)
+
+	# kamera: birinci şahıs / omuz üstü üçüncü şahıs
+	var cr := UIK.hbox(10)
+	cr.add_child(UIK.label("Kamera", 22, UIK.C_TEXT))
+	var csp := Control.new()
+	csp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cr.add_child(csp)
+	var cbtns: Array[Button] = []
+	var cmodes := ["fp", "tp"]
+	var cnames := ["Birinci Şahıs", "Üçüncü Şahıs"]
+	for i in 2:
+		var cb := UIK.button(cnames[i], Callable(), 0, 46, 16)
+		cb.toggle_mode = true
+		cb.button_pressed = String(s.get("camera", "fp")) == cmodes[i]
+		cbtns.append(cb)
+		cr.add_child(cb)
+	for i in 2:
+		var ci := i
+		cbtns[i].pressed.connect(func():
+			s["camera"] = cmodes[ci]
+			for j in 2:
+				cbtns[j].button_pressed = j == ci
+			root.get_tree().call_group("local_player", "_apply_view_mode"))
+	inner.add_child(cr)
+
+	# gizlilik: politika bağlantısı ve reklam izni (UMP) seçenekleri
+	var url := Services.privacy_url()
+	if url != "" or Services.privacy_options_required():
+		inner.add_child(UIK.label("Gizlilik", 22, UIK.C_GOLD))
+		var pr := UIK.hbox(10)
+		if url != "":
+			var pb := UIK.button("Gizlilik Politikası", func(): OS.shell_open(url), 0, 48, 18)
+			pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pr.add_child(pb)
+		if Services.privacy_options_required():
+			var ob := UIK.button("Reklam Gizlilik Seçenekleri", func(): Services.show_privacy_options(), 0, 48, 18)
+			ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pr.add_child(ob)
+		inner.add_child(pr)
 
 	var note := UIK.label("Grafik ayarı bir sonraki sahnede uygulanır.", 16, UIK.C_DIM)
-	box.add_child(note)
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(fill)
+	inner.add_child(note)
+
 	var row := UIK.hbox(10)
 	var edit := UIK.button("Düğmeleri düzenle", func(): TouchLayoutEditor.open(root.get_tree()), 0, 56, 20)
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL

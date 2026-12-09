@@ -18,6 +18,8 @@ func _initialize() -> void:
 	game.p["weapon"] = "rudis"
 	game.p["shield"] = "wicker"
 	game.settings["touch"] = a.size() > 1 and a[1] == "touch"
+	if OS.get_environment("LUDUS_CAMERA") != "":
+		game.settings["camera"] = OS.get_environment("LUDUS_CAMERA")
 	game.spawn_tag = "exhibition:"
 	change_scene_to_file("res://scenes/arena.tscn")
 

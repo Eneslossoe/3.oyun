@@ -109,42 +109,19 @@ func _build_scene() -> void:
 	add_child(arena)
 	_grade(arena.get("env"))
 	# tribün önü: kahramanın yanında sıra, kalkan, kılıç, amfora ve mangal
-	var wood := B.mat("wood", 0.5)
-	# ahşap sıra: uzun kenarı sağa doğru; üstünde kılıç, önüne yaslı kalkan
-	var bench_p := hp + right * 2.3 - out * 0.7
-	var bench_r := atan2(-right.z, right.x)
-	B.box(arena, Vector3(1.6, 0.46, 0.5), bench_p + Vector3(0, 0.23, 0), wood, false, bench_r)
-	var sc := B.prop(arena, "scutum", bench_p + out * 0.36 + right * 0.25, atan2(out.x, out.z), 0.62, "none")
-	sc.rotation.x = deg_to_rad(-16)
-	var gl := B.prop(arena, "gladius", bench_p + Vector3(0, 0.48, 0) - right * 0.35, 0.0, 0.85, "none")
-	gl.rotation = Vector3(0, bench_r + 0.25, deg_to_rad(90))
+	# kahramanın sağında: korkuluğa yaslı kalkan ve kılıç, amfora ve mangallar
+	var sc_p := hp + right * 1.7 - out * 0.55
+	var sc := B.prop(arena, "scutum", sc_p, atan2(out.x, out.z), 0.6, "none")
+	sc.rotation.x = deg_to_rad(-12)
+	var gl := B.prop(arena, "gladius", sc_p + right * 0.55 + Vector3(0, 0.02, 0), atan2(out.x, out.z), 0.85, "none")
+	gl.rotation.x = deg_to_rad(-18)
 	B.prop(arena, "amphorae", hp - right * 2.2 + out * 0.9, 0.6, 0.9, "none")
-	var br_p := hp + right * 3.6 - out * 0.9
+	var br_p := hp + right * 3.4 - out * 0.7
 	B.prop(arena, "brazier", br_p, 0.0, 0.9, "none")
 	B.fire(arena, br_p + Vector3(0, 0.78, 0), 0.9)
 	var br2 := hp - right * 4.5 - out * 0.2
 	B.prop(arena, "brazier", br2, 0.0, 0.9, "none")
 	B.fire(arena, br2 + Vector3(0, 0.78, 0), 0.9)
-	# mızrak (sırığa yaslı)
-	var spear := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.018
-	cm.bottom_radius = 0.022
-	cm.height = 2.4
-	spear.mesh = cm
-	spear.material_override = wood
-	arena.add_child(spear)
-	spear.position = hp + right * 2.75 - out * 0.35 + Vector3(0, 1.15, 0)
-	spear.rotation = Vector3(0, atan2(right.x, right.z), deg_to_rad(-9))
-	var tip := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.0
-	tm.bottom_radius = 0.045
-	tm.height = 0.28
-	tip.mesh = tm
-	tip.material_override = B.mat("marble", 0.5, Color(0.6, 0.6, 0.62))
-	tip.position = Vector3(0, 1.32, 0)
-	spear.add_child(tip)
 	# gladyatör seçim sahnesi (kumda): silah rafı, zırh askısı, sandıklar, talim direği
 	var sh := STAGE_HERO
 	var to_cam := (STAGE_CAM - sh)
@@ -720,7 +697,7 @@ func _show_lobby() -> void:
 		tr.add_child(LUX.icon_button("ico_power", _ask_quit, 58))
 	_refresh_wallet()
 	if Game.has_save():
-		var who := UIK.label("%s · %s %d · %s" % [Game.p["name"], I18n.t("Sv."), int(Game.p["level"]), Game.rank_name()], 18, LUX.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		var who := UIK.label("%s · %s %d · %s" % [Game.p["name"], I18n.t("Sv."), int(Game.p["level"]), I18n.t(Game.rank_name())], 18, LUX.TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 		who.add_theme_constant_override("outline_size", 6)
 		who.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		root_ui.add_child(who)
@@ -1768,7 +1745,7 @@ func _show_coop() -> void:
 	var v := _clear()
 	panel.custom_minimum_size = Vector2(620, 0)
 	_panel_title(v, "ÇOK OYUNCULU")
-	v.add_child(UIK.label("Karakterin: %s · Sv.%d %s" % [Game.p["name"], int(Game.p["level"]), Game.rank_name()], 19, UIK.C_TEXT))
+	v.add_child(UIK.label("Karakterin: %s · Sv.%d %s" % [Game.p["name"], int(Game.p["level"]), I18n.t(Game.rank_name())], 19, UIK.C_TEXT))
 	var info := UIK.label("Herkes aynı Wi-Fi ağında olmalı. Ev sahibinin dünyası (gün, saat) kullanılır; herkes kendi karakteriyle oynar.", 16, UIK.C_DIM)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(info)

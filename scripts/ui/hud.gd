@@ -16,6 +16,8 @@ var _time_lbl: Label
 var _phase_lbl: Label
 var _money_lbl: Label
 var _obj_lbl: Label
+var _obj_box: PanelContainer
+var _portrait: TextureRect
 var _toasts: VBoxContainer
 var _sub: RichTextLabel
 var _sub_t := 0.0
@@ -205,76 +207,170 @@ func blood_splash(strength: float = 0.6) -> void:
 	_blood.modulate.a = clampf(maxf(_blood.modulate.a, 0.35 + strength * 0.6), 0.0, 0.95)
 
 func _build_status(root: Control) -> void:
-	var p := UIK.panel(10, Color(0.05, 0.04, 0.03, 0.55))
-	p.position = Vector2(14, 12)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(p)
+	var h := UIK.hbox(10)
+	h.position = Vector2(14, 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(h)
+	# yuvarlak tunç çerçevede gladyatör portresi
+	var ring := Panel.new()
+	ring.custom_minimum_size = Vector2(86, 86)
+	ring.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var rs := StyleBoxFlat.new()
+	rs.bg_color = Color(0.62, 0.46, 0.24)
+	rs.set_corner_radius_all(43)
+	rs.shadow_color = Color(0, 0, 0, 0.45)
+	rs.shadow_size = 6
+	ring.add_theme_stylebox_override("panel", rs)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ring)
+	var mask := Panel.new()
+	var ms := StyleBoxFlat.new()
+	ms.bg_color = Color(0.1, 0.06, 0.05)
+	ms.set_corner_radius_all(40)
+	mask.add_theme_stylebox_override("panel", ms)
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mask.offset_left = 3
+	mask.offset_top = 3
+	mask.offset_right = -3
+	mask.offset_bottom = -3
+	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.add_child(mask)
+	_portrait = TextureRect.new()
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mask.add_child(_portrait)
 	var v := UIK.vbox(4)
-	p.add_child(v)
-	_name_lbl = UIK.label("", 18, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	_name_lbl = UIK.label("", 17, UIK.C_GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	_outline(_name_lbl, 4)
 	v.add_child(_name_lbl)
-	var r1 := UIK.hbox(6)
-	r1.add_child(UIK.icon_rect("heart", 22, Color(0.95, 0.3, 0.25)))
-	_hp = UIK.bar(Color(0.72, 0.1, 0.06), 18, 230)
-	r1.add_child(_hp)
-	_hp_txt = UIK.label("", 15, UIK.C_TEXT)
-	r1.add_child(_hp_txt)
-	v.add_child(r1)
-	var r2 := UIK.hbox(6)
-	r2.add_child(UIK.icon_rect("stamina", 22, Color(1, 0.85, 0.3)))
-	_st = UIK.bar(Color(0.85, 0.7, 0.18), 12, 230)
-	r2.add_child(_st)
-	v.add_child(r2)
-	var r3 := UIK.hbox(6)
-	r3.add_child(UIK.icon_rect("star", 18, UIK.C_GOLD))
-	_xp = UIK.bar(Color(0.95, 0.75, 0.3), 6, 230)
-	r3.add_child(_xp)
-	v.add_child(r3)
+	_hp = _vital_bar(Color(0.74, 0.08, 0.05), Color(0.98, 0.35, 0.22), 22, 260)
+	_hp_txt = UIK.label("", 14, Color(1, 0.95, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+	_outline(_hp_txt, 4)
+	_hp_txt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hp_txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hp.add_child(_hp_txt)
+	v.add_child(_hp)
+	_st = _vital_bar(Color(0.86, 0.66, 0.16), Color(1, 0.88, 0.45), 12, 220)
+	v.add_child(_st)
+	_xp = _vital_bar(Color(0.55, 0.42, 0.75), Color(0.75, 0.62, 0.95), 5, 220)
+	v.add_child(_xp)
 	var needs := UIK.hbox(10)
+	needs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for n in [["hunger", Color(0.9, 0.62, 0.3)], ["energy", Color(0.55, 0.7, 1.0)], ["bladder", Color(0.5, 0.85, 0.95)]]:
 		var hb := UIK.hbox(3)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(UIK.icon_rect(n[0], 18, n[1]))
-		var b := UIK.bar(n[1].darkened(0.25), 8, 60)
+		var b := _vital_bar(n[1].darkened(0.3), n[1], 7, 56)
 		hb.add_child(b)
 		_need_bars[n[0]] = b
 		needs.add_child(hb)
 	v.add_child(needs)
 	_players_lbl = UIK.label("", 15, Color(0.7, 0.9, 1.0))
+	_outline(_players_lbl, 4)
 	v.add_child(_players_lbl)
 
+## Koyu çerçeveli, üstü parlak çizgili yaşam/dayanıklılık çubuğu.
+func _vital_bar(fill: Color, hi: Color, h: float, w: float) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(w, h)
+	b.max_value = 100
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.05, 0.03, 0.02, 0.78)
+	bg.border_color = Color(0.5, 0.37, 0.2, 0.95)
+	bg.set_border_width_all(1 if h < 10 else 2)
+	bg.set_corner_radius_all(3)
+	bg.shadow_color = Color(0, 0, 0, 0.35)
+	bg.shadow_size = 3
+	b.add_theme_stylebox_override("background", bg)
+	var fs := StyleBoxFlat.new()
+	fs.bg_color = fill
+	fs.border_color = hi
+	fs.border_width_top = 2 if h >= 10 else 1
+	fs.set_corner_radius_all(2)
+	fs.set_expand_margin_all(-1.0 if h < 10 else -2.0)
+	b.add_theme_stylebox_override("fill", fs)
+	return b
+
 func _build_clock(root: Control) -> void:
-	var box := UIK.vbox(2)
+	var box := UIK.vbox(6)
 	box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	box.position = Vector2(-330, 12)
+	box.position = Vector2(-330, 10)
 	box.custom_minimum_size.x = 316
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(box)
 	var top := UIK.hbox(8)
 	top.alignment = BoxContainer.ALIGNMENT_END
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_money_lbl = UIK.label("", 20, UIK.C_GOLD)
-	top.add_child(UIK.icon_rect("coin", 22, UIK.C_GOLD))
+	_outline(_money_lbl, 4)
+	var ci := UIK.icon_rect("coin", 22, UIK.C_GOLD)
+	ci.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(ci)
 	top.add_child(_money_lbl)
-	var b1 := _icon_button("helmet", open_character)
-	var b2 := _icon_button("menu", open_pause)
-	top.add_child(b1)
-	top.add_child(b2)
+	top.add_child(LUX.icon_button("ico_glad", open_character, 54))
+	top.add_child(LUX.icon_button("ico_pause", open_pause, 54))
 	box.add_child(top)
+	# saat plakası
+	var tp := PanelContainer.new()
+	var ts := StyleBoxFlat.new()
+	ts.bg_color = Color(0.05, 0.035, 0.03, 0.62)
+	ts.border_color = Color(0.5, 0.37, 0.2, 0.7)
+	ts.border_width_bottom = 2
+	ts.set_corner_radius_all(4)
+	ts.set_content_margin_all(6)
+	ts.content_margin_left = 12
+	ts.content_margin_right = 12
+	tp.add_theme_stylebox_override("panel", ts)
+	tp.size_flags_horizontal = Control.SIZE_SHRINK_END
+	tp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tv := UIK.vbox(0)
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tp.add_child(tv)
 	_time_lbl = UIK.label("", 24, UIK.C_TEXT, HORIZONTAL_ALIGNMENT_RIGHT, true)
-	box.add_child(_time_lbl)
-	_phase_lbl = UIK.label("", 17, UIK.C_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-	box.add_child(_phase_lbl)
-	_obj_lbl = UIK.label("", 16, Color(1, 0.9, 0.6), HORIZONTAL_ALIGNMENT_RIGHT)
+	tv.add_child(_time_lbl)
+	_phase_lbl = UIK.label("", 15, UIK.C_DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	tv.add_child(_phase_lbl)
+	box.add_child(tp)
+	# görev kutusu: "Görev: ◇ ..."
+	_obj_box = PanelContainer.new()
+	var os_ := StyleBoxFlat.new()
+	os_.bg_color = Color(0.06, 0.04, 0.03, 0.72)
+	os_.border_color = Color(0.58, 0.43, 0.24, 0.9)
+	os_.set_border_width_all(1)
+	os_.border_width_left = 3
+	os_.set_corner_radius_all(4)
+	os_.set_content_margin_all(10)
+	_obj_box.add_theme_stylebox_override("panel", os_)
+	_obj_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_box.visible = false
+	var ov := UIK.vbox(4)
+	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_obj_box.add_child(ov)
+	var oh := UIK.hbox(8)
+	oh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	oh.add_child(UIK.label("Görev:", 16, UIK.C_GOLD))
+	var di := UIK.icon_rect("ico_diamond", 16, Color(0.95, 0.72, 0.35))
+	di.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	oh.add_child(di)
+	ov.add_child(oh)
+	_obj_lbl = UIK.label("", 16, Color(1, 0.94, 0.82))
 	_obj_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_obj_lbl.custom_minimum_size.x = 316
-	box.add_child(_obj_lbl)
-	# açık gökyüzünde de okunsun
-	_outline(_time_lbl, 5)
-	_outline(_phase_lbl, 4)
-	_outline(_obj_lbl, 4)
+	_obj_lbl.custom_minimum_size.x = 292
+	ov.add_child(_obj_lbl)
 	# yan hedefler (arena): yıldız yanınca tamam
 	_goals = UIK.vbox(2)
 	_goals.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_goals)
+	ov.add_child(_goals)
+	box.add_child(_obj_box)
+	_outline(_time_lbl, 5)
+	_outline(_phase_lbl, 4)
 
 func _outline(l: Label, w: int) -> void:
 	l.add_theme_constant_override("outline_size", w)
@@ -446,7 +542,9 @@ func refresh() -> void:
 	_st.max_value = Game.max_stamina()
 	_xp.max_value = DB.xp_needed(int(p["level"]))
 	_xp.value = float(p["xp"])
-	_money_lbl.text = str(int(p["denarii"]))
+	_money_lbl.text = LUX.fmt_money(int(p["denarii"]))
+	var pk := String(Game.body_model()[0])
+	_portrait.texture = UIK.portrait("hoplo" if pk == "hoplo" else ("murmillo" if pk == "murmillo" else "tiro"))
 	(_need_bars["hunger"] as ProgressBar).value = p["hunger"]
 	(_need_bars["energy"] as ProgressBar).value = p["energy"]
 	(_need_bars["bladder"] as ProgressBar).value = p["bladder"]
@@ -605,13 +703,13 @@ func set_goals(goals: Array) -> void:
 	for g in goals:
 		var done := bool(g.get("done", false))
 		var hb := UIK.hbox(6)
-		hb.alignment = BoxContainer.ALIGNMENT_END
 		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var l := UIK.label(str(g.get("text", "")), 15, UIK.C_GREEN if done else UIK.C_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		hb.add_child(UIK.icon_rect("star", 16, UIK.C_GOLD if done else Color(0.5, 0.45, 0.4, 0.8)))
+		var l := UIK.label(str(g.get("text", "")), 15, UIK.C_GREEN if done else UIK.C_TEXT)
 		_outline(l, 4)
 		hb.add_child(l)
-		hb.add_child(UIK.icon_rect("star", 16, UIK.C_GOLD if done else Color(0.5, 0.45, 0.4, 0.8)))
 		_goals.add_child(hb)
+	_obj_box.visible = _obj_lbl.text != "" or not goals.is_empty()
 
 ## Vuruş sonucu yazısı (KOMBO!, MÜKEMMEL SAVUNMA!...)
 func combat_text(text: String, c: Color = Color(1, 0.9, 0.6), t: float = 1.0) -> void:
@@ -653,6 +751,7 @@ func damage_flash(strength: float = 0.35) -> void:
 
 func set_objective(text: String) -> void:
 	_obj_lbl.text = text
+	_obj_box.visible = text != "" or _goals.get_child_count() > 0
 
 ## Görev yeri işaretleri (ilki ana hedef). Boş dizi hepsini kaldırır.
 func set_waypoints(marks: Array) -> void:

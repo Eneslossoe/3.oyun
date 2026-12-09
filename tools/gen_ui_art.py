@@ -14,7 +14,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import ImageFont, Image, ImageDraw, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 UI = os.path.join(ROOT, "assets", "ui")
@@ -303,13 +303,30 @@ def ico_train():
     return im
 
 
+def ico_pause():
+    im = canvas(128)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([P(30), P(22), P(54), P(106)], radius=P(5), fill=W)
+    d.rounded_rectangle([P(74), P(22), P(98), P(106)], radius=P(5), fill=W)
+    return im
+
+
+def ico_diamond():
+    im = canvas(128)
+    d = ImageDraw.Draw(im)
+    d.polygon([(P(64), P(10)), (P(118), P(64)), (P(64), P(118)), (P(10), P(64))], fill=W)
+    d.polygon([(P(64), P(34)), (P(94), P(64)), (P(64), P(94)), (P(34), P(64))], fill=CLEAR)
+    d.polygon([(P(64), P(46)), (P(82), P(64)), (P(64), P(82)), (P(46), P(64))], fill=W)
+    return im
+
+
 ICONS = {
     "ico_quick": ico_quick, "ico_multi": ico_multi, "ico_glad": ico_glad, "ico_shop": ico_shop,
     "ico_settings": ico_settings, "ico_exit": ico_exit, "ico_power": ico_power, "ico_gift": ico_gift,
     "ico_equip": ico_equip, "ico_back": ico_back, "ico_next": ico_next, "ico_run": ico_run,
     "ico_shield": ico_shield, "ico_sword": ico_sword, "ico_heart": ico_heart, "ico_lock": ico_lock,
     "ico_vip": ico_vip, "ico_ad": ico_ad, "ico_check": ico_check, "ico_paint": ico_paint,
-    "ico_arena": ico_arena, "ico_train": ico_train,
+    "ico_arena": ico_arena, "ico_train": ico_train, "ico_pause": ico_pause, "ico_diamond": ico_diamond,
 }
 
 # ---------------------------------------------------------------- defne çelengi
@@ -477,6 +494,79 @@ def locked_portrait(kind):
     return im.resize((256, 256), Image.LANCZOS)
 
 
+FONT_TITLE = os.path.join(ROOT, "assets", "fonts", "cinzel_700.woff2")
+
+
+def _bg_disc(size, inset=0):
+    """Koyu kızıl, ortası aydınlık zemin (uygulama simgesi arka planı)."""
+    bg = Image.new("RGBA", (size, size), (24, 8, 6, 255))
+    glow = Image.new("RGBA", (size, size), CLEAR)
+    gd = ImageDraw.Draw(glow)
+    for k in range(40):
+        t = k / 39.0
+        r = size * (0.75 - 0.55 * t)
+        c = (int(40 + 120 * t), int(10 + 18 * t), int(8 + 8 * t), 255)
+        gd.ellipse([size / 2 - r, size * 0.46 - r, size / 2 + r, size * 0.46 + r], fill=c)
+    bg.alpha_composite(glow.filter(ImageFilter.GaussianBlur(size * 0.04)))
+    return bg
+
+
+def _emblem(size):
+    """Defne çelengi içinde tunç miğfer (saydam zemin)."""
+    em = Image.new("RGBA", (size, size), CLEAR)
+    la = laurel().resize((int(size * 0.98), int(size * 0.98 * 0.8)), Image.LANCZOS)
+    em.alpha_composite(la, (int(size * 0.01), int(size * 0.16)))
+    hm = logo_helmet().resize((int(size * 0.62), int(size * 0.62)), Image.LANCZOS)
+    em.alpha_composite(hm, (int(size * 0.19), int(size * 0.13)))
+    return em
+
+
+def app_icons():
+    """icon.png (512), uyarlanabilir simge ön/arka plan (432), Play Store simgesi (512)."""
+    full = _bg_disc(512)
+    full.alpha_composite(_emblem(512).resize((470, 470), Image.LANCZOS), (21, 18))
+    mask = Image.new("L", (512, 512), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, 511, 511], radius=96, fill=255)
+    rounded = Image.new("RGBA", (512, 512), CLEAR)
+    rounded.paste(full, (0, 0), mask)
+    rounded.save(os.path.join(ROOT, "icon.png"))
+    os.makedirs(os.path.join(ROOT, "assets", "brand"), exist_ok=True)
+    full.convert("RGB").save(os.path.join(ROOT, "assets", "brand", "play_store_icon_512.png"))
+    # uyarlanabilir: ön plan güvenli bölgede (ortadaki 264 px), arka plan düz desen
+    fg = Image.new("RGBA", (432, 432), CLEAR)
+    fg.alpha_composite(_emblem(432).resize((280, 280), Image.LANCZOS), (76, 70))
+    fg.save(os.path.join(ROOT, "assets", "brand", "icon_fg_432.png"))
+    _bg_disc(432).save(os.path.join(ROOT, "assets", "brand", "icon_bg_432.png"))
+    # tek renkli (Android 13 temalı simge)
+    mono = Image.new("RGBA", (432, 432), CLEAR)
+    a = fg.split()[3]
+    mono.paste((255, 255, 255, 255), (0, 0), a)
+    mono.save(os.path.join(ROOT, "assets", "brand", "icon_mono_432.png"))
+
+
+def splash():
+    """Açılış ekranı: koyu zemin, çelenk + miğfer, LOSSO-I LUDUS yazısı."""
+    Wd, H = 1280, 720
+    im = Image.new("RGBA", (Wd, H), (20, 12, 8, 255))
+    glow = Image.new("RGBA", (Wd, H), CLEAR)
+    gd = ImageDraw.Draw(glow)
+    for k in range(30):
+        t = k / 29.0
+        r = 520 - 380 * t
+        gd.ellipse([Wd / 2 - r * 1.3, 300 - r, Wd / 2 + r * 1.3, 300 + r], fill=(int(30 + 60 * t), int(16 + 20 * t), int(10 + 8 * t), 255))
+    im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(30)))
+    em = _emblem(360)
+    im.alpha_composite(em, (Wd // 2 - 180, 40))
+    d = ImageDraw.Draw(im)
+    for text, size, y in (("LOSSO-I", 64, 410), ("LUDUS", 132, 470)):
+        f = ImageFont.truetype(FONT_TITLE, size)
+        bb = d.textbbox((0, 0), text, font=f)
+        x = (Wd - (bb[2] - bb[0])) / 2 - bb[0]
+        d.text((x + 3, y + 5), text, font=f, fill=(0, 0, 0, 170))
+        d.text((x, y), text, font=f, fill=(246, 210, 128, 255), stroke_width=3, stroke_fill=(70, 34, 10, 255))
+    im.convert("RGB").save(os.path.join(ROOT, "assets", "brand", "splash.png"))
+
+
 def main():
     os.makedirs(UI, exist_ok=True)
     for name, fn in ICONS.items():
@@ -486,6 +576,8 @@ def main():
     banner().save(os.path.join(TEX, "banner_laurel.png"))
     for k in ("thraex", "retiarius", "secutor"):
         locked_portrait(k).save(os.path.join(UI, "locked_%s.png" % k))
+    app_icons()
+    splash()
     print("ok")
 
 

@@ -1,0 +1,53 @@
+# Değişiklik Günlüğü
+
+## 0.7.0 — Losso-i Ludus
+**Yeni ad ve kimlik**
+- Oyunun adı **Losso-i Ludus** oldu; yeni uygulama simgesi (uyarlanabilir, tek renkli tema simgesi
+  dahil), açılış ekranı, defne çelenkli logo, laurel desenli sancaklar.
+- Android paket kimliği `com.lossoiludus.game`, sürüm 0.7.0 (kod 10), hedef SDK 36.
+- Masaüstünde eski kullanıcı klasöründeki kayıtlar yeni klasöre otomatik kopyalanır.
+
+**Canlı 3B ana menü (lobi)**
+- Durağan görüntü yerine gerçek zamanlı arena: tribünde arkası dönük gladyatörün, kumda idman
+  dövüşü yapan iki gladyatör (blok, kıvılcım, toz, seyirci tepkisi), dalgalanan sancaklar,
+  mangallar, toz zerreleri, altın saat ışığı ve yavaş süzülen sinematik kamera.
+- Bölümler: Hızlı Oyun, Çok Oyunculu, Gladyatörler, Ekipman, Mağaza, Ödüller, Ayarlar, Çıkış.
+- Gladyatörler ekranı: kadro kartları, döndürülebilir 3B önizleme, Sağlık/Saldırı/Savunma/Hız,
+  donanım yuvaları, kilitli ve "yakında" sınıflar.
+- Ekipman ekranı: miğfer/zırh/silah/kalkan/kostüm/cila/boya yuvaları, satın alma (onaylı),
+  kuşanma, +3'e kadar geliştirme.
+- Mağaza: silah, kalkan, zırh, kozmetik; **VIP ve paketler** Google Play üzerinden.
+- Ödüller: 7 günlük seri, geçmiş, VIP bonusu, ödüllü reklam.
+
+**Ekonomi ve servisler**
+- Gladyatör sınıfları (Murmillo, Tiro, Hoplomachus; Thraex/Retiarius/Secutor yakında).
+- Ekipman geliştirme, kozmetikler (kılıç cilası, kalkan boyası, kostüm boyası).
+- **Google Play Billing 8**: ürün sorgusu, satın alma, imza + paket doğrulaması, bekleyen ödeme,
+  onay (acknowledge), tüketim, geri yükleme. Ödeme taklidi yok.
+- **AdMob ödüllü reklam + UMP onayı**: ödül yalnızca SDK onayıyla; dövüşte reklam yok; günlük sınır.
+- Günlük ödüller ağ saatiyle doğrulanır (saat geri alma hilesine karşı), ödül defteri idempotent.
+- Kayıtlar atomik ve sağlamalı yazılır, bozulursa yedekten açılır.
+
+**Oyun içi arayüz**
+- Referans tasarıma göre: yuvarlak portreli kırmızı can ve sarı dayanıklılık çubukları,
+  duraklat düğmesi, saat plakası, "Görev:" kutusu.
+- **Üçüncü şahıs kamera** seçeneği (Ayarlar → Kamera): omuz üstü, duvara girmez, nişan gözden alınır.
+- Ayarlar kaydırılabilir oldu; gizlilik politikası ve reklam gizlilik seçenekleri eklendi.
+
+**Çok oyunculu**
+- **IP yerine oda kodu** (ör. `94P-3ME`): ev sahibi kodu paylaşır, diğerleri kodu yazar.
+  Kod yerel ağ adresini sağlamalı biçimde taşır; yazım hatalarının çoğu yakalanır.
+
+**Dil**
+- Yeni tüm metinlerin İngilizce çevirisi (`assets/i18n/en_6.tsv`); eşya istatistikleri de çevrilir.
+
+## 0.6.0
+- İngilizce dil seçeneği (menü + altyazı), daha doğal kayıtlı karakter sesleri.
+
+## 0.5.0
+- Profesyonel ışık/sis/gökyüzü, ormanlar ve yer örtüsü, su ve doğa canlıları, yüzeye göre ayak
+  sesleri, NPC'ler arası sohbetler, satıcı çağrıları, arena tezahüratları.
+
+## 0.4.0 ve öncesi
+- Vuruş efektleri, kamera hissi, hedefli vuruş bölgeleri, akıllı rakip YZ, infaz kamerası,
+  co-op, dokunmatik düzen editörü, kasaba, sesler, eller ve daha fazlası.

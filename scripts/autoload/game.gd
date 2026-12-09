@@ -127,8 +127,23 @@ func _exit_tree() -> void:
 	City.clear_cache()
 	FPHand._mesh_cache.clear()
 
+## Ad değişikliği (Ludus Ephesius → Losso-i Ludus): masaüstünde kullanıcı klasörü de değişti;
+## yeni klasörde kayıt yoksa eski klasördeki kayıt, ayar ve meta dosyalarını kopyala (eskiler silinmez).
+func _migrate_user_dir() -> void:
+	if OS.has_feature("android") or OS.has_feature("web") or OS.has_feature("ios"):
+		return
+	var cur := OS.get_user_data_dir()
+	var old := cur.get_base_dir().path_join("Ludus Ephesius- Efes Gladyatörleri")
+	if cur == old or FileAccess.file_exists(SAVE_PATH) or not DirAccess.dir_exists_absolute(old):
+		return
+	for f in ["ludus_save.json", "ludus_save.json.bak", "ludus_settings.json", "losso_meta.json"]:
+		var src := old.path_join(f)
+		if FileAccess.file_exists(src):
+			DirAccess.copy_absolute(src, cur.path_join(f))
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_migrate_user_dir()
 	_crumbs_init()
 	_immersive_later(0.5)
 	_setup_input()

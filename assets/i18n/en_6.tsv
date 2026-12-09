@@ -1,0 +1,184 @@
+Ekipman	Equipment
+Arena	Arena
+Mağaza	Shop
+Ödüller	Rewards
+Sonraki ödül	Next reward
+Evet	Yes
+Vazgeç	Cancel
+Hızlı Oyun	Quick Play
+Çok Oyunculu	Multiplayer
+Arena'da Zafer Zamanı!	Time for Glory in the Arena!
+Efsane olmak için savaş.	Fight to become a legend.
+Günlük Ödül Hazır!	Daily Reward Ready!
+%d. gün ödülünü topla.	Collect your day %d reward.
+Ludus Seni Bekliyor	The Ludus Awaits
+Yeni bir kariyere başla.	Start a new career.
+HIZLI OYUN	QUICK PLAY
+Gün	Day
+Kariyere Devam Et	Continue Career
+Hızlı Arena Dövüşü	Quick Arena Fight
+Gösteri dövüşü: tek tur, seviyene uygun rakip. Kazanırsan denarius ve ün.	Exhibition bout: one round against an opponent of your level. Win denarii and fame.
+Yeni Kariyer	New Career
+Ephesus'taki gladyatör okuluna yeni bir tiro (acemi) olarak gir. Antrenman, ihtiyaçlar, turnuvalar ve özgürlük yolu seni bekliyor.	Enter the gladiator school of Ephesus as a new tiro (novice). Training, daily needs, tournaments and the road to freedom await.
+Yeni Kariyer Başlat	Start New Career
+ÇIKIŞ	QUIT
+Oyundan çıkmak istiyor musun?	Do you want to quit the game?
+Çık	Quit
+Bu bölüm için bir kariyer gerekli: ilerlemen, paran ve teçhizatın kariyerinde tutulur.	This section needs a career: your progress, money and gear are stored in your career.
+Yakında	Coming soon
+Özellikler	Attributes
+Sağlık	Health
+Savunma	Defense
+Hız	Speed
+Donanım	Loadout
+Bu sınıfın modeli ve dövüş seti hazırlanıyor.	This class's model and fighting set are in preparation.
+Seç	Select
+Kariyer Başlat	Start Career
+Seçili	Selected
+%s seçildi	%s selected
+Miğfer	Helmet
+Kostüm Boyası	Costume Dye
+Kılıç Cilası	Blade Finish
+Kalkan Boyası	Shield Paint
+Miğfer gladyatör sınıfınla gelir: %s.	The helmet comes with your gladiator class: %s.
+hasar	damage
+savunma	defense
+zırh	armor
+Her geliştirme %%%d %s	Each upgrade +%%%d %s
+Geliştir (+%d)  —  %d denarius	Upgrade (+%d)  —  %d denarii
+GELİŞTİR	UPGRADE
+%s +%d seviyesine geliştirilsin mi? Bedel: %d denarius	Upgrade %s to +%d? Cost: %d denarii
+Geliştirildi!	Upgraded!
+En yüksek seviyede	At maximum level
+Kostüm boyası miğfer sorgucunu ve pelerini boyar (Murmillo ve Hoplomachus'ta görünür).	Costume dye colors the helmet crest and cloak (visible on Murmillo and Hoplomachus).
+Doktore verir	Given by the Doctore
+VIP'e özel	VIP exclusive
+SATIN AL	BUY
+%s satın alınsın mı? Fiyat: %d denarius	Buy %s? Price: %d denarii
+Satın alındı	Purchased
+%s satın alındı ve kuşanıldı	%s purchased and equipped
+Silahlar	Weapons
+Kalkanlar	Shields
+Zırhlar	Armor
+Kozmetik	Cosmetics
+VIP ve Paketler	VIP & Packs
+Sende var	Owned
+VIP etkin. Teşekkürler!	VIP active. Thank you!
+Her gün +%d denarius ek günlük ödül	+%d bonus denarii on every daily reward
++%%%d deneyim puanı	+%%%d experience
+VIP'e özel kozmetikler: Altın Yaldız kılıç, İmparator Moru kalkan, Altın Sırma kostüm	VIP-only cosmetics: Gold Gilt blade, Imperial Purple shield, Gold Thread costume
+VIP — Aylık abonelik	VIP — Monthly subscription
+VIP — Ömür boyu	VIP — Lifetime
+%d denarius paketi	%d denarii pack
+Satın Al	Buy
+Satın Alımları Geri Yükle	Restore Purchases
+Ödemeler yalnızca Google Play üzerinden yapılır ve Google tarafından doğrulanır. Bekleyen ödemelerde ödül, ödeme onaylanınca verilir.	Payments are made only through Google Play and verified by Google. For pending payments, the reward is granted once the payment is confirmed.
+Günlük Ödüller	Daily Rewards
+%d. Gün	Day %d
+Ödülü Al	Claim Reward
+Günlük ödül alındı!	Daily reward claimed!
+Seri: %d gün	Streak: %d days
+VIP bonusu: +%d denarius	VIP bonus: +%d denarii
+Reklam izle, ödül kazan	Watch an ad, earn a reward
+Kısa bir reklamı sonuna dek izle: +%d denarius  ·  Bugün kalan: %d	Watch a short ad to the end: +%d denarii  ·  Left today: %d
+Test reklamları etkin (geliştirme modu).	Test ads enabled (development mode).
+İzle	Watch
+Geçmiş	History
+Henüz ödül alınmadı.	No rewards claimed yet.
+Turnuvalar (ludus'ta turnuva günlerinde Doktore'den katılırsın):	Tournaments (join through the Doctore on tournament days in the ludus):
+ÇOK OYUNCULU	MULTIPLAYER
+Koda katıl:	Join with code:
+Oda kodu (ör. KHT-4QM)	Room code (e.g. KHT-4QM)
+Katıl	Join
+Arkadaşının ekranındaki oda kodunu gir ya da listeden seç.	Enter the room code shown on your friend's screen, or pick from the list.
+Bağlanılıyor...	Connecting...
+Bağlanılıyor: %s ...	Connecting: %s ...
+Odan açık. Arkadaşların Çok Oyunculu → Koda katıl bölümüne bu kodu girsin:	Your room is open. Friends enter this code under Multiplayer → Join with code:
+Kopyala	Copy
+Oda kodu kopyalandı	Room code copied
+Herkes aynı Wi-Fi ağında (ya da ev sahibinin hotspot'unda) olmalı.	Everyone must be on the same Wi-Fi network (or the host's hotspot).
+Oda kodu üretilemedi: Wi-Fi ağına bağlı görünmüyorsun. Wi-Fi'a bağlanıp odayı yeniden kur.	Couldn't create a room code: you don't seem to be on a Wi-Fi network. Connect to Wi-Fi and create the room again.
+Bir oda kodu gir.	Enter a room code.
+Geçersiz oda kodu. Harfleri kontrol et.	Invalid room code. Check the letters.
+Bağlantı başarısız. Oda kodunu ve aynı Wi-Fi ağında olduğunuzu kontrol edin.	Connection failed. Check the room code and that you are on the same Wi-Fi network.
+Oda kodu: %s	Room code: %s
+Biri oda kurar ve ekranındaki ODA KODUNU söyler; diğerleri Çok Oyunculu → Koda katıl ile bu kodu girer (ya da yakındaki odalar listesinden seçer).	One player creates a room and shares the ROOM CODE on their screen; the others enter it under Multiplayer → Join with code (or pick from the nearby rooms list).
+Google Play ödemeleri yalnızca Google Play'den kurulan Android sürümünde çalışır.	Google Play payments only work in the Android version installed from Google Play.
+Ödüllü reklamlar yalnızca Android sürümünde çalışır.	Rewarded ads only work in the Android version.
+Lisans anahtarı ayarlanmadı: satın almalar doğrulanamaz.	License key not configured: purchases cannot be verified.
+Google Play ödeme hizmetine bağlanılamadı (%d). %s	Could not connect to Google Play billing (%d). %s
+Google Play'e bağlanılıyor…	Connecting to Google Play…
+Bu ürün Google Play'de bulunamadı (Play Console'da "%s" kimliğiyle tanımlanmalı).	This product was not found on Google Play (it must be defined in Play Console with the ID "%s").
+VIP zaten etkin	VIP already active
+Google Play'e bağlı değil.	Not connected to Google Play.
+Ödeme beklemede. Onaylandığında ödülün otomatik verilecek.	Payment pending. Your reward will be granted automatically once it is confirmed.
+Satın alma doğrulanamadı; hiçbir şey verilmedi.	The purchase could not be verified; nothing was granted.
+Satın alma doğrulanamadı: lisans anahtarı ayarlanmamış (config/services.cfg).	The purchase could not be verified: license key not configured (config/services.cfg).
+VIP etkinleştirildi. Teşekkürler!	VIP activated. Thank you!
+Satın alma tamamlanamadı, sonra yeniden denenecek. (%s)	The purchase could not be completed; it will be retried later. (%s)
+Satın alma: +%d denarius	Purchase: +%d denarii
++%d denarius hesabına eklendi.	+%d denarii added to your account.
+Satın alma iptal edildi.	Purchase cancelled.
+Bu ürün zaten sende; satın almalar geri yükleniyor…	You already own this item; restoring purchases…
+Satın alma başarısız (%d) %s	Purchase failed (%d) %s
+Reklam izni verilmedi%s	Ad consent not given%s
+Reklam birimi kimliği ayarlanmadı (config/services.cfg).	Ad unit ID not configured (config/services.cfg).
+Reklam yüklenemedi (%d) %s	The ad could not be loaded (%d) %s
+Reklamlar dövüş ve oynanış sırasında gösterilmez.	Ads are never shown during fights or gameplay.
+Bugünkü reklam ödülü hakkın doldu.	You have used all of today's ad rewards.
+Önce bir kariyer başlat	Start a career first
+Reklam yükleniyor…	Loading ad…
+Gizlilik izni bekleniyor…	Waiting for privacy consent…
+Reklam gösteriliyor…	Showing ad…
+Reklam hazır değil.	The ad is not ready.
++%d denarius (reklam ödülü)	+%d denarii (ad reward)
+Reklam tamamlanmadı; ödül verilmedi.	The ad was not completed; no reward was granted.
+Reklam gösterilemedi (%d) %s	The ad could not be shown (%d) %s
+Saat doğrulanamadı — internet bağlantısı gerekli	Could not verify the time — internet connection required
+Saat doğrulanıyor…	Verifying time…
+Bugünün ödülü alındı	Today's reward has been claimed
+Kayıt yazılamadı	Could not write the save
+Kayıt yazılamadı!	Could not write the save!
+Günlük ödül: %d. gün	Daily reward: day %d
+Reklam ödülü	Ad reward
+Tiro (Acemi)	Tiro (Novice)
+Okula yeni gelmiş acemi. Her şeyi öğrenmeye açık, hiçbir şeyde usta değil.	A novice fresh to the school. Open to learning everything, master of nothing yet.
+Balık sorguçlu geniş miğfer, büyük scutum ve gladius. Ağır ama sarsılmaz; darbeyi karşılar, sabırla bekler.	Broad fish-crested helmet, large scutum and gladius. Heavy but unshakable; absorbs blows and waits patiently.
+Trak savaşçısı: grifon sorguçlu miğfer, kavisli sica ve küçük kalkan. Hızlı ve saldırgan. Modeli hazırlanıyor.	Thracian fighter: griffin-crested helmet, curved sica and small shield. Fast and aggressive. Model in preparation.
+Yunan hoplit taklidi: yuvarlak tunç kalkan, uzun menzil. Dengeli ve disiplinli.	Imitation of a Greek hoplite: round bronze shield, long reach. Balanced and disciplined.
+Ağ ve üç dişli mızrak (fuscina); zırhsız ve çok çevik. Modeli ve dövüş seti hazırlanıyor.	Net and trident (fuscina); unarmored and very agile. Model and fighting set in preparation.
+Retiarius avcısı: pürüzsüz yumurta miğfer, scutum. Modeli ve dövüş seti hazırlanıyor.	Hunter of the retiarius: smooth egg-shaped helmet, scutum. Model and fighting set in preparation.
+Miğfer yok (acemi)	No helmet (novice)
+Murmillo galeası · kızıl sorguç	Murmillo galea · red crest
+Hoplit miğferi · at kılı sorguç	Hoplite helmet · horsehair crest
+Grifon sorguçlu galea	Griffin-crested galea
+Miğfer yok (galerus omuzluk)	No helmet (galerus shoulder guard)
+Yumurta biçimli galea	Egg-shaped galea
+Dövme Çelik	Forged Steel
+Tunç Cila	Bronze Finish
+Karartılmış Demir	Blackened Iron
+Altın Yaldız	Gold Gilt
+Doğal	Natural
+Lejyon Kırmızısı	Legion Red
+Gece Mavisi	Night Blue
+Fildişi	Ivory
+İmparator Moru	Imperial Purple
+Doğal Renkler	Natural Colors
+Lacivert Boya	Navy Dye
+Kara Boya	Black Dye
+Beyaz Yün	White Wool
+Zeytin Yeşili	Olive Green
+Altın Sırma	Gold Thread
+Bu eşya geliştirilemez	This item cannot be upgraded
+Önce satın almalısın	You must buy it first
+Yalnızca VIP	VIP only
+Görev:	Objective:
+Kamera	Camera
+Birinci Şahıs	First Person
+Üçüncü Şahıs	Third Person
+Gizlilik	Privacy
+Gizlilik Politikası	Privacy Policy
+Reklam Gizlilik Seçenekleri	Ad Privacy Options
+Gladyatörler	Gladiators
+Sv.	Lv.
+Sv. %d	Lv. %d
