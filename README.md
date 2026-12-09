@@ -124,10 +124,13 @@ Kullanılan portlar: UDP 24760 (oyun), UDP 24761 (oda keşfi).
 
 1. [Godot 4.7](https://godotengine.org/) (standart sürüm) ile `project.godot` dosyasını aç.
    İlk açılışta varlıklar içe aktarılır.
-2. **Android APK:** Editor → Manage Export Templates ile şablonları indir; Editor Settings →
-   Export → Android'de Android SDK yolunu ve hata ayıklama anahtarını (debug keystore) ayarla.
-   Project → Export → **Android** ön ayarı hazırdır (arm64, yatay ekran, ağ izinleri:
-   INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE).
+2. **Android APK / AAB:** Editor → Manage Export Templates ile şablonları indir, ardından
+   Project → **Install Android Build Template** (dışa aktarım Gradle derlemesi kullanır; Play Billing
+   ve AdMob `addons/losso_services` eklentisinden gelir). Editor Settings → Export → Android'de
+   Android SDK ve Java yolunu ayarla. İmza anahtarını ön ayara ya da
+   `GODOT_ANDROID_KEYSTORE_RELEASE_PATH/_USER/_PASSWORD` ortam değişkenlerine ver (anahtar depoya
+   girmez). Project → Export → **Android** ön ayarı hazırdır (arm64, yatay ekran, paket
+   `com.lossoiludus.game`). Yayın öncesi yapılacaklar için `NEXT_TASK.md`'ye bak.
 3. Masaüstünde denemek için **Linux** ve **Windows** ön ayarları da vardır.
 
 `tests/` ve `tools/` klasörleri dışa aktarıma dahil edilmez.
