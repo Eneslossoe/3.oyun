@@ -45,7 +45,8 @@ func refresh_info() -> void:
 	var info: Dictionary = Net.players.get(peer_id, {})
 	display_name = str(info.get("name", "Gladyatör"))
 	_tag.text = "%s (Sv.%d)" % [display_name, int(info.get("level", 1))]
-	var key := "%s|%s|%s" % [info.get("armor", "rags"), info.get("weapon", "fists"), info.get("shield", "none")]
+	var key := str([info.get("armor", "rags"), info.get("weapon", "fists"), info.get("shield", "none"), info.get("class", ""),
+		info.get("finish", ""), info.get("paint", ""), info.get("costume", "")])
 	if key == _gear_key:
 		return
 	_gear_key = key
@@ -53,23 +54,13 @@ func refresh_info() -> void:
 		body.queue_free()
 	body = Humanoid.new()
 	add_child(body)
-	var armor: String = info.get("armor", "rags")
-	var model := "tiro"
-	var tint := Color.WHITE
-	match armor:
-		"murmillo":
-			model = "murmillo"
-		"hoplomachus", "bronze":
-			model = "hoplo"
-		"spartan":
-			model = "hoplo"
-			tint = Color(1.0, 0.75, 0.7)
-		"champion":
-			model = "hoplo"
-			tint = Color(1.0, 0.9, 0.6)
-	body.setup(model, tint)
-	body.hold_weapon(Gear.weapon(info.get("weapon", "fists")))
-	body.hold_shield(Gear.shield(info.get("shield", "none")))
+	var bm := Game.body_model_for(String(info.get("class", "tiro")), String(info.get("armor", "rags")))
+	body.setup(bm[0], bm[1])
+	var cos := func(k: String, slot: String) -> Color:
+		return DB.COSMETICS.get(String(info.get(k, "")), DB.COSMETICS[DB.COSMETIC_DEFAULT[slot]])["color"]
+	body.set_dye(cos.call("costume", "costume"))
+	body.hold_weapon(Gear.weapon(info.get("weapon", "fists"), cos.call("finish", "weapon_finish")))
+	body.hold_shield(Gear.shield(info.get("shield", "none"), false, cos.call("paint", "shield_paint")))
 	body.play("combat_idle")
 
 func is_alive() -> bool:

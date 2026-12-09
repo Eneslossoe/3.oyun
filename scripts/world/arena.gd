@@ -32,6 +32,9 @@ var _clock_on := false
 var _combos := 0
 var _masters := 0
 var _won := false
+## Ana menü vitrini: bu noktanın çevresinde (kamera) seyirci oturtulmaz.
+var crowd_hole := Vector3.INF
+var crowd_hole_r := 0.0
 const BONUS := {"kombo": [2, 8, 1], "ustaca": [1, 12, 2]} # gereken, denarius, ün
 
 func build() -> void:
@@ -129,6 +132,11 @@ func build() -> void:
 		mi.scale = Vector3(1, 0.25, 1)
 		mi.position = Vector3(cos(ang) * 250, -6, sin(ang) * 250)
 		add_child(mi)
+
+## Ana menü vitrini: kalabalık hareketli, uğultusu kısık; kapılar ve işaretler etkileşimsiz.
+func showcase_ready() -> void:
+	_exit_gate.enabled = false
+	crowd.cheer(0.35)
 
 ## Taş çanak: açık havada bile belirgin yankı; tribün çatılarında güvercinler.
 func soundscape_config() -> Dictionary:
@@ -310,16 +318,29 @@ func _pulvinar() -> void:
 
 ## Flamalar: podyum duvarında ve en üst sıranın arkasındaki duvarda asılı kızıl SPQR sancakları.
 func _banners(outer_a: float, outer_b: float) -> void:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = B.tex("banner")
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.alpha_scissor_threshold = 0.5
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.roughness = 0.9
+	# dalgalanan kumaş (köşeler sabit, alt kenar rüzgârla oynar); düşük kalitede düz malzeme
+	var m: Material
+	if Game.quality() >= 1:
+		var sm := ShaderMaterial.new()
+		sm.shader = preload("res://assets/shaders/flag.gdshader")
+		sm.set_shader_parameter("albedo_tex", B.tex("banner_laurel"))
+		m = sm
+	else:
+		var st := StandardMaterial3D.new()
+		st.albedo_texture = B.tex("banner_laurel")
+		st.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		st.alpha_scissor_threshold = 0.5
+		st.cull_mode = BaseMaterial3D.CULL_DISABLED
+		st.roughness = 0.9
+		m = st
 	var low := QuadMesh.new()
 	low.size = Vector2(1.5, 3.0)
+	low.subdivide_width = 4
+	low.subdivide_depth = 10
 	var high := QuadMesh.new()
 	high.size = Vector2(1.7, 3.4)
+	high.subdivide_width = 4
+	high.subdivide_depth = 10
 	var top_y := PODIUM_H + STEPS * STEP_H + 3.5
 	var n := 14
 	for i in n:
@@ -339,6 +360,9 @@ func _banners(outer_a: float, outer_b: float) -> void:
 func _banner_at(q: QuadMesh, m: Material, p: Vector3, out_dir: Vector3) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
+	if m is ShaderMaterial:
+		m = m.duplicate()
+		(m as ShaderMaterial).set_shader_parameter("phase", p.x * 0.37 + p.z * 0.21)
 	mi.material_override = m
 	# dörtgenin önü (+Z) arenanın merkezine baksın
 	mi.basis = Basis.looking_at(out_dir, Vector3.UP)
@@ -370,6 +394,9 @@ func _populate_crowd() -> void:
 			if r.randf() < 0.08:
 				continue
 			var p := Vector3(cos(t) * a, y, sin(t) * b)
+			# vitrin kamerasının durduğu yerde seyirci olmasın
+			if p.distance_to(crowd_hole) < crowd_hole_r:
+				continue
 			var yaw := atan2(p.x, p.z) # -Z yönü merkeze bakar
 			if s < 2 and q >= 1 and i % 2 == 0:
 				meshy.append([p, yaw])
@@ -401,6 +428,8 @@ func _process(delta: float) -> void:
 		_crowd_t = randf_range(4.0, 9.0)
 		if randf() < 0.15:
 			crowd.do_wave(5.0)
+	if showcase:
+		return
 	if crowd_audio:
 		crowd_audio.calm = 0.45 if _clock_on else 0.25
 	if _clock_on:

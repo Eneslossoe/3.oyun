@@ -152,6 +152,33 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ darbe: sarsılma ve yara
 ## Kemiğin dünyadaki yeri (yoksa Vector3.INF).
+const DYE_SHADER := preload("res://assets/shaders/dye.gdshader")
+var _dye := Color.WHITE
+
+## Kostüm boyası: dokudaki doygun kırmızı bölgeleri (sorguç, pelerin) verilen renge boyar.
+## Beyaz = doğal renkler. Temel malzemenin üstüne ikinci geçiş (next_pass) olarak çizilir.
+func set_dye(c: Color) -> void:
+	if c == _dye:
+		return
+	_dye = c
+	for m in mesh_instances:
+		var base := m.get_active_material(0)
+		if not (base is StandardMaterial3D):
+			continue
+		var bm: StandardMaterial3D = base
+		if not m.has_meta("own_mat"):
+			bm = bm.duplicate()
+			m.material_override = bm
+			m.set_meta("own_mat", true)
+		if c == Color.WHITE or bm.albedo_texture == null:
+			bm.next_pass = null
+			continue
+		var dm := ShaderMaterial.new()
+		dm.shader = DYE_SHADER
+		dm.set_shader_parameter("albedo_tex", bm.albedo_texture)
+		dm.set_shader_parameter("dye", c)
+		bm.next_pass = dm
+
 func bone_world(bn: String) -> Vector3:
 	if skel == null:
 		return Vector3.INF

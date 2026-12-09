@@ -19,6 +19,8 @@ Sfx="*res://scripts/autoload/sfx.gd"
 Voice="*res://scripts/autoload/voice.gd"
 Fx="*res://scripts/autoload/fx.gd"
 I18n="*res://scripts/autoload/i18n.gd"
+Meta="*res://scripts/autoload/meta.gd"
+Services="*res://scripts/autoload/services.gd"
 
 [debug]
 
@@ -57,3 +59,7 @@ environment/defaults/default_clear_color=Color(0.55, 0.7, 0.85, 1)
 [audio]
 
 general/text_to_speech=true
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/losso_services/plugin.cfg")

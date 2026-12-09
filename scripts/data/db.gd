@@ -103,6 +103,74 @@ const COMRADES := [
 	{"name": "Dorkas", "origin": "Kapadokyalı", "model": "murmillo", "lv": 5, "class": "Murmillo", "stats": [8, 4, 7, 6], "tint": Color(0.9, 0.87, 0.83)},
 ]
 
+# ---------------------------------------------------------------- gladyatör sınıfları
+## Oynanabilir sınıflar. hp/atk/def/spd: çarpanlar (1.0 = temel). lv: açılma seviyesi.
+## soon=true: modeli henüz hazır değil, kadroda kilitli görünür.
+const CLASSES := {
+	"tiro": {"tr": "Tiro (Acemi)", "model": "tiro", "lv": 1, "hp": 1.0, "atk": 1.0, "def": 1.0, "spd": 1.0,
+		"weapon": "rudis", "shield": "wicker", "desc": "Okula yeni gelmiş acemi. Her şeyi öğrenmeye açık, hiçbir şeyde usta değil."},
+	"murmillo": {"tr": "Murmillo", "model": "murmillo", "lv": 1, "hp": 1.15, "atk": 1.0, "def": 1.15, "spd": 0.92,
+		"weapon": "gladius", "shield": "scutum", "desc": "Balık sorguçlu geniş miğfer, büyük scutum ve gladius. Ağır ama sarsılmaz; darbeyi karşılar, sabırla bekler."},
+	"thraex": {"tr": "Thraex", "model": "", "lv": 4, "soon": true, "hp": 0.95, "atk": 1.12, "def": 0.92, "spd": 1.12,
+		"weapon": "sica", "shield": "parma", "desc": "Trak savaşçısı: grifon sorguçlu miğfer, kavisli sica ve küçük kalkan. Hızlı ve saldırgan. Modeli hazırlanıyor."},
+	"hoplomachus": {"tr": "Hoplomachus", "model": "hoplo", "lv": 6, "hp": 1.05, "atk": 1.05, "def": 1.05, "spd": 1.0,
+		"weapon": "spatha", "shield": "aspis", "desc": "Yunan hoplit taklidi: yuvarlak tunç kalkan, uzun menzil. Dengeli ve disiplinli."},
+	"retiarius": {"tr": "Retiarius", "model": "", "lv": 8, "soon": true, "hp": 0.85, "atk": 1.05, "def": 0.8, "spd": 1.25,
+		"weapon": "", "shield": "", "desc": "Ağ ve üç dişli mızrak (fuscina); zırhsız ve çok çevik. Modeli ve dövüş seti hazırlanıyor."},
+	"secutor": {"tr": "Secutor", "model": "", "lv": 8, "soon": true, "hp": 1.1, "atk": 1.0, "def": 1.2, "spd": 0.95,
+		"weapon": "", "shield": "", "desc": "Retiarius avcısı: pürüzsüz yumurta miğfer, scutum. Modeli ve dövüş seti hazırlanıyor."},
+}
+const CLASS_ORDER := ["murmillo", "tiro", "hoplomachus", "thraex", "retiarius", "secutor"]
+## Sınıfın miğferi (teçhizat ekranındaki miğfer yuvası; sınıfla gelir).
+const CLASS_HELMET := {"tiro": "Miğfer yok (acemi)", "murmillo": "Murmillo galeası · kızıl sorguç", "hoplomachus": "Hoplit miğferi · at kılı sorguç",
+	"thraex": "Grifon sorguçlu galea", "retiarius": "Miğfer yok (galerus omuzluk)", "secutor": "Yumurta biçimli galea"}
+
+# ---------------------------------------------------------------- kozmetikler
+## slot: weapon_finish (kılıç cilası), shield_paint (kalkan boyası), costume (kostüm boyası: miğfer
+## sorgucunu ve pelerini boyar). price denarius; vip=true yalnızca VIP sahiplerine.
+const COSMETICS := {
+	"finish_steel": {"slot": "weapon_finish", "tr": "Dövme Çelik", "color": Color.WHITE, "price": 0},
+	"finish_bronze": {"slot": "weapon_finish", "tr": "Tunç Cila", "color": Color(1.0, 0.72, 0.45), "price": 120},
+	"finish_black": {"slot": "weapon_finish", "tr": "Karartılmış Demir", "color": Color(0.36, 0.36, 0.4), "price": 180},
+	"finish_gold": {"slot": "weapon_finish", "tr": "Altın Yaldız", "color": Color(1.0, 0.83, 0.38), "price": 0, "vip": true},
+	"paint_plain": {"slot": "shield_paint", "tr": "Doğal", "color": Color.WHITE, "price": 0},
+	"paint_red": {"slot": "shield_paint", "tr": "Lejyon Kırmızısı", "color": Color(0.62, 0.1, 0.07), "price": 90},
+	"paint_blue": {"slot": "shield_paint", "tr": "Gece Mavisi", "color": Color(0.12, 0.17, 0.42), "price": 110},
+	"paint_ivory": {"slot": "shield_paint", "tr": "Fildişi", "color": Color(0.92, 0.86, 0.72), "price": 110},
+	"paint_purple": {"slot": "shield_paint", "tr": "İmparator Moru", "color": Color(0.36, 0.1, 0.32), "price": 0, "vip": true},
+	"costume_natural": {"slot": "costume", "tr": "Doğal Renkler", "color": Color.WHITE, "price": 0},
+	"costume_blue": {"slot": "costume", "tr": "Lacivert Boya", "color": Color(0.14, 0.22, 0.55), "price": 150},
+	"costume_black": {"slot": "costume", "tr": "Kara Boya", "color": Color(0.13, 0.12, 0.12), "price": 150},
+	"costume_white": {"slot": "costume", "tr": "Beyaz Yün", "color": Color(0.86, 0.84, 0.78), "price": 180},
+	"costume_green": {"slot": "costume", "tr": "Zeytin Yeşili", "color": Color(0.3, 0.38, 0.14), "price": 150},
+	"costume_purple": {"slot": "costume", "tr": "İmparator Moru", "color": Color(0.42, 0.1, 0.4), "price": 0, "vip": true},
+	"costume_gold": {"slot": "costume", "tr": "Altın Sırma", "color": Color(0.95, 0.7, 0.2), "price": 0, "vip": true},
+}
+const COSMETIC_DEFAULT := {"weapon_finish": "finish_steel", "shield_paint": "paint_plain", "costume": "costume_natural"}
+const COSMETIC_SLOT_TR := {"weapon_finish": "Kılıç Cilası", "shield_paint": "Kalkan Boyası", "costume": "Kostüm Boyası"}
+
+# ---------------------------------------------------------------- teçhizat geliştirme
+## Her seviye silahta hasarı, kalkanda bloğu, zırhta zırhı %8 artırır.
+const UPGRADE_MAX := 3
+const UPGRADE_STEP := 0.08
+
+static func upgrade_cost(id: String, cur_level: int) -> int:
+	var it := item(id)
+	var base := maxi(40, int(it.get("price", 0)))
+	return int(round(base * 0.45 * float(cur_level + 1) / 5.0)) * 5
+
+# ---------------------------------------------------------------- günlük ödüller
+## 7 günlük seri; 7. günden sonra döngü baştan başlar (seri sayısı artmaya devam eder).
+const DAILY_REWARDS := [
+	{"denarii": 40},
+	{"denarii": 60},
+	{"denarii": 80, "item": "bread"},
+	{"denarii": 100},
+	{"denarii": 130, "item": "ash_tonic"},
+	{"denarii": 160},
+	{"denarii": 250, "item": "salve"},
+]
+
 static func rank_for_level(lv: int) -> Dictionary:
 	var r: Dictionary = RANKS[0]
 	for x in RANKS:

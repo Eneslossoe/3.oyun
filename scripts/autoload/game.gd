@@ -177,8 +177,16 @@ func _setup_input() -> void:
 
 # ---------------------------------------------------------------- profil
 func new_profile(pname: String, origin: String) -> void:
+	p = _profile_template(pname, origin)
+	p["hp"] = max_hp()
+	time_min = 6.0 * 60.0 + 30.0
+	rollcall_done_today = false
+	generate_tasks()
+
+## Yeni profilin tüm alanları (eski kayıtlarda eksik alanlar buradan tamamlanır).
+func _profile_template(pname: String, origin: String) -> Dictionary:
 	var o: Dictionary = DB.ORIGINS.get(origin, DB.ORIGINS["trak"])
-	p = {
+	return {
 		"name": pname, "origin": origin, "level": 1, "xp": 0, "points": 0,
 		"str": 3 + int(o["str"]), "agi": 3 + int(o["agi"]), "end": 3 + int(o["end"]), "tec": 3 + int(o["tec"]),
 		"stat_xp": {"str": 0.0, "agi": 0.0, "end": 0.0, "tec": 0.0},
@@ -189,14 +197,155 @@ func new_profile(pname: String, origin: String) -> void:
 		"weapon": "fists", "shield": "none", "armor": "rags",
 		"tasks": [], "wins": 0, "losses": 0, "spar_wins": 0,
 		"tournaments_won": [], "freed": false, "intro_seen": false,
+		"class": "tiro", "upgrades": {}, "grants": [],
+		"cosmetics": DB.COSMETIC_DEFAULT.values(), "look": DB.COSMETIC_DEFAULT.duplicate(),
 	}
-	p["hp"] = max_hp()
-	time_min = 6.0 * 60.0 + 30.0
-	rollcall_done_today = false
-	generate_tasks()
 
 func max_hp() -> float:
-	return 80.0 + float(p.get("end", 3)) * 10.0 + float(p.get("level", 1)) * 4.0
+	return (80.0 + float(p.get("end", 3)) * 10.0 + float(p.get("level", 1)) * 4.0) * float(player_class().get("hp", 1.0))
+
+# ---------------------------------------------------------------- sınıf, geliştirme, kozmetik
+## Üçüncü şahıs gövde modeli ve rengi: sınıf seçildiyse sınıfın modeli, acemide zırha göre.
+static func body_model_for(cls: String, armor: String) -> Array:
+	var c: Dictionary = DB.CLASSES.get(cls, {})
+	if cls != "tiro" and String(c.get("model", "")) != "":
+		return [String(c["model"]), Color.WHITE]
+	match armor:
+		"murmillo":
+			return ["murmillo", Color.WHITE]
+		"hoplomachus", "bronze":
+			return ["hoplo", Color.WHITE]
+		"spartan":
+			return ["hoplo", Color(1.0, 0.75, 0.7)]
+		"champion":
+			return ["hoplo", Color(1.0, 0.9, 0.6)]
+	return ["tiro", Color.WHITE]
+
+func body_model() -> Array:
+	return body_model_for(String(p.get("class", "tiro")), String(p.get("armor", "rags")))
+
+## Kuşanılan silah/kalkanın kozmetikli görselleri.
+func weapon_visual(id: String = "") -> Node3D:
+	return Gear.weapon(id if id != "" else eq_weapon(), look_color("weapon_finish"))
+
+func shield_visual(id: String = "", fp: bool = false) -> Node3D:
+	return Gear.shield(id if id != "" else eq_shield(), fp, look_color("shield_paint"))
+
+## Kozmetik görünüm anahtarı (değişince görseller yeniden kurulur).
+func look_key() -> String:
+	return "%s|%s|%s|%s" % [p.get("class", "tiro"), look("weapon_finish"), look("shield_paint"), look("costume")]
+
+func player_class() -> Dictionary:
+	return DB.CLASSES.get(String(p.get("class", "tiro")), DB.CLASSES["tiro"])
+
+## Sınıf açık mı: "" = açık, değilse nedeni.
+func class_lock(id: String) -> String:
+	var c: Dictionary = DB.CLASSES.get(id, {})
+	if c.is_empty():
+		return "Yok"
+	if c.get("soon", false):
+		return "Yakında"
+	if int(p.get("level", 1)) < int(c["lv"]):
+		return "Seviye %d gerekli" % int(c["lv"])
+	return ""
+
+func set_class(id: String) -> String:
+	var why := class_lock(id)
+	if why != "":
+		return why
+	var frac := float(p.get("hp", 1.0)) / maxf(1.0, max_hp())
+	p["class"] = id
+	p["hp"] = max_hp() * frac
+	save_game(true)
+	stats_changed.emit()
+	return "OK"
+
+## Sınıf ve teçhizatla toplam değerler (kadro/teçhizat ekranları için, 0..100'e yakın ölçek).
+func class_stats(cls_id: String) -> Dictionary:
+	var c: Dictionary = DB.CLASSES.get(cls_id, DB.CLASSES["tiro"])
+	var base_hp := 80.0 + float(p.get("end", 3)) * 10.0 + float(p.get("level", 1)) * 4.0
+	var w := DB.item(String(p.get("weapon", "fists")))
+	var dmg := float(w.get("dmg", 5)) * item_mult(String(p.get("weapon", "fists"))) * (1.0 + float(p.get("str", 3)) * 0.07)
+	var arm := float(DB.item(String(p.get("armor", "rags"))).get("armor", 0)) * item_mult(String(p.get("armor", "rags")))
+	var blk := float(DB.item(String(p.get("shield", "none"))).get("block", 0.2)) * item_mult(String(p.get("shield", "none")))
+	return {
+		"health": base_hp * float(c["hp"]),
+		"attack": dmg * float(c["atk"]),
+		"defense": (arm + blk * 40.0) * float(c["def"]),
+		"speed": (0.85 + float(p.get("agi", 3)) * 0.03) * float(c["spd"]) * 100.0,
+	}
+
+func item_level(id: String) -> int:
+	return int((p.get("upgrades", {}) as Dictionary).get(id, 0))
+
+func item_mult(id: String) -> float:
+	return 1.0 + DB.UPGRADE_STEP * item_level(id)
+
+func upgrade_item(id: String) -> String:
+	var it := DB.item(id)
+	if it.is_empty() or not String(it.get("type", "")) in ["weapon", "shield", "armor"] or id in ["fists", "none", "rags"]:
+		return "Bu eşya geliştirilemez"
+	if not id in p.get("owned", []):
+		return "Önce satın almalısın"
+	var lv := item_level(id)
+	if lv >= DB.UPGRADE_MAX:
+		return "En yüksek seviyede"
+	var cost := DB.upgrade_cost(id, lv)
+	if int(p["denarii"]) < cost:
+		return "Yeterli denarius yok"
+	p["denarii"] = int(p["denarii"]) - cost
+	var up: Dictionary = p.get("upgrades", {})
+	up[id] = lv + 1
+	p["upgrades"] = up
+	Sfx.play("equip")
+	save_game(true)
+	stats_changed.emit()
+	return "OK"
+
+func has_cosmetic(id: String) -> bool:
+	var c: Dictionary = DB.COSMETICS.get(id, {})
+	if c.is_empty():
+		return false
+	if c.get("vip", false):
+		return Meta.is_vip()
+	return id in p.get("cosmetics", []) or int(c.get("price", 0)) == 0
+
+func buy_cosmetic(id: String) -> String:
+	var c: Dictionary = DB.COSMETICS.get(id, {})
+	if c.is_empty():
+		return "Yok"
+	if has_cosmetic(id):
+		return "Zaten sende var"
+	if c.get("vip", false):
+		return "Yalnızca VIP"
+	if int(p["denarii"]) < int(c["price"]):
+		return "Yeterli denarius yok"
+	p["denarii"] = int(p["denarii"]) - int(c["price"])
+	var own: Array = p.get("cosmetics", [])
+	own.append(id)
+	p["cosmetics"] = own
+	(p["look"] as Dictionary)[c["slot"]] = id
+	Sfx.play("coin")
+	save_game(true)
+	stats_changed.emit()
+	return "OK"
+
+func set_look(id: String) -> void:
+	if not has_cosmetic(id):
+		return
+	(p["look"] as Dictionary)[DB.COSMETICS[id]["slot"]] = id
+	save_game(true)
+	stats_changed.emit()
+
+## Bu yuvada kuşanılan kozmetik (VIP bittiyse VIP kozmetiği varsayılana döner).
+func look(slot: String) -> String:
+	var id := String((p.get("look", {}) as Dictionary).get(slot, DB.COSMETIC_DEFAULT[slot]))
+	if not has_cosmetic(id):
+		id = DB.COSMETIC_DEFAULT[slot]
+	return id
+
+func look_color(slot: String) -> Color:
+	return DB.COSMETICS[look(slot)]["color"]
 
 func max_stamina() -> float:
 	var base := 70.0 + float(p.get("end", 3)) * 5.0 + float(p.get("agi", 3)) * 3.0
@@ -228,11 +377,11 @@ func shield() -> Dictionary:
 	return DB.item(eq_shield())
 
 func armor_value() -> float:
-	return float(DB.item(p.get("armor", "rags")).get("armor", 0))
+	return float(DB.item(p.get("armor", "rags")).get("armor", 0)) * item_mult(String(p.get("armor", "rags")))
 
 func attack_damage(heavy: bool) -> float:
 	var w := weapon()
-	var d: float = float(w.get("dmg", 8)) * (1.0 + float(p["str"]) * 0.07)
+	var d: float = float(w.get("dmg", 8)) * item_mult(eq_weapon()) * float(player_class().get("atk", 1.0)) * (1.0 + float(p["str"]) * 0.07)
 	if heavy:
 		d *= 1.8
 	# yorgun kol zayıf vurur
@@ -244,16 +393,18 @@ func attack_speed() -> float:
 	return float(weapon().get("speed", 1.0)) * (0.85 + float(p["agi"]) * 0.03)
 
 func block_factor() -> float:
-	return clampf(float(shield().get("block", 0.4)) + float(p["tec"]) * 0.012, 0.0, 0.95)
+	return clampf(float(shield().get("block", 0.4)) * item_mult(eq_shield()) + float(p["tec"]) * 0.012, 0.0, 0.95)
 
 func damage_reduction() -> float:
-	var a := armor_value()
+	var a := armor_value() * float(player_class().get("def", 1.0))
 	return a / (a + 60.0)
 
 func rank_name() -> String:
 	return DB.rank_for_level(p["level"])["tr"]
 
 func add_xp(amount: int, why: String = "") -> void:
+	if Meta.is_vip() and amount > 0:
+		amount = int(round(amount * (1.0 + Meta.vip_xp_bonus())))
 	p["xp"] += amount
 	if why != "":
 		notify.emit("+%d TP  %s" % [amount, why], Color(1, 0.85, 0.4))
@@ -540,29 +691,40 @@ func sleep_until_morning() -> void:
 	stats_changed.emit()
 
 # ---------------------------------------------------------------- kayıt
-func save_game() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"p": p, "time": time_min, "rollcall": rollcall_done_today}))
+## Güvenli kayıt: önce geçici dosyaya yazılır, eski kayıt .bak olarak saklanır, sonra yer değiştirilir.
+## Yazma yarıda kesilse bile (uygulama kapanırsa) geçerli bir kayıt kalır.
+func save_game(quiet: bool = false) -> void:
+	if p.is_empty():
+		return
+	if not SaveIO.write_json(SAVE_PATH, {"p": p, "time": time_min, "rollcall": rollcall_done_today, "v": 2}):
+		notify.emit("Kayıt yazılamadı!", Color(1, 0.4, 0.3))
+		return
+	if not quiet:
 		notify.emit("Oyun kaydedildi", Color(0.7, 0.7, 0.7))
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return SaveIO.exists(SAVE_PATH)
 
 func load_game() -> bool:
-	if not has_save():
+	var d := SaveIO.read_json(SAVE_PATH)
+	if d.is_empty() or typeof(d.get("p")) != TYPE_DICTIONARY:
 		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	var d = JSON.parse_string(f.get_as_text())
-	if typeof(d) != TYPE_DICTIONARY:
-		return false
-	var defaults := p.duplicate(true)
+	var defaults := _profile_template("Gladyatör", "trak")
 	p = d["p"]
 	for k in defaults:
 		if not p.has(k):
 			p[k] = defaults[k]
 	for k in ["level", "xp", "points", "str", "agi", "end", "tec", "denarii", "fame", "trust", "day", "wins", "losses", "spar_wins"]:
 		p[k] = int(p[k])
+	var up: Dictionary = p.get("upgrades", {})
+	for k in up:
+		up[k] = clampi(int(up[k]), 0, DB.UPGRADE_MAX)
+	for slot in DB.COSMETIC_DEFAULT:
+		if not (p["look"] as Dictionary).has(slot):
+			p["look"][slot] = DB.COSMETIC_DEFAULT[slot]
+	if not DB.CLASSES.has(String(p.get("class", ""))):
+		p["class"] = "tiro"
+	Meta.apply_pending.call_deferred()
 	time_min = float(d.get("time", 400.0))
 	rollcall_done_today = bool(d.get("rollcall", false))
 	stats_changed.emit()

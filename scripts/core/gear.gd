@@ -10,7 +10,8 @@ const WEAPON_LOOK := {
 	"champion_gladius": {"len": 0.8, "tint": Color(1.0, 0.82, 0.4)},
 }
 
-static func weapon(id: String) -> Node3D:
+## finish: kılıç cilası kozmetiği (beyaz = doğal).
+static func weapon(id: String, finish: Color = Color.WHITE) -> Node3D:
 	if id == "fists" or id == "":
 		var e := Node3D.new()
 		e.name = "W_fists"
@@ -24,13 +25,16 @@ static func weapon(id: String) -> Node3D:
 	# model X (kabza yönü) -> +Z, model Z (ağız) -> +Y, model Y (yassı yüz) -> +X
 	v.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))
 	v.position = Vector3(0, 0, -L * 0.35)
-	if look["tint"] != Color.WHITE:
-		B.tint_tree(v, look["tint"])
+	var tint: Color = look["tint"]
+	if finish != Color.WHITE and id != "rudis":
+		tint = finish
+	if tint != Color.WHITE:
+		B.tint_tree(v, tint)
 	root.add_child(v)
 	return root
 
-## Kalkan. fp=true: birinci şahıs görünümü (yüz -Z yönüne bakar).
-static func shield(id: String, fp: bool = false) -> Node3D:
+## Kalkan. fp=true: birinci şahıs görünümü (yüz -Z yönüne bakar). paint: kalkan boyası kozmetiği.
+static func shield(id: String, fp: bool = false, paint: Color = Color.WHITE) -> Node3D:
 	var root := Node3D.new()
 	root.name = "S_" + id
 	if id == "none" or id == "":
@@ -38,6 +42,8 @@ static func shield(id: String, fp: bool = false) -> Node3D:
 	match id:
 		"scutum":
 			var v := B.prop_visual("scutum", 1.0)
+			if paint != Color.WHITE:
+				B.tint_tree(v, paint.lightened(0.35))
 			root.add_child(v)
 		_:
 			var specs := {
@@ -55,10 +61,10 @@ static func shield(id: String, fp: bool = false) -> Node3D:
 			disc.mesh = cm
 			disc.rotation.x = PI / 2.0
 			var m := StandardMaterial3D.new()
-			m.albedo_color = s[1]
+			m.albedo_color = s[1] if paint == Color.WHITE else paint
 			m.roughness = s[3]
 			m.metallic = 0.6 if id == "aspis" else 0.0
-			if id == "wicker":
+			if id == "wicker" and paint == Color.WHITE:
 				m.albedo_texture = B.tex("wood")
 				m.uv1_scale = Vector3(2, 2, 2)
 			disc.material_override = m

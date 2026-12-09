@@ -176,7 +176,7 @@ func _attach_trail() -> void:
 var _gear_key := ""
 ## Dükkândan alınan ya da Doktore'nin verdiği teçhizat anında ele geçsin.
 func _on_stats_changed() -> void:
-	if "%s|%s" % [Game.eq_weapon(), Game.eq_shield()] != _gear_key:
+	if "%s|%s|%s" % [Game.eq_weapon(), Game.eq_shield(), Game.look_key()] != _gear_key:
 		refresh_gear()
 
 ## Ön kol: dirsekten bileğe incelen kas, dirsek tarafında kas kabarıklığı, bilekte deri sargı;
@@ -343,16 +343,16 @@ func refresh_gear() -> void:
 		c.queue_free()
 	var wid: String = Game.eq_weapon()
 	var sid: String = Game.eq_shield()
-	_gear_key = "%s|%s" % [wid, sid]
+	_gear_key = "%s|%s|%s" % [wid, sid, Game.look_key()]
 	unarmed = wid == "fists" or not DB.ITEMS.has(wid)
 	shieldless = sid == "none" or not DB.ITEMS.has(sid)
 	if not unarmed:
-		var wn := Gear.weapon(wid)
+		var wn := Game.weapon_visual(wid)
 		weapon_holder.add_child(wn)
 		_measure_blade(wn)
 	_trail_col = Color(0.95, 0.95, 1.0, 0.42) if Fx.weapon_kind(wid) == "blade" else (Color(0.9, 0.82, 0.62, 0.22) if not unarmed else Color(1, 1, 1, 0))
 	if not shieldless:
-		shield_holder.add_child(Gear.shield(sid, true))
+		shield_holder.add_child(Game.shield_visual(sid, true))
 	_shield_grip.visible = not shieldless
 	if _manica:
 		_manica.visible = true

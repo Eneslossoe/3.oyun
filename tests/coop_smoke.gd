@@ -18,7 +18,11 @@ func _ready() -> void:
 	net = Net
 	game.p["intro_seen"] = true
 	game.p["name"] = "Ev" if role == "host" else "Misafir"
-	var r: String = net.host_game() if role == "host" else net.join_game("127.0.0.1")
+	# misafir oda koduyla katılır (loopback adresin kodu; gerçek cihazda ev sahibinin ekranındaki kod)
+	var code: String = net.ip_to_code("127.0.0.1")
+	var r: String = net.host_game() if role == "host" else net.join_code(net.format_code(code))
+	if role != "host":
+		print("[client] oda kodu: %s -> %s" % [net.format_code(code), net.code_to_ip(code)])
 	print("[%s] bağlantı: %s" % [role, r])
 	_to_root.call_deferred()
 

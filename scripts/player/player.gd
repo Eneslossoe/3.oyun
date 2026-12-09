@@ -143,7 +143,7 @@ func _build_shadow_body() -> void:
 	if Game.quality() < 1:
 		return
 	var armor := String(Game.p.get("armor", "rags"))
-	var key := "%s|%s|%s" % [armor, Game.eq_weapon(), Game.eq_shield()]
+	var key := "%s|%s|%s|%s" % [armor, Game.eq_weapon(), Game.eq_shield(), Game.look_key()]
 	if key == _shadow_key and _shadow and is_instance_valid(_shadow):
 		return
 	_shadow_key = key
@@ -152,15 +152,11 @@ func _build_shadow_body() -> void:
 	_shadow = Humanoid.new()
 	_shadow.name = "ShadowBody"
 	add_child(_shadow)
-	var model := "tiro"
-	match armor:
-		"murmillo":
-			model = "murmillo"
-		"hoplomachus", "bronze", "spartan", "champion":
-			model = "hoplo"
-	_shadow.setup(model)
-	_shadow.hold_weapon(Gear.weapon(Game.eq_weapon()))
-	_shadow.hold_shield(Gear.shield(Game.eq_shield()))
+	var bm := Game.body_model()
+	_shadow.setup(bm[0], bm[1])
+	_shadow.set_dye(Game.look_color("costume"))
+	_shadow.hold_weapon(Game.weapon_visual())
+	_shadow.hold_shield(Game.shield_visual())
 	for g in _shadow.find_children("*", "GeometryInstance3D", true, false):
 		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_shadow_anim = ""

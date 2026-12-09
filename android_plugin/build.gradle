@@ -1,0 +1,23 @@
+// Losso-i Ludus Android eklentisi: Google Play Billing + AdMob ödüllü reklam + UMP onay formu.
+// Derleme: gradle assembleRelease  ->  build/outputs/aar/LossoServices-release.aar
+// Çıktı addons/losso_services/bin/ altına kopyalanır (tools/build_android_plugin.sh).
+plugins { id 'com.android.library' version '8.6.1' }
+
+android {
+    namespace 'org.losso.services'
+    compileSdk 36
+    defaultConfig { minSdk 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    libraryVariants.all { v -> v.outputs.all { outputFileName = "LossoServices-${v.name}.aar" } }
+}
+
+dependencies {
+    compileOnly files('libs/godot-lib.template_release.aar')
+    // sürümler addons/losso_services/export_plugin.gd ile aynı olmalı
+    implementation 'com.android.billingclient:billing:8.3.0'
+    implementation 'com.google.android.gms:play-services-ads:25.5.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+}

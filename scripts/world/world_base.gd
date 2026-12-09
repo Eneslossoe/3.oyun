@@ -33,7 +33,28 @@ var rooms: Array[AABB] = []
 ## Çatılı ama bir yanı açık yerler (revak, ahır sundurması): biraz yankı, dışarısı boğuklaşmaz.
 var porches: Array[AABB] = []
 
+## Vitrin kipi (ana menü arka planı): yalnızca sahne inşa edilir; oyuncu, HUD, ağ eşitlemesi,
+## ortam sesi ve günün saati yoktur. Menü bu düğümü set_meta("showcase", saat) ile ekler.
+var showcase := false
+
 func _ready() -> void:
+	if has_meta("showcase"):
+		showcase = true
+		rng.seed = 7151
+		env = B.environment(self)
+		Flora.clear()
+		Fauna.clear()
+		build()
+		for l in get_tree().get_nodes_in_group("flicker"):
+			_flicker.append(l)
+		var day := B.apply_time(env, float(get_meta("showcase")), 1)
+		Flora.set_daylight(day)
+		Fauna.set_daylight(day)
+		for l in _flicker:
+			if is_instance_valid(l):
+				(l as OmniLight3D).set_meta("base_e", lerpf(2.6, 1.2, day))
+		showcase_ready()
+		return
 	set_meta("gameplay", true)
 	# önceki sahnenin ortam sesleri söner; bu sahne after_spawn'da kendi seslerini açar
 	Sfx.stop_amb("", 1.2)
@@ -58,6 +79,10 @@ func _ready() -> void:
 	_update_lighting(true)
 	after_spawn()
 	Game.crumb("%s: hazır" % name)
+
+## Alt sınıf: vitrin kipinde inşadan sonra (menü arka planı canlandırması).
+func showcase_ready() -> void:
+	pass
 
 ## Alt sınıf: sahneyi inşa et (spawns doldur).
 func build() -> void:
@@ -119,6 +144,11 @@ func _spawn_player() -> void:
 	player.hud = hud
 
 func _process(delta: float) -> void:
+	if showcase:
+		for l in _flicker:
+			if is_instance_valid(l):
+				(l as OmniLight3D).light_energy = (l as OmniLight3D).get_meta("base_e", 1.6) * (0.85 + 0.3 * randf())
+		return
 	# NPC durum yayını (ev sahibi)
 	if Net.online and Net.is_host() and Net.players.size() > 1 and not npcs.is_empty():
 		_npc_sync_t -= delta

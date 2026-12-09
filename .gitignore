@@ -10,3 +10,8 @@ build/
 assets/models/hands/*.bin
 __pycache__/
 *.zip
+android_plugin/libs/
+android_plugin/build/
+android_plugin/.gradle/
+android_plugin/local.properties
+*.keystore

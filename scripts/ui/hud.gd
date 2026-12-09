@@ -805,8 +805,7 @@ func open_pause() -> void:
 	var box := _open_modal("pause", "DURAKLATILDI", 520, 0)
 	box.add_child(UIK.label("%s  ·  %s" % [I18n.t(Game.day_name()), Game.time_text()], 20, UIK.C_DIM, HORIZONTAL_ALIGNMENT_CENTER))
 	if Net.online:
-		var ips := ", ".join(Net.local_ips())
-		box.add_child(UIK.label(("Oda IP: %s" % ips) if Net.is_host() else "Co-op oturumundasın", 18, Color(0.7, 0.9, 1), HORIZONTAL_ALIGNMENT_CENTER))
+		box.add_child(UIK.label(("Oda kodu: %s" % Net.format_code(Net.room_code)) if Net.is_host() and Net.room_code != "" else "Co-op oturumundasın", 18, Color(0.7, 0.9, 1), HORIZONTAL_ALIGNMENT_CENTER))
 	box.add_child(UIK.button("Devam Et", close_modal))
 	box.add_child(UIK.button("Karakter", func():
 		close_modal()
