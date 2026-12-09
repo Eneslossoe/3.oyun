@@ -23,6 +23,7 @@ var dur := 6.0
 var started := false
 var start_t := 0.0
 var _frame := 0
+var _booted := false
 var _setup_done := false
 var _previews := 0
 # dövüş çekimi
@@ -45,38 +46,48 @@ func _initialize() -> void:
 	shot = a[0] if a.size() > 0 else "duel"
 	preview_dir = a[1] if a.size() > 1 else ""
 	game = root.get_node("Game")
+	game.subtitle.connect(func(sp: String, tx: String, _tt: float) -> void:
+		print("[reel] sub frame=%d %s: %s" % [_frame, sp, tx]))
+
+## _initialize, autoload'ların _ready'sinden ÖNCE çalışır; Game._ready profili
+## sıfırladığı için ayarlar ilk karede yapılır, sahne de ondan sonra yüklenir.
+func _boot() -> void:
 	root.get_node("I18n").set_lang("tr")
 	game.settings["lang"] = "tr"
 	game.settings["touch"] = true
-	game.p["intro_seen"] = true
-	game.p["hint_combat"] = true
-	game.p["hint_combat2"] = true
-	game.subtitle.connect(func(sp: String, tx: String, _tt: float) -> void:
-		print("[reel] sub frame=%d %s: %s" % [_frame, sp, tx]))
+	var scene := ""
 	match shot:
 		"duel", "hero":
-			change_scene_to_file("res://scenes/main_menu.tscn")
+			scene = "res://scenes/main_menu.tscn"
 		"menu":
 			game.new_profile("Losso", "trak")
 			game.p["denarii"] = 12450
 			game.p["level"] = 7
 			game.save_game(true)
-			change_scene_to_file("res://scenes/main_menu.tscn")
+			scene = "res://scenes/main_menu.tscn"
 		"arena_intro":
 			game.spawn_tag = "exhibition:"
-			change_scene_to_file("res://scenes/arena.tscn")
+			scene = "res://scenes/arena.tscn"
 		"fight":
+			game.p["class"] = "murmillo"
+			game.p["level"] = 7
+			game.p["str"] = 14
+			for it in ["gladius", "scutum", "murmillo"]:
+				(game.p["owned"] as Array).append(it)
 			game.p["weapon"] = "gladius"
 			game.p["shield"] = "scutum"
 			game.p["armor"] = "murmillo"
-			game.p["str"] = 30
-			game.p["level"] = 4
+			game.p["hp"] = game.max_hp()
 			game.spawn_tag = "exhibition:"
-			change_scene_to_file("res://scenes/arena.tscn")
+			scene = "res://scenes/arena.tscn"
 		"ludus_day", "ludus_night", "aerial":
-			change_scene_to_file("res://scenes/ludus.tscn")
+			scene = "res://scenes/ludus.tscn"
 		"town":
-			change_scene_to_file("res://scenes/town.tscn")
+			scene = "res://scenes/town.tscn"
+	game.p["intro_seen"] = true
+	game.p["hint_combat"] = true
+	game.p["hint_combat2"] = true
+	change_scene_to_file(scene)
 
 func _smooth(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
@@ -222,6 +233,10 @@ func _process(delta: float) -> bool:
 		return true
 	if hour >= 0.0:
 		game.time_min = hour * 60.0
+	if not _booted:
+		_booted = true
+		_boot()
+		return false
 	var sc := current_scene
 	if sc == null:
 		return false
@@ -388,6 +403,13 @@ func _fight(sc: Node, delta: float) -> bool:
 		Input.action_press("interact")
 		return false
 	Input.action_release("interact")
+	# sersemleyen rakibi öldürmeden infaz fırsatını bekle
+	if bool(foe.get("dazed")):
+		Input.action_release("attack")
+		Input.action_release("block")
+		if d.length() > 1.5:
+			pl.global_position += d.normalized() * delta * 2.0
+		return false
 	# rakip sunucu sustuktan sonra laf atınca biz de bir kez meydan okuyalım
 	if not _taunted and t > 26.0 and bool(pl.call("_can_taunt")):
 		_taunted = true
