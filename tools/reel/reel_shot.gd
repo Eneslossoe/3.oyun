@@ -438,7 +438,9 @@ func _fight(sc: Node, delta: float) -> bool:
 		var stam: float = float(game.p["stamina"])
 		var foe_st := String(foe.get("state"))
 		_heavy_t -= delta
-		if foe_st == "stagger" and _heavy_t <= 0.0 and stam > 30.0:
+		# canı azalınca ağır vuruş yok: hafif darbeyle sersemlesin, infaz edilsin
+		var heavy_ok: bool = fhp > float(foe.get("max_hp")) * 0.45
+		if foe_st == "stagger" and heavy_ok and _heavy_t <= 0.0 and stam > 30.0:
 			# sersemleyen rakibe ağır (basılı tutulan) vuruş
 			Input.action_press("attack")
 			if fmod(t, 1.0) > 0.85:
