@@ -362,7 +362,8 @@ func _fight(sc: Node, delta: float) -> bool:
 		Input.action_release("block")
 		if t - _won_t > 7.0:
 			print("[reel] end_frame=%d" % _frame)
-			quit()
+			# infazsız zafer tanıtım için eksik: kayıt betiği yeniden dener
+			quit(0 if _fin_logged else 3)
 			return true
 		return false
 	if st == "defeat_wait" or st == "done":
@@ -438,8 +439,9 @@ func _fight(sc: Node, delta: float) -> bool:
 		var stam: float = float(game.p["stamina"])
 		var foe_st := String(foe.get("state"))
 		_heavy_t -= delta
-		# canı azalınca ağır vuruş yok: hafif darbeyle sersemlesin, infaz edilsin
-		var heavy_ok: bool = fhp > float(foe.get("max_hp")) * 0.45
+		# ağır vuruş sendeletir; rakip ölmeden sersemlesin (infaz fırsatı) diye canı
+		# bir ağır vuruşu kaldıramayacak kadar azsa yalnız hafif vuruş
+		var heavy_ok: bool = fhp > 118.0
 		if foe_st == "stagger" and heavy_ok and _heavy_t <= 0.0 and stam > 30.0:
 			# sersemleyen rakibe ağır (basılı tutulan) vuruş
 			Input.action_press("attack")
