@@ -173,6 +173,35 @@ CAPTIONS = {
 }
 
 
+def subtitle(tmp, speaker, text, width=960):
+    """Diyalog altyazısı: altın konuşan adı + krem satır(lar), yarı saydam koyu zemin."""
+    fs = Face("marcellus", 38, tmp)
+    ft = Face("marcellus", 52, tmp)
+    words, lines, cur = text.split(), [], ""
+    for w_ in words:
+        t = (cur + " " + w_).strip()
+        if ft.width(t) > width - 60 and cur:
+            lines.append(cur)
+            cur = w_
+        else:
+            cur = t
+    if cur:
+        lines.append(cur)
+    lh = 64
+    h = 30 + 48 + lh * len(lines) + 26
+    img = Image.new("RGBA", (W, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    x0 = (W - width) // 2
+    d.rounded_rectangle([x0, 0, x0 + width, h - 1], radius=22, fill=(10, 6, 4, 165))
+    name = speaker.upper()
+    fs.draw(d, ((W - fs.width(name, 4)) / 2, 24), name, GOLD, 4)
+    y = 30 + 48
+    for l in lines:
+        ft.draw(d, ((W - ft.width(l)) / 2, y), l, CREAM)
+        y += lh
+    return img
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out, exist_ok=True)

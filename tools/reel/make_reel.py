@@ -117,8 +117,17 @@ def plan(raw):
         reply = [s for s in fm["subs"] if s[1] == "Sen" and f0 < s[0] <= f0 + 6 * FPS]
         if reply:
             d = min(6.5, max(d, sec(reply[0][0] - f0) + max(2.2, 0.075 * len(reply[0][2]) + 0.8)))
-        segs.append(("fight", "framed", sec(f0) - 0.35, d, "c_taunt", 1.0))
-        fight_end = sec(f0) - 0.35 + d
+        ss0 = sec(f0) - 0.35
+        lines = [x for x in fm["subs"] if f0 <= x[0] < f0 + d * FPS and not x[1].startswith("Praeco") and x[1] != "Doktore"]
+        subs = []
+        for k, (fr, spk, tx) in enumerate(lines):
+            a0 = sec(fr) - ss0
+            a1 = min(d - 0.1, a0 + max(1.8, 0.07 * len(tx) + 1.0))
+            if k + 1 < len(lines):
+                a1 = min(a1, sec(lines[k + 1][0]) - ss0 - 0.05)
+            subs.append((a0, a1, "Sen" if spk == "Sen" else spk, tx))
+        segs.append(("fight", "framed", ss0, d, "c_taunt", 1.0, subs))
+        fight_end = ss0 + d
     t_fin = sec(fm["finisher"][0]) if "finisher" in fm else None
     slow = [sec(f) for f in fm.get("slowmo", []) if sec(f) - 1.4 >= fight_end - 1.0 and (t_fin is None or sec(f) < t_fin - 4.0)]
     hits = [sec(f) for f in fm.get("hit", []) if sec(f) > fight_end]
@@ -129,14 +138,18 @@ def plan(raw):
         c = max(hits, key=lambda h: sum(1 for x in hits if h <= x < h + 3.5)) + 0.6
     else:
         c = sec(fm["start_frame"][0]) + 20.0
-    c0 = max(c - 1.4, fight_end)
-    if t_fin is not None:
-        c0 = min(c0, t_fin - 0.3 - 3.4)
-    segs.append(("fight", "crop", c0, 3.4, "c_combat", 1.0))
+    won = sec(fm["won_frame"][0]) if "won_frame" in fm else None
+    limit = (t_fin - 0.3) if t_fin is not None else (won + 0.4 if won is not None else 1e9)
+    c0 = max(fight_end, min(max(c - 1.4, fight_end), limit - 3.4))
+    cd = min(3.4, limit - c0)
+    if cd >= 1.2:
+        segs.append(("fight", "crop", c0, cd, "c_combat", 1.0))
+        fight_end = c0 + cd
     if t_fin is not None:
         segs.append(("fight", "crop", t_fin - 0.3, 3.4, "c_finish", 1.0))
-    if "won_frame" in fm:
-        segs.append(("fight", "framed", max(sec(fm["won_frame"][0]) + 0.4, (t_fin or 0.0) + 3.1), 2.6, "c_win", 1.0))
+        fight_end = t_fin + 3.1
+    if won is not None:
+        segs.append(("fight", "framed", max(won + 0.4, fight_end), 2.6, "c_win", 1.0))
     if "_show_coop" in mk:
         # ödüller ekranı gelmeden kes
         c_end = sec(mk["_show_rewards"][0]) - 0.05 if "_show_rewards" in mk else 1e9
@@ -144,6 +157,18 @@ def plan(raw):
         segs.append(("menu", "framed", c_st, min(2.4, c_end - c_st), "c_coop", 0.0))
     segs.append(("duel", "end", start_of("duel", 2.5), 3.6, "end_card", 0.0))
     return segs
+
+
+_CARDS = None
+
+
+def cards_mod():
+    global _CARDS
+    if _CARDS is None:
+        sys.path.insert(0, HERE)
+        import cards as _c
+        _CARDS = _c
+    return _CARDS
 
 
 def run(cmd):
@@ -156,7 +181,8 @@ def run(cmd):
 
 def render_segment(raw, cards, i, seg, tmp, cont=False):
     """cont: önceki kesitle aynı başlık sürüyor (başlık yeniden belirmesin)."""
-    shot, layout, ss, dur, card, gain = seg
+    shot, layout, ss, dur, card, gain = seg[:6]
+    subs = seg[6] if len(seg) > 6 else []
     src = os.path.join(raw, shot + ".avi")
     out = os.path.join(tmp, "seg_%02d.mp4" % i)
     ss = max(0.0, ss)
@@ -181,7 +207,16 @@ def render_segment(raw, cards, i, seg, tmp, cont=False):
     cap_fade = "fade=t=in:st=0.1:d=0.35:alpha=1" if layout != "end" else "fade=t=in:st=0:d=0.5:alpha=1"
     if cont:
         cap_fade = "null"
-    vf += "[1:v]format=rgba,%s[cap];[b][cap]overlay=0:0,format=yuv420p" % cap_fade
+    vf += "[1:v]format=rgba,%s[cap];[b][cap]overlay=0:0" % cap_fade
+    # diyalog altyazıları (çerçeveli görüntünün altında)
+    sub_inputs = []
+    for k, (a0, a1, spk, tx) in enumerate(subs):
+        sp = os.path.join(tmp, "sub_%02d_%d.png" % (i, k))
+        cards_mod().subtitle(os.path.join(cards, "_fonts"), spk, tx).save(sp)
+        sub_inputs += ["-loop", "1", "-t", "%.3f" % dur, "-i", sp]
+        vf += (",null[s%d];[%d:v]format=rgba,fade=t=in:st=%.2f:d=0.15:alpha=1,fade=t=out:st=%.2f:d=0.15:alpha=1[t%d];"
+               "[s%d][t%d]overlay=0:1440:enable='between(t,%.2f,%.2f)'") % (k, 2 + k, a0, max(a0, a1 - 0.15), k, k, k, a0, a1)
+    vf += ",format=yuv420p"
     if fade_in:
         vf += ",fade=t=in:st=0:d=%.2f" % fade_in
     if layout == "end":
@@ -194,9 +229,9 @@ def render_segment(raw, cards, i, seg, tmp, cont=False):
     else:
         af = None
         extra = ["-f", "lavfi", "-t", "%.3f" % dur, "-i", "anullsrc=r=48000:cl=stereo"]
-        amap = "2:a"
+        amap = "%d:a" % (2 + len(subs))
     cmd = ["ffmpeg", "-y", "-v", "error", "-ss", "%.3f" % ss, "-t", "%.3f" % dur, "-i", src,
-           "-loop", "1", "-t", "%.3f" % dur, "-i", cap] + extra
+           "-loop", "1", "-t", "%.3f" % dur, "-i", cap] + sub_inputs + extra
     fc = vf + (";" + af if af else "")
     cmd += ["-filter_complex", fc, "-map", "[v]", "-map", amap, "-r", str(FPS), "-t", "%.3f" % dur,
             "-c:v", "libx264", "-preset", "medium", "-crf", "15", "-pix_fmt", "yuv420p",
