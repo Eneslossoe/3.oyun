@@ -24,6 +24,7 @@ var started := false
 var start_t := 0.0
 var _frame := 0
 var _booted := false
+var _foe_spoke_t := -1.0
 var _setup_done := false
 var _previews := 0
 # dövüş çekimi
@@ -47,7 +48,9 @@ func _initialize() -> void:
 	preview_dir = a[1] if a.size() > 1 else ""
 	game = root.get_node("Game")
 	game.subtitle.connect(func(sp: String, tx: String, _tt: float) -> void:
-		print("[reel] sub frame=%d %s: %s" % [_frame, sp, tx]))
+		print("[reel] sub frame=%d %s: %s" % [_frame, sp, tx])
+		if _foe_spoke_t < 0.0 and not sp.begins_with("Praeco") and sp != "Sen" and sp != "Doktore":
+			_foe_spoke_t = t)
 
 ## _initialize, autoload'ların _ready'sinden ÖNCE çalışır; Game._ready profili
 ## sıfırladığı için ayarlar ilk karede yapılır, sahne de ondan sonra yüklenir.
@@ -410,8 +413,9 @@ func _fight(sc: Node, delta: float) -> bool:
 		if d.length() > 1.5:
 			pl.global_position += d.normalized() * delta * 2.0
 		return false
-	# rakip sunucu sustuktan sonra laf atınca biz de bir kez meydan okuyalım
-	if not _taunted and t > 26.0 and bool(pl.call("_can_taunt")):
+	# rakip laf atınca hemen cevap verelim (infaz anına denk gelmesin)
+	if not _taunted and _foe_spoke_t > 0.0 and t > _foe_spoke_t + 2.8 \
+			and float(foe.get("hp")) > float(foe.get("max_hp")) * 0.45 and bool(pl.call("_can_taunt")):
 		_taunted = true
 		print("[reel] taunt frame=%d" % _frame)
 		pl.call("_do_taunt")

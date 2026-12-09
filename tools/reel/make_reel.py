@@ -109,13 +109,19 @@ def plan(raw):
     # dövüş: rakibin ilk lafı, ağır çekimli savunma ya da vuruşlar, infaz, zafer
     fm = marks(raw, "fight")
     taunt = [s for s in fm["subs"] if not s[1].startswith("Praeco") and s[1] != "Sen" and s[1] != "Doktore"]
+    fight_end = 0.0  # aynı görüntü iki kez kullanılmasın
     if taunt:
         f0, _sp, text = taunt[0]
-        d = max(3.2, 0.09 * len(text) + 1.0)
+        d = max(3.2, 0.065 * len(text) + 1.0)
+        # oyuncunun cevabı hemen ardından geliyorsa onu da al
+        reply = [s for s in fm["subs"] if s[1] == "Sen" and f0 < s[0] <= f0 + 6 * FPS]
+        if reply:
+            d = min(6.5, max(d, sec(reply[0][0] - f0) + max(2.2, 0.075 * len(reply[0][2]) + 0.8)))
         segs.append(("fight", "framed", sec(f0) - 0.35, d, "c_taunt", 1.0))
+        fight_end = sec(f0) - 0.35 + d
     t_fin = sec(fm["finisher"][0]) if "finisher" in fm else None
-    slow = [sec(f) for f in fm.get("slowmo", []) if t_fin is None or sec(f) < t_fin - 4.0]
-    hits = [sec(f) for f in fm.get("hit", [])]
+    slow = [sec(f) for f in fm.get("slowmo", []) if sec(f) - 1.4 >= fight_end - 1.0 and (t_fin is None or sec(f) < t_fin - 4.0)]
+    hits = [sec(f) for f in fm.get("hit", []) if sec(f) > fight_end]
     if slow:
         c = slow[0]
     elif hits:
@@ -123,13 +129,19 @@ def plan(raw):
         c = max(hits, key=lambda h: sum(1 for x in hits if h <= x < h + 3.5)) + 0.6
     else:
         c = sec(fm["start_frame"][0]) + 20.0
-    segs.append(("fight", "crop", c - 1.4, 3.4, "c_combat", 1.0))
+    c0 = max(c - 1.4, fight_end)
+    if t_fin is not None:
+        c0 = min(c0, t_fin - 0.3 - 3.4)
+    segs.append(("fight", "crop", c0, 3.4, "c_combat", 1.0))
     if t_fin is not None:
         segs.append(("fight", "crop", t_fin - 0.3, 3.4, "c_finish", 1.0))
     if "won_frame" in fm:
-        segs.append(("fight", "framed", sec(fm["won_frame"][0]) + 0.4, 2.6, "c_win", 1.0))
+        segs.append(("fight", "framed", max(sec(fm["won_frame"][0]) + 0.4, (t_fin or 0.0) + 3.1), 2.6, "c_win", 1.0))
     if "_show_coop" in mk:
-        segs.append(("menu", "framed", sec(mk["_show_coop"][0]) + 0.8, 2.4, "c_coop", 0.0))
+        # ödüller ekranı gelmeden kes
+        c_end = sec(mk["_show_rewards"][0]) - 0.05 if "_show_rewards" in mk else 1e9
+        c_st = sec(mk["_show_coop"][0]) + 0.55
+        segs.append(("menu", "framed", c_st, min(2.4, c_end - c_st), "c_coop", 0.0))
     segs.append(("duel", "end", start_of("duel", 2.5), 3.6, "end_card", 0.0))
     return segs
 
@@ -163,7 +175,7 @@ def render_segment(raw, cards, i, seg, tmp, cont=False):
         vf = ("[0:v]split[a][c];"
               "[a]scale=-2:%d,crop=%d:%d,gblur=sigma=28,eq=brightness=-0.15[bg];"
               "[c]crop=ih*4/5:ih,scale=%d:%d:flags=lanczos[fg];"
-              "[bg][fg]overlay=0:(H-h)/2+120,setsar=1[b];") % (H, W, H, W, int(W * 5 / 4))
+              "[bg][fg]overlay=0:H-h-40,setsar=1[b];") % (H, W, H, W, int(W * 5 / 4))
     else:  # end: bulanık sahne üstünde kapanış kartı
         vf = ("[0:v]scale=%d:%d:flags=lanczos,gblur=sigma=14,setsar=1[b];") % (W, H)
     cap_fade = "fade=t=in:st=0.1:d=0.35:alpha=1" if layout != "end" else "fade=t=in:st=0:d=0.5:alpha=1"
@@ -227,7 +239,7 @@ def edit(args):
           "loudnorm=I=-14:TP=-1.5:LRA=11[a]") % (MUSIC_FROM, total, vol, total - 2.2)
     out = os.path.abspath(args.out)
     run(["ffmpeg", "-y", "-v", "error", "-i", body, "-i", MUSIC, "-filter_complex", fc,
-         "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "slow", "-crf", "18",
+         "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-maxrate", "10M", "-bufsize", "20M",
          "-profile:v", "high", "-level", "4.1", "-pix_fmt", "yuv420p", "-r", str(FPS),
          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", out])
     print("video:", out, "süre %.1f sn" % total)
