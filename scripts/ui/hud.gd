@@ -571,7 +571,7 @@ func _process(delta: float) -> void:
 	_phase_lbl.text = I18n.t(Game.phase_text()) + (I18n.t("  ·  TURNUVA GÜNÜ") if Game.is_tournament_day() else "")
 	var hp_frac := float(p["hp"]) / Game.max_hp()
 	var low := clampf((0.35 - hp_frac) / 0.35, 0.0, 1.0)
-	var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.008)
+	var pulse := 0.75 + 0.25 * sin(Game.clock() * 8.0)
 	_vignette.modulate.a = lerpf(_vignette.modulate.a, low * pulse, minf(1.0, delta * 5.0))
 	if _flash.color.a > 0.0:
 		_flash.color.a = maxf(0.0, _flash.color.a - delta * 1.6)
@@ -623,7 +623,7 @@ func _process(delta: float) -> void:
 		_big.modulate.a = a
 		_big_sub.modulate.a = a
 	# kritik ihtiyaç: çubuk kırmızı yanıp söner (simgesiyle birlikte)
-	var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.008)
+	var blink := 0.55 + 0.45 * sin(Game.clock() * 8.0)
 	for k in ["hunger", "energy", "bladder"]:
 		var bad: bool = (float(p[k]) > 80.0) if k == "bladder" else (float(p[k]) < 20.0)
 		var bar := _need_bars[k] as ProgressBar

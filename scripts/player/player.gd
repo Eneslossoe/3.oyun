@@ -592,7 +592,7 @@ func _combat(delta: float) -> void:
 	var want_block := Input.is_action_pressed("block") and _atk in ["", "charge"] and _stagger <= 0.0 and _activity.is_empty()
 	if want_block and not blocking:
 		blocking = true
-		_block_start = Time.get_ticks_msec() / 1000.0
+		_block_start = Game.clock()
 		if _atk == "charge":
 			_atk = ""
 			vm.charge(0.0)
@@ -690,7 +690,7 @@ func _do_hit(heavy: bool) -> void:
 	var dmg := Game.attack_damage(heavy)
 	if heavy and Game.has_perk("kemik"):
 		dmg *= 1.15
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Game.clock()
 	_combo = _combo.filter(func(c): return now - float(c[1]) < 2.6)
 	for i in range(min(count, targets.size())):
 		var t: Node = targets[i][1]
@@ -975,7 +975,7 @@ func take_hit(dmg: float, from_pos: Vector3, heavy: bool, attacker_name: String 
 		_hit_event("blocked", true)
 		return "blocked"
 	if blocking and facing:
-		var now := Time.get_ticks_msec() / 1000.0
+		var now := Game.clock()
 		var win := PERFECT_WIN * (1.5 if Game.has_perk("genis") else 1.0)
 		var sp := _my_shield_point()
 		var nrm := to.normalized()

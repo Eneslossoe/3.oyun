@@ -58,7 +58,7 @@ func _ready() -> void:
 	_tts_init()
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return Game.clock()
 
 func _process(_delta: float) -> void:
 	# TTS bekçisi: bazı motorlar "bitti" bildirmez; tahmini süre aşılınca sıradakine geç

@@ -289,7 +289,7 @@ func add_wound(world_pos: Vector3, radius: float, dir: Vector3 = Vector3.ZERO) -
 	if _wounds.size() >= 8:
 		_wounds.pop_front()
 	var bp := skel.get_bone_global_pose(best)
-	_wounds.append([best, bp.affine_inverse() * lp, radius, Time.get_ticks_msec() / 1000.0, (bp.basis.inverse() * ldir).normalized()])
+	_wounds.append([best, bp.affine_inverse() * lp, radius, Game.clock(), (bp.basis.inverse() * ldir).normalized()])
 	if _wound_mat == null:
 		_wound_mat = ShaderMaterial.new()
 		_wound_mat.shader = WOUND_SHADER
@@ -310,7 +310,7 @@ func _update_wounds() -> void:
 	if skel == null or _wound_mat == null:
 		return
 	var sc := skel.global_basis.get_scale().x
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Game.clock()
 	var arr := PackedVector4Array()
 	var dirs := PackedVector4Array()
 	for w in _wounds:

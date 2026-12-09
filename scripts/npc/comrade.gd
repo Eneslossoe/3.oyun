@@ -29,7 +29,7 @@ func hittable_by(attacker: Node) -> bool:
 
 ## İdman dışında vurulmaya çalışıldı: hasar yok, sadece tepki.
 func friendly_bump(attacker: Node) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Game.clock()
 	if now - _bump_t < 4.0:
 		return
 	_bump_t = now
@@ -78,7 +78,7 @@ func _maybe_greet(delta: float) -> void:
 	var pl := _local_player()
 	if pl == null or pl.global_position.distance_to(global_position) > 3.2:
 		return
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Game.clock()
 	if now - _greet_last < 25.0 or Voice.is_speaking(self):
 		return
 	_greet_cd = randf_range(150.0, 260.0)

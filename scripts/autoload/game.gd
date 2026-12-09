@@ -630,7 +630,18 @@ func day_name() -> String:
 func is_tournament_day() -> bool:
 	return int(p.get("day", 1)) % 3 == 0
 
+## Gerçek saat (sn): oyun içi süre pencereleri (mükemmel savunma, kombo, anons sırası) bununla
+## ölçülür. Movie Maker kaydında (tanıtım videosu) kare saatine bağlanır: kayıt gerçek zamandan
+## çok yavaş ilerlese de bu süreler oyunda olduğu gibi kalır.
+var _movie := OS.has_feature("movie")
+var _movie_clock := 0.0
+
+func clock() -> float:
+	return _movie_clock if _movie else Time.get_ticks_msec() / 1000.0
+
 func _process(delta: float) -> void:
+	if _movie:
+		_movie_clock += delta / maxf(Engine.time_scale, 0.01)
 	# ağaç LOD'u (yakın 3B / uzak düzlem) için bakış noktası; gölge geçişinde de aynı kalsın
 	var cam := get_viewport().get_camera_3d()
 	if cam:
