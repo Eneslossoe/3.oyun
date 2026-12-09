@@ -101,7 +101,7 @@ def plan(raw):
         segs.append(("menu", "framed", sec(mk["_show_glad"][0]) + 0.9, 1.4, "c_menu", 0.0))
         segs.append(("menu", "framed", sec(mk["_show_equip"][0]) + 0.9, 1.3, "c_menu", 0.0))
         segs.append(("menu", "framed", sec(mk["_show_shop"][0]) + 0.9, 1.3, "c_menu", 0.0))
-    segs.append(("ludus_day", "portrait", start_of("ludus_day", 0.6), 3.0, "c_ludus", 0.0))
+    segs.append(("ludus_day", "portrait", start_of("ludus_day", 0.75), 2.4, "c_ludus", 0.0))
     segs.append(("aerial", "portrait", start_of("aerial", 1.0), 2.7, "c_aerial", 0.0))
     segs.append(("town", "portrait", start_of("town", 1.5), 2.7, "c_town", 0.0))
     segs.append(("ludus_night", "portrait", start_of("ludus_night", 1.8), 2.7, "c_night", 0.0))
