@@ -94,6 +94,88 @@ const ARENA_ANNOUNCE := [
 	"Karşısında... korkunç %s!",
 ]
 
+# ------------------------------------------------------------------ arenada rakibin lafları
+# Rakip dövüş boyunca oyuncuya bağırır (ses: gladiator_a..d). Oyuncu meydan okursa cevap verir.
+const TAUNT_START := [
+	"Bugün kum senin kanını içecek!",
+	"Gel bakalım, çaylak! Seni tribünlere ibret yapacağım.",
+	"Efes seni son kez görüyor!",
+	"Annene veda ettin mi? Etmediysen geç kaldın.",
+	"Kalabalığı duyuyor musun? Senin sonunu istiyorlar.",
+	"Ludus Kallistratos mu? Oranın adamları hep çabuk düşer.",
+	"Tanrılar bugün benden yana, haberin olsun!",
+	"Korkma. Çabuk bitireceğim.",
+]
+const TAUNT_UNARMED := [
+	"Yumruklarla mı geldin? Bu bir şaka mı?",
+	"Silahın bile yok! Seni kemiklerinden tanıyacaklar.",
+	"Çıplak elle mi? Cesaretine saygım var, aklına yok.",
+]
+const TAUNT_HIT := [
+	"Acıdı mı?",
+	"Bu daha başlangıç!",
+	"Kalkanını kaldır, zavallı!",
+	"Kanını gördüler! Duyuyor musun nasıl bağırıyorlar?",
+	"Bir daha! Bir daha!",
+	"Yavaşsın, çaylak. Çok yavaş.",
+	"Bunu sana Doktore mi öğretti? Ona selamımı söyle.",
+]
+const TAUNT_HURT := [
+	"Hah! Sinek ısırığı!",
+	"Buna mı vuruş diyorsun?",
+	"Lanet olsun!",
+	"Bunu ödeyeceksin!",
+	"İyi vurdun. Ama yetmez!",
+	"Benim kanımı mı akıttın? Seni gebertirim!",
+]
+const TAUNT_BLOCK := [
+	"Boşuna uğraşma!",
+	"Bu kalkanı geçemezsin!",
+	"Hep aynı yerden mi vuracaksın?",
+	"Hamleni gözlerinden okuyorum.",
+]
+const TAUNT_PARRIED := [
+	"Şanslı bir savuşturma!",
+	"Bir daha olmaz!",
+	"Fena değil. Hiç fena değil.",
+]
+const TAUNT_LOW := [
+	"Daha bitmedi!",
+	"Tanrılar, bana güç verin!",
+	"Ayaktayım! Hâlâ ayaktayım!",
+	"Beni yere sermeden zafer yok, çaylak!",
+]
+const TAUNT_PLAYER_LOW := [
+	"Diz çök! Halk ölümünü istiyor!",
+	"Son nefesini iyi kullan.",
+	"Bitti, çaylak. Kabul et artık.",
+	"Bak, başparmaklar aşağıyı gösteriyor!",
+]
+const TAUNT_WIN := [
+	"Kum kanınla doydu!",
+	"Kalabalık! Bana bakın! Zafer benim!",
+	"Bir dahaki sefere, çaylak. Eğer bir dahaki sefer olursa.",
+]
+## Oyuncu meydan okuyunca rakibin cevabı
+const TAUNT_REPLY := [
+	"Konuşma, dövüş!",
+	"Sözlerin kılıcından keskin.",
+	"Bağır bakalım! Ölürken de böyle bağıracak mısın?",
+	"Laf çok, cesaret yok!",
+	"Gel de bunu yüzüme söyle!",
+	"Seni susturmak bana zevk verecek.",
+]
+## Oyuncunun meydan okuması (dövüşte El / E düğmesi)
+const PLAYER_TAUNTS := [
+	"Gel de al, korkak!",
+	"Efes bugün benim adımı haykıracak!",
+	"Kalkanının arkasından çık da yüzünü göreyim!",
+	"Bu kadar mı? Daha ısınmadım bile!",
+	"Kalabalık! Bu adamın sonunu izleyin!",
+	"Kılıcını kaldır, seni bekliyorum!",
+	"Yoruldun mu? Nefesin kesildi bile!",
+]
+
 const PHILOSOPHER_LINES := [
 	"Efesli Herakleitos ne der bilir misin? 'Aynı ırmakta iki kez yıkanılmaz.' Arenada da aynı rakiple iki kez dövüşülmez.",
 	"Her şey akar, gladyatör. Bugün köle, yarın kahraman... ya da toz.",

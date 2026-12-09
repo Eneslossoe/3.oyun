@@ -1,5 +1,25 @@
 # Değişiklik Günlüğü
 
+## 0.7.2 — Arena: ses, zorluk ve rakip
+- **Gerçekçi acı sesleri:** Sentetik inlemeler yerine gerçek insan kayıtları (OpenGameArt, CC0):
+  oyuncu ve rakipler için ayrı acı, inleme, efor, ölüm ve savaş çığlıkları. Her dövüşçünün sesi
+  kendine özgü perdede; aynı anda üst üste binmez.
+- **Sunucu (Praeco) anonsları:** Cümleler artık sıraya giriyor; biri bitmeden diğeri başlamıyor,
+  yarıda kesilmiyor. Altyazı ses başladığında çıkıyor ve sesin süresi kadar kalıyor. Tur, sunucu
+  sözünü bitirmeden başlamıyor. Altyazıda sunucu ve rakip aynı anda iki satır olarak görünebiliyor.
+- **Daha zor arena:** Arena rakipleri daha dayanıklı (%30 can), daha sert vuruyor, daha zor
+  sersemliyor, daha sık blok yapıyor; bloktan sonra anında karşı saldırı, seviyeye göre aldatma
+  (feint) ve seri saldırı (kombo) yapıyor. Hafif vuruşlarla art arda sersemletme kilidi kalktı:
+  sersemlemeden sonra kısa bir toparlanma koruması var, ağır saldırının hazırlığında hafif vuruşla
+  kesilmiyor. Final rakibi (Şampiyon) ayrıca güçlü.
+- **Konuşan rakip:** Arena rakibi dövüş başında meydan okuyor (çıplak elle geldiysen alay ediyor),
+  vurunca, yara alınca, blok/savuşturmada, canı azalınca ve seni yere serince bağırıyor. Her rakibin
+  dört farklı gladyatör sesinden biri var.
+- **Meydan oku:** Arenada dövüşürken Etkileşim (E / El) düğmesiyle rakibe laf atabilirsin; halk
+  coşar, rakip öfkelenip cevap verir ve bir süre daha saldırgan dövüşür.
+- **Savaş müzikleri:** Turnuvada ilk tur, ara turlar ve final için ayrı orkestral savaş parçaları;
+  gösteri dövüşlerinde ayrı bir savaş teması (OpenGameArt, CC0).
+
 ## 0.7.1 — Görsel ve dil düzeltmeleri
 - **Dil:** Oyun Türkçeyken arayüzün bir kısmı İngilizce görünüyordu (çeviri motoru eksik
   çevirilerde İngilizceye düşüyordu). Artık İngilizce tablo yalnızca İngilizce seçiliyken

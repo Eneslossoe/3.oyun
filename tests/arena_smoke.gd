@@ -92,10 +92,17 @@ func _process(delta: float) -> bool:
 				if k != g and (int(t * 1.3) + k.length()) % 2 == 0:
 					pl._look_acc = dirs[k]
 					break
-			if fmod(t, 0.5) < 0.12:
-				Input.action_press("attack")
-			else:
+			# arena rakibi artık güçlü: vuruş gelirken kalkan kaldır (mükemmel savunma), sonra vur
+			var tts: float = foe.time_to_strike()
+			if foe.state == "windup" and tts >= 0.0 and tts < 0.28:
 				Input.action_release("attack")
+				Input.action_press("block")
+			else:
+				Input.action_release("block")
+				if fmod(t, 0.5) < 0.12:
+					Input.action_press("attack")
+				else:
+					Input.action_release("attack")
 			if t - _last_print > 3.0:
 				_last_print = t
 				print("[arena]   %s lv%d hp=%.0f state=%s | oyuncu hp=%.0f" % [foe.display_name, foe.level, foe.hp, foe.state, game.p["hp"]])

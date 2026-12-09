@@ -6,7 +6,7 @@ yükseldiğin, **telefon öncelikli** bir 3B gladyatör oyunu. Godot 4.7, GL Com
 (OpenGL ES 3) işleyicisi, yatay ekran, 1280×720 taban çözünürlük (`canvas_items`, `expand`).
 
 - **Ad:** Losso-i Ludus (eski çalışma adı: Ludus Ephesius — Efes Gladyatörleri)
-- **Sürüm:** 0.7.1 (Android sürüm kodu 11)
+- **Sürüm:** 0.7.2 (Android sürüm kodu 12)
 - **Paket kimliği:** `com.lossoiludus.game` (`export_presets.cfg` → `package/unique_name`; yayından
   önce değiştirilebilir, yayından sonra değiştirilemez)
 - **Kaynak dil:** Türkçe. İngilizce çeviri `assets/i18n/en_*.tsv` (Türkçe⇥İngilizce, biçim kalıpları desteklenir).
@@ -47,5 +47,6 @@ yükseldiğin, **telefon öncelikli** bir 3B gladyatör oyunu. Godot 4.7, GL Com
 ## Mevcut kısıtlar
 - **Thraex, Retiarius, Secutor** sınıfları "Yakında": bu sınıfların modelleri ve dövüş setleri yok;
   kilitli siluetle gösterilir, seçilemez.
-- Ses ve müzik prosedürel olarak üretilmiştir (lisans sorunu yok); kayıtlı stüdyo sesi yok.
+- Seslerin çoğu prosedürel üretilmiştir. Acı/inleme/bağırma sesleri ve arena savaş müzikleri
+  OpenGameArt'tan **CC0** kayıtlardır (`tools/fetch_cc0_audio.py`, kaynak listesi `assets/audio/CREDITS.md`).
 - Ödeme ve reklam gerçek hesap kimlikleri girilmeden yalnızca test modunda çalışır (bkz. `NEXT_TASK.md`).

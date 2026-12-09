@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Losso-i Ludus"
-config/version="0.7.1"
+config/version="0.7.2"
 config/description="Losso-i Ludus: Efes'teki gladyatör okulunda yetiş, arenada şöhret kazan."
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

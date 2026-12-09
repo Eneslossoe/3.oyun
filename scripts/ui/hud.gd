@@ -20,7 +20,8 @@ var _obj_box: PanelContainer
 var _portrait: TextureRect
 var _toasts: VBoxContainer
 var _sub: RichTextLabel
-var _sub_t := 0.0
+## Altyazı satırları (en çok iki konuşan aynı anda: sunucu ve rakip gibi): [konuşan, metin, kalan süre]
+var _subs: Array = []
 var _prompt: Label
 var _cross: Control
 var _hitmark_t := 0.0
@@ -518,6 +519,7 @@ func _draw_cross() -> void:
 func _build_bottom(root: Control) -> void:
 	_sub = RichTextLabel.new()
 	_sub.bbcode_enabled = true
+	_sub.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED # _render_subs çevirir
 	_sub.fit_content = true
 	_sub.scroll_active = false
 	_sub.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -581,10 +583,15 @@ func _process(delta: float) -> void:
 			m[1] = float(m[1]) - delta
 		_dmg_marks = _dmg_marks.filter(func(m): return float(m[1]) > 0.0)
 		_dmg.queue_redraw()
-	if _sub_t > 0.0:
-		_sub_t -= delta
-		if _sub_t <= 0.0:
+	if not _subs.is_empty():
+		var n := _subs.size()
+		for e in _subs:
+			e[2] = float(e[2]) - delta
+		_subs = _subs.filter(func(e): return float(e[2]) > 0.0)
+		if _subs.is_empty():
 			_sub.visible = false
+		elif _subs.size() != n:
+			_render_subs()
 	_update_focus(delta)
 	if _target_t > 0.0:
 		_target_t -= delta
@@ -648,9 +655,28 @@ func toast(text: String, c: Color = Color.WHITE) -> void:
 	tw.tween_callback(l.queue_free)
 
 func subtitle(speaker: String, text: String, t: float = 4.0) -> void:
-	_sub.text = "[center][b][color=#f0c060]%s:[/color][/b] %s[/center]" % [speaker, text] if speaker != "" else "[center]%s[/center]" % text
+	# aynı konuşanın yeni sözü eskisinin yerine geçer; başka konuşan alta eklenir (en çok iki satır)
+	var found := false
+	for e in _subs:
+		if e[0] == speaker:
+			e[1] = text
+			e[2] = t
+			found = true
+	if not found:
+		_subs.append([speaker, text, t])
+		while _subs.size() > 2:
+			_subs.pop_front()
+	_render_subs()
 	_sub.visible = true
-	_sub_t = t
+
+func _render_subs() -> void:
+	var lines: PackedStringArray = []
+	# iki satır birden kalıpla eşleşmez: konuşan ve söz burada tek tek çevrilir
+	for e in _subs:
+		var sp: String = e[0]
+		var tx := I18n.t(String(e[1]))
+		lines.append(("[b][color=#f0c060]%s:[/color][/b] %s" % [I18n.t(sp), tx]) if sp != "" else tx)
+	_sub.text = "[center]%s[/center]" % "\n".join(lines)
 
 func set_prompt(text: String) -> void:
 	_prompt.text = ("[E] " + text) if (text != "" and not touch.visible) else text

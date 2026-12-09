@@ -54,6 +54,25 @@ var _backstep_t := 0.0
 var _backstep_delay := -1.0
 ## Canı azken sendelerse sersemler: oyuncu "İnfaz" yapabilir.
 var dazed := false
+## Arena dövüşçüsü: daha saldırgan ve dayanıklı (seri saldırı, karşı saldırı, hazırlıkta gard
+## zırhı, art arda sendeletilemez) ve rakibine laf atar.
+var arena := false
+## Kişiye özgü ses rengi: acı/ölüm/nara sesleri ve konuşma sesi (gladiator_a..d) bununla seçilir.
+var vox := "a"
+var vox_pitch := 1.0
+var taunts := false
+var _taunt_cd := 2.0
+var _taunt_pending := ""
+var _taunt_pending_t := 0.0
+var _taunt_delay := 0.0
+var _low_taunted := false
+var _pain_cd := 0.0
+## Sendelemeden yeni kalktı: kısa süre hafif darbelerle yeniden sendeletilemez.
+var _stagger_guard_t := 0.0
+## Karşı saldırı (blok/savuşturma sonrası): kısa hazırlıklı hızlı vuruş.
+var _riposte := false
+## Öfke: meydan okunan rakip bir süre daha sık saldırır.
+var _rage_t := 0.0
 
 func setup_fighter(model_id: String, dname: String, lv: int, mult: Dictionary = {}, tint: Color = Color.WHITE) -> void:
 	setup_actor(model_id, dname, tint)
@@ -69,6 +88,22 @@ func setup_fighter(model_id: String, dname: String, lv: int, mult: Dictionary = 
 	run_speed = 4.0 * float(mult.get("speed", 1.0))
 	walk_speed = 1.5
 	idle_anim = "idle"
+	var h := absi(dname.hash())
+	vox = "abcd"[h % 4]
+	vox_pitch = 0.93 + float((h / 4) % 9) * 0.014
+
+## Arena rakibi: güçlenir, saldırganlaşır ve konuşur. `boss`: final turu şampiyonu.
+func make_arena_fighter(boss: bool = false) -> void:
+	arena = true
+	taunts = true
+	voice = "gladiator_" + vox
+	var k := 1.15 if boss else 1.0
+	max_hp *= 1.3 * k
+	hp = max_hp
+	dmg *= 1.2 * k
+	poise_max *= 1.45 * k
+	block_chance = clampf(block_chance + 0.1 + (0.05 if boss else 0.0), 0.1, 0.75)
+	aggression = clampf(aggression * 1.3 * k, 0.9, 2.1)
 
 func arm(weapon: String, shield: String) -> void:
 	weapon_id = weapon
@@ -131,6 +166,26 @@ func _ai(delta: float) -> void:
 	_evade_cd -= delta
 	_bash_cd -= delta
 	_backstep_t -= delta
+	_taunt_cd -= delta
+	_pain_cd -= delta
+	_stagger_guard_t -= delta
+	_rage_t -= delta
+	if _taunt_pending != "":
+		_taunt_pending_t -= delta
+		_taunt_delay -= delta
+		if _taunt_pending_t <= 0.0 or not is_alive():
+			_taunt_pending = ""
+			Voice.release_gap(get_instance_id())
+		elif _taunt_delay > 0.0:
+			pass
+		elif Voice.narration_playing() or Voice.is_speaking(self):
+			# sunucu konuşuyor: sözü bitince sıradaki anons bizi beklesin
+			Voice.claim_gap(get_instance_id(), _taunt_pending_t)
+		else:
+			var k := _taunt_pending
+			_taunt_pending = ""
+			if _say_taunt(k) == "":
+				Voice.release_gap(get_instance_id())
 	if _backstep_delay >= 0.0:
 		_backstep_delay -= delta
 		if _backstep_delay < 0.0 and state in ["recover", "fight"] and _opponent_valid():
@@ -157,9 +212,10 @@ func _ai(delta: float) -> void:
 			_face_opp()
 			_has_goal = false
 			# aldatma: usta dövüşçü hazırlığın ortasında yön değiştirir
-			if not _feinted and not _bash and level >= 4 and _st < windup_total * 0.55 and _st > 0.12:
+			if not _feinted and not _bash and not _riposte and level >= (2 if arena else 4) and _st < windup_total * 0.55 and _st > 0.12:
 				_feinted = true
-				if randf() < clampf((level - 3) * 0.045, 0.0, 0.32):
+				var fc := clampf(0.06 + (level - 1) * 0.04, 0.0, 0.35) if arena else clampf((level - 3) * 0.045, 0.0, 0.32)
+				if randf() < fc:
 					_feint()
 			if _st <= 0.0:
 				_strike()
@@ -167,6 +223,8 @@ func _ai(delta: float) -> void:
 			_has_goal = false
 			_face_opp()
 			if _st <= 0.0:
+				if state == "stagger" and arena:
+					_stagger_guard_t = 1.6
 				state = "fight" if _opponent_valid() else "idle"
 		"yielded":
 			_has_goal = false
@@ -206,7 +264,7 @@ func _fight(delta: float) -> void:
 	var op := opponent.global_position
 	var d := dist_to(op)
 	_face_opp()
-	_atk_cd -= delta * aggression
+	_atk_cd -= delta * aggression * (1.35 if _rage_t > 0.0 else 1.0)
 	_circle_t -= delta
 	if _circle_t <= 0.0:
 		_circle_t = randf_range(1.2, 3.0)
@@ -255,14 +313,19 @@ func _begin_attack() -> void:
 	atk_dir = {"attack": "thrust", "slash": "right", "sword_attack": "left", "heavy": "top"}[_atk_anim]
 	var length := body.anim_length(_atk_anim)
 	var windup := (0.85 if _atk_heavy else 0.5) / clampf(aggression, 0.8, 1.4)
+	if _riposte:
+		windup *= 0.72 # karşı saldırı: kısa hazırlık
 	windup_total = windup
 	# vuruş anı animasyonun ~%45'i civarında: hızı buna göre ayarla
 	var spd := clampf((length * 0.45) / windup, 0.6, 2.2)
 	oneshot(_atk_anim, "combat_idle", spd)
 	state = "windup"
 	_st = windup
-	if _atk_heavy:
-		Sfx.play_at("grunt", global_position + Vector3.UP * 1.6, -2.0, 18.0)
+	if _atk_heavy and not Voice.is_speaking(self):
+		if taunts and randf() < 0.45:
+			Sfx.play_at("yell_" + vox, global_position + Vector3.UP * 1.6, 0.0, 40.0, 6.0, vox_pitch)
+		else:
+			Sfx.play_at("grunt", global_position + Vector3.UP * 1.6, -2.0, 18.0, 4.0, vox_pitch)
 
 ## Aldatma: hazırlık yarıda kesilir, başka yönden daha kısa bir hazırlıkla saldırır.
 func _feint() -> void:
@@ -292,7 +355,7 @@ func _begin_bash() -> void:
 	_bash_cd = randf_range(4.5, 8.0)
 	_op_block_t = 0.0
 	oneshot("block", "combat_idle", 0.8)
-	Sfx.play_at("effort", global_position + Vector3.UP * 1.6, -2.0, 18.0)
+	Sfx.play_at("effort", global_position + Vector3.UP * 1.6, -2.0, 18.0, 4.0, vox_pitch)
 
 ## Vuruşa kalan süre (hazırlık yoksa -1).
 func time_to_strike() -> float:
@@ -303,7 +366,8 @@ func _strike() -> void:
 	atk_dir = ""
 	state = "recover"
 	_st = 0.55 if not _atk_heavy else 0.8
-	_atk_cd = randf_range(1.2, 2.6)
+	_atk_cd = randf_range(0.7, 1.7) if arena else randf_range(1.2, 2.6)
+	_riposte = false
 	last_attack_dir = dir_name
 	var fists := weapon_id == "fists"
 	var bash := _bash
@@ -336,11 +400,23 @@ func _strike() -> void:
 	elif opponent.has_method("take_hit"):
 		res = opponent.take_hit(amount, global_position, _atk_heavy, display_name, not nonlethal)
 	on_strike_result(res)
+	if res == "hit":
+		var ofrac := 1.0
+		if opponent is Player:
+			ofrac = float(Game.p["hp"]) / maxf(1.0, Game.max_hp())
+		elif opponent.get("max_hp") != null and opponent.get("hp") != null:
+			ofrac = float(opponent.get("hp")) / maxf(1.0, float(opponent.get("max_hp")))
+		if ofrac < 0.3:
+			taunt("player_low", 0.5)
+		else:
+			taunt("hit", 0.35)
 	if bash or state != "recover":
 		return
 	# seri saldırı (kombo): usta dövüşçü ara vermeden başka yönden yeniden vurur
-	if _combo_left <= 0 and not _atk_heavy and level >= 3 and randf() < clampf(0.08 + level * 0.03, 0.0, 0.42):
-		_combo_left = 1 + (1 if level >= 7 and randf() < 0.4 else 0)
+	var cmin := 2 if arena else 3
+	var cch := clampf(0.14 + level * 0.035, 0.0, 0.5) if arena else clampf(0.08 + level * 0.03, 0.0, 0.42)
+	if _combo_left <= 0 and not _atk_heavy and level >= cmin and randf() < cch:
+		_combo_left = 1 + (1 if level >= (5 if arena else 7) and randf() < 0.4 else 0)
 	if _combo_left > 0:
 		_combo_left -= 1
 		_st = 0.16
@@ -351,8 +427,10 @@ func _strike() -> void:
 func on_strike_result(res: String) -> void:
 	if res == "parried":
 		state = "stagger"
-		_st = 1.3
+		_st = 1.05 if arena else 1.3
+		_combo_left = 0
 		oneshot("hit_head", "combat_idle")
+		taunt("parried", 0.4)
 		if body and opponent is Node3D:
 			var away := global_position - (opponent as Node3D).global_position
 			body.flinch(away, "torso", 1.2)
@@ -475,12 +553,19 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 		var bs := "punch" if sk == "arm" else ("clang" if sk == "metal" or (sk == "wood" and heavy and Fx.weapon_kind(awid) == "blade") else "block")
 		Sfx.play_at(bs, global_position + Vector3.UP * 1.3, 0.0, 20.0)
 		_impact_fx("blocked", attacker, heavy, "torso")
-		# blok sonrası karşı saldırı fırsatı
+		# blok sonrası karşı saldırı fırsatı (arenada çoğu zaman hızlı bir karşılık)
 		_atk_cd = minf(_atk_cd, randf_range(0.0, 0.4))
+		if arena and randf() < 0.55:
+			_atk_cd = 0.0
+			_riposte = true
+		taunt("block", 0.18)
 		_check_down(attacker_name)
 		return "blocked"
 	hp -= amount
-	_poise += amount * (2.0 if heavy else 1.0) * (1.6 if zone == "head" else 1.0)
+	var pg := amount * (2.0 if heavy else 1.0) * (1.6 if zone == "head" else 1.0)
+	if _stagger_guard_t > 0.0 and not heavy:
+		pg *= 0.3 # yeni kalktı: hafif darbelerle yeniden sendeletilemez
+	_poise += pg
 	_poise_t = 1.2
 	_guard_t = 1.6
 	if zone == "legs":
@@ -490,16 +575,27 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 	Sfx.play_at(hs, global_position + Vector3.UP * 1.3, 0.0, 20.0)
 	if zone == "head" and Fx.weapon_kind(awid) != "blade":
 		Sfx.play_at("bone", global_position + Vector3.UP * 1.6, -4.0, 18.0)
-	if is_alive() and hp > 0.0 and randf() < 0.7:
-		Sfx.play_at("pain", global_position + Vector3.UP * 1.6, -3.0, 22.0)
+	if hp > 0.0 and _pain_cd <= 0.0 and (heavy or randf() < 0.75):
+		# darbe konuşmayı keser; ardından acı sesi (kişiye özgü perdeyle)
+		Voice.stop_node(self)
+		_pain_cd = 0.45
+		Sfx.play_at("pain", global_position + Vector3.UP * 1.6, -2.0, 26.0, 4.0, vox_pitch)
 	_impact_fx("hit", attacker, heavy, zone)
-	if state == "windup" and not heavy and _atk_heavy:
-		pass # ağır saldırı zırhı: kesilmez
+	# hazırlık zırhı: ağır saldırının hazırlığı hafif darbeyle kesilmez; arenada her saldırı
+	# hazırlığın yarısından sonra kesilmez (oyuncu bloklamayı ya da kaçmayı seçmeli)
+	var armored: bool = state == "windup" and not heavy and (_atk_heavy or (arena and _st < windup_total * 0.6))
+	if armored and _poise < poise_max * 1.5:
+		pass
+	elif heavy and arena and _stagger_guard_t > 0.0 and _poise < poise_max:
+		# yeni kalkmışken ağır darbe: sendeler ama yere yığılmaz, hemen toparlanır
+		velocity += -to.normalized() * 1.6
+		oneshot("hit", "combat_idle", 1.3)
 	elif heavy or _poise >= poise_max or state == "idle":
 		_poise = 0.0
 		state = "stagger"
-		_st = 0.6 if heavy else 0.4
+		_st = (0.5 if heavy else 0.32) if arena else (0.6 if heavy else 0.4)
 		_combo_left = 0
+		_riposte = false
 		oneshot("hit_head" if zone == "head" or randf() < 0.4 else "hit", "combat_idle")
 		velocity += -to.normalized() * (3.0 if heavy else 1.2)
 		if hp > 0.0 and hp <= max_hp * 0.25:
@@ -510,8 +606,15 @@ func take_hit(amount: float, from_pos: Vector3, heavy: bool, attacker_name: Stri
 	else:
 		# sendelemeden darbeyi yer, çoğu zaman hemen karşılık verir
 		velocity += -to.normalized() * 0.6
-		if state == "fight" and randf() < 0.5:
+		if state == "fight" and randf() < (0.7 if arena else 0.5):
 			_atk_cd = minf(_atk_cd, 0.15)
+	if is_alive() and hp > 0.0:
+		if not _low_taunted and hp < max_hp * 0.3:
+			_low_taunted = true
+			_taunt_cd = 0.0
+			taunt("low", 0.8)
+		elif heavy or zone == "head":
+			taunt("hurt", 0.3)
 	_check_down(attacker_name)
 	return "hit" if is_alive() else "dead"
 
@@ -530,11 +633,73 @@ func _check_down(_by: String) -> void:
 		oneshot("death", "")
 		body._oneshot_return = ""
 		collision_layer = 0
+		Voice.stop_node(self)
+		Voice.release_gap(get_instance_id())
+		_taunt_pending = ""
+		Sfx.play_at("death", global_position + Vector3.UP * 1.4, 0.0, 30.0, 4.0, vox_pitch)
 		Sfx.play_at("body_fall", global_position, 0.0, 25.0)
 		Fx.dust(global_position + Vector3(0, 0.05, 0), 1.5)
 	if state == "dead":
 		remove_from_group("damageable")
 	defeated.emit(self)
+
+## Rakibe laf at (arena). kind: start, unarmed, hit, hurt, block, parried, low, player_low,
+## win, reply. `chance`: söyleme olasılığı. Sunucu konuşurken araya girmez: açılış ve cevap
+## sözleri sunucu susunca söylenir, ötekiler atlanır.
+func taunt(kind: String, chance: float = 1.0) -> void:
+	if not taunts or puppet or not is_alive():
+		return
+	# açılış, cevap ve zafer sözleri beklemeye takılmaz; ötekiler arada bir söylenir
+	var key_line := kind in ["start", "unarmed", "reply", "win"]
+	if (_taunt_cd > 0.0 and not key_line) or randf() > chance:
+		return
+	if Voice.narrating() or Voice.is_speaking(self):
+		if key_line:
+			taunt_later(kind, 0.0)
+		return
+	_say_taunt(kind)
+
+## Sözü seç ve söyle (bekleme denetimi yok); söylenen sözü döndürür.
+func _say_taunt(kind: String) -> String:
+	var arr: Array = {
+		"start": Lines.TAUNT_START, "unarmed": Lines.TAUNT_UNARMED, "hit": Lines.TAUNT_HIT,
+		"hurt": Lines.TAUNT_HURT, "block": Lines.TAUNT_BLOCK, "parried": Lines.TAUNT_PARRIED,
+		"low": Lines.TAUNT_LOW, "player_low": Lines.TAUNT_PLAYER_LOW, "win": Lines.TAUNT_WIN,
+		"reply": Lines.TAUNT_REPLY,
+	}.get(kind, [])
+	if arr.is_empty():
+		return ""
+	_taunt_cd = randf_range(6.0, 10.0)
+	var line: String = arr[randi() % arr.size()]
+	var dur := Voice.line_duration(voice, line)
+	say(line, maxf(2.6, dur + 0.8), 40.0)
+	_bubble.visible = false # arenada söz alt yazıda: baş üstü balonu tur sayacını kapatmasın
+	# söz bitene dek sunucu ve öteki dövüşçüler araya girmesin
+	Voice.release_gap(get_instance_id(), dur + 0.3)
+	return line
+
+func show_bubble(text: String, t: float, voiced: bool = true) -> void:
+	super.show_bubble(text, t, voiced)
+	if arena:
+		_bubble.visible = false
+
+## Sözü biraz sonra söyle: en az `delay` saniye bekler, sunucu konuşuyorsa susmasını bekler.
+func taunt_later(kind: String, delay: float) -> void:
+	if not taunts or puppet:
+		return
+	_taunt_pending = kind
+	_taunt_pending_t = 12.0 + delay
+	_taunt_delay = delay
+
+## Oyuncu meydan okudu: biraz bekleyip cevap verir ve bir süre öfkeyle saldırır.
+func provoked() -> void:
+	if not taunts or not is_alive():
+		return
+	_rage_t = 7.0
+	await get_tree().create_timer(randf_range(1.6, 2.4), false).timeout
+	if is_instance_valid(self) and is_alive():
+		_taunt_cd = 0.0
+		taunt("reply")
 
 func _update_anim(delta: float, hspeed: float) -> void:
 	# dövüşte adı ekranın üstündeki rakip çubuğunda yazar; baş üstü yazısı görüşü kapatmasın

@@ -784,6 +784,7 @@ func goto_scene(path: String, tag: String = "") -> void:
 	tw.tween_property(_fade, "color:a", 1.0, 0.35)
 	await tw.finished
 	get_tree().paused = false
+	Voice.clear_narration() # eski sahnenin anonsları yenisinde okunmasın
 	get_tree().change_scene_to_file(path)
 	await get_tree().process_frame
 	crumb("sahne kuruldu, ilk kare")
@@ -797,10 +798,15 @@ func goto_scene(path: String, tag: String = "") -> void:
 ## Altyazı göster; `voiced` ise konuşmacının sesiyle de seslendir. Konuşan sahnedeki bir kişiyse
 ## ses onun ağzından gelir (uzaktaysa uzaktan, kısık); değilse (anlatıcı, sunucu) arayüz sesi.
 func say(speaker: String, text: String, t: float = 4.0, voiced: bool = true) -> void:
+	var at := speaker_node(speaker) if voiced else null
+	if voiced and at == null:
+		# konumsuz söz (sunucu, ipucu): sıraya girer, öncekini kesmez; altyazı söz başlarken çıkar
+		Voice.narrate(Voice.voice_for_name(speaker), text, func(dur: float) -> void:
+			subtitle.emit(speaker, text, maxf(t, dur + 0.6)))
+		return
 	subtitle.emit(speaker, text, t)
 	if voiced:
-		var at := speaker_node(speaker)
-		Voice.speak(Voice.voice_for_name(speaker), text, at, 0.5 if at else 0.0)
+		Voice.speak(Voice.voice_for_name(speaker), text, at, 0.5)
 
 ## Sahnede bu adla görünen kişi (Doktore, Aşçı Phoebus...) ya da null.
 func speaker_node(speaker: String) -> Node3D:

@@ -444,7 +444,8 @@ func _process(delta: float) -> void:
 			if _st <= 0.0:
 				_announce_intro()
 		"pre_round":
-			if _st <= 0.0:
+			# sunucu cümlesini bitirmeden tur başlamasın (en fazla 6 sn bekler)
+			if _st <= 0.0 and (not Voice.narrating() or _st < -6.0):
 				_start_round()
 		"fight":
 			_check_fight()
@@ -461,7 +462,8 @@ func _process(delta: float) -> void:
 					state = "victory"
 					broadcast_event("victory", [])
 		"defeat_wait":
-			if _st <= 0.0:
+			# sunucunun hükmü (missio) yarıda kesilmesin
+			if _st <= 0.0 and (not Voice.narrating() or _st < -8.0):
 				state = "done"
 				Net.travel("res://scenes/ludus.tscn", "medicus")
 
@@ -497,21 +499,24 @@ func _start_round() -> void:
 		_enemy_seq += 1
 		var et_i := DB.ENEMY_TYPES.find(et)
 		var pos := Vector3(-A0 + 3.0, 0.1, (i - (n - 1) * 0.5) * 2.5)
+		var boss := final and i == 0
 		if Net.online:
-			_spawn_enemy.rpc(key, et_i, nm, lv, w, s, pos)
+			_spawn_enemy.rpc(key, et_i, nm, lv, w, s, pos, boss)
 		else:
-			_spawn_enemy(key, et_i, nm, lv, w, s, pos)
+			_spawn_enemy(key, et_i, nm, lv, w, s, pos, boss)
 		enames.append("%s %s" % [et["tr"], nm])
 	broadcast_event("announce", [Lines.ARENA_ANNOUNCE[2] % ", ".join(enames), 3.5])
 	broadcast_event("fight_start", [round_i])
 
 @rpc("authority", "call_local", "reliable")
-func _spawn_enemy(key: String, et_i: int, nm: String, lv: int, w: String, s: String, pos: Vector3) -> void:
+func _spawn_enemy(key: String, et_i: int, nm: String, lv: int, w: String, s: String, pos: Vector3, boss: bool = false) -> void:
 	var et: Dictionary = DB.ENEMY_TYPES[et_i]
 	var f := spawn_fighter(self, et["model"], nm, lv, pos, et, w, s, key)
 	f.rotation.y = -PI * 0.5
 	f.nonlethal = false
 	f.team = "enemy"
+	# arena rakibi: daha dayanıklı, daha saldırgan, bağırıp çağırır
+	f.make_arena_fighter(boss)
 	f.defeated.connect(_on_enemy_defeated)
 	enemies.append(f)
 	_gate_w.get_node("Grate").position.y = 3.2
@@ -520,6 +525,9 @@ func _spawn_enemy(key: String, et_i: int, nm: String, lv: int, w: String, s: Str
 		var tgt := _nearest_player(pos)
 		if tgt:
 			f.engage(tgt, true)
+			# açılış sözü: rakibin adını okuyan sunucu sustuktan sonra
+			var unarmed := Game.eq_weapon() == "fists" and tgt == player
+			f.taunt_later("unarmed" if unarmed else "start", 0.8)
 
 func _nearest_player(pos: Vector3) -> Node3D:
 	var best: Node3D = null
@@ -655,6 +663,7 @@ func on_event(kind: String, args: Array) -> void:
 			hud.big_message("PVGNATE!", "Dövüşün!", 2.0)
 			Game.combat_hint()
 			Sfx.play("horn", 0.0)
+			Sfx.play_music(_battle_track(), 1.5, -14.0)
 			crowd.cheer(0.9)
 			crowd_audio.react("fight_start")
 		"timeout":
@@ -751,6 +760,36 @@ func _apply_defeat() -> void:
 func on_player_down(_p: Player) -> void:
 	hud.big_message("YERE DÜŞTÜN", "Kalabalık uğulduyor...", 3.0)
 	crowd_audio.react("player_down")
+	for e in enemies:
+		var f: Fighter = e
+		if is_instance_valid(f) and f.is_alive() and f.opponent == _p:
+			f.taunt("win", 0.9)
+			break
+
+## Turun müziği: ilk tur, ara turlar, final ve gösteri dövüşü için ayrı savaş parçaları.
+func _battle_track() -> String:
+	if mode != "tournament":
+		return "battle_show"
+	if round_i >= rounds - 1 and rounds > 1:
+		return "battle_final"
+	return "battle_1" if round_i == 0 else "battle_2"
+
+## Oyuncu rakibine meydan okudu: halk coşar, en yakın rakip öfkelenip cevap verir.
+func on_player_taunt(p: Node3D) -> void:
+	crowd.cheer(0.6)
+	crowd_audio.react("combo")
+	var best: Fighter = null
+	var bd := 1e9
+	for e in enemies:
+		var f: Fighter = e
+		if not is_instance_valid(f) or not f.is_alive():
+			continue
+		var d := f.global_position.distance_to(p.global_position)
+		if d < bd:
+			bd = d
+			best = f
+	if best and bd < 14.0:
+		best.provoked()
 
 func _leave(_by: Node) -> void:
 	Net.travel("res://scenes/ludus.tscn", "arena_return")

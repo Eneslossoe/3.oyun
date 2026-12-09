@@ -50,7 +50,15 @@ VOICES = {
     "lydia":       dict(mb="tr2", s=140, f0=178, fw=0.95, ex=1.4, br=0.3, rasp=0.0, room="open"),
     "nikandros":   dict(mb="tr1", s=136, f0=122, fw=1.0, ex=1.35, br=0.15, rasp=0.0, room="open"),
     "hephaistion": dict(mb="tr1", s=132, f0=88, fw=0.87, ex=1.3, br=0.08, rasp=0.3, room="open"),
+    # arena rakipleri: bağıran, gırtlaktan, arenada yankılanan sesler (oyundaki narası yell_a..d ile eş)
+    "gladiator_a": dict(mb="tr1", s=138, f0=90, fw=0.86, ex=2.0, br=0.08, rasp=0.5, room="arena", gain=1.15),
+    "gladiator_b": dict(mb="tr1", s=150, f0=112, fw=0.95, ex=2.1, br=0.06, rasp=0.3, room="arena", gain=1.15),
+    "gladiator_c": dict(mb="tr1", s=144, f0=100, fw=0.9, ex=1.9, br=0.1, rasp=0.4, room="arena", gain=1.15),
+    "gladiator_d": dict(mb="tr1", s=156, f0=126, fw=1.02, ex=2.2, br=0.05, rasp=0.2, room="arena", gain=1.15),
+    # oyuncunun meydan okuması
+    "hero": dict(mb="tr1", s=150, f0=108, fw=0.96, ex=2.0, br=0.06, rasp=0.2, room="arena", gain=1.1),
 }
+GLADIATORS = ["gladiator_a", "gladiator_b", "gladiator_c", "gladiator_d"]
 COMRADES = ["brennus", "sitalkes", "juba", "lykos", "dorkas"]
 TOWNS = ["man1", "man2", "woman1", "woman2"]
 MERCHANTS = {"food": "myrtale", "healer": "nikandros", "armorer": "hephaistion", "wine": "lydia"}
@@ -153,6 +161,10 @@ def collect():
     add("lanista", L["LANISTA_LINES"])
     add("philosopher", L["PHILOSOPHER_LINES"])
     add("praeco", L["ARENA_ANNOUNCE"])
+    for k in L:
+        if k.startswith("TAUNT_"):
+            add(GLADIATORS, L[k])
+    add("hero", L["PLAYER_TAUNTS"])
     mg = L["MERCHANT_GREET"]
     for kind, v in MERCHANTS.items():
         if kind in mg:

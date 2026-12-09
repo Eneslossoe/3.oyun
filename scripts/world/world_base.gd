@@ -298,7 +298,8 @@ func _npc_say(key: String, text: String, t: float) -> void:
 	var a: Actor = npcs.get(key)
 	if a:
 		a.show_bubble(text, t)
-		if player and player.global_position.distance_to(a.global_position) < 9.0:
+		var rng := 40.0 if a.get("arena") == true else 9.0 # arena rakibi bütün kuma bağırır
+		if player and player.global_position.distance_to(a.global_position) < rng:
 			Game.say(a.display_name, text, t, false)
 
 # ------------------------------------------------------------------ uzak oyuncular

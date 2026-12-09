@@ -72,7 +72,7 @@ func _pick(name: String) -> AudioStream:
 		var base := _find(SFX_DIR, name)
 		if base:
 			arr.append(base)
-		for i in range(1, 7):
+		for i in range(1, 17):
 			var v := _find(SFX_DIR, "%s_%d" % [name, i])
 			if v:
 				arr.append(v)
@@ -100,7 +100,8 @@ func play(name: String, vol_db: float = 0.0, pitch_var: float = 0.08) -> void:
 
 ## Konumlu tek seferlik ses. `unit`: sesin kısılmaya başladığı uzaklık (uzaktan duyulan hayvan
 ## çağrılarında büyük). Oynatıcılar havuzdan: her adımda yeni düğüm açılmaz.
-func play_at(name: String, pos: Vector3, vol_db: float = 0.0, max_dist: float = 30.0, unit: float = 4.0) -> void:
+## `pitch`: 0 = hafif rastgele perde; verilirse o perde (kişiye özgü ses rengi) ± küçük sapma.
+func play_at(name: String, pos: Vector3, vol_db: float = 0.0, max_dist: float = 30.0, unit: float = 4.0, pitch: float = 0.0) -> void:
 	var s := _pick(name)
 	if s == null:
 		return
@@ -118,7 +119,7 @@ func play_at(name: String, pos: Vector3, vol_db: float = 0.0, max_dist: float = 
 	p.volume_db = vol_db
 	p.max_distance = max_dist
 	p.unit_size = unit
-	p.pitch_scale = 1.0 + randf_range(-0.08, 0.08)
+	p.pitch_scale = (pitch if pitch > 0.0 else 1.0) + randf_range(-0.08, 0.08) * (0.4 if pitch > 0.0 else 1.0)
 	p.global_position = pos
 	p.play()
 

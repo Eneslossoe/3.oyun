@@ -28,22 +28,49 @@ const TTS_STYLE := {
 	"woman1": [1.08, 1.0, true], "woman2": [1.18, 1.05, true], "kid": [1.45, 1.1, true],
 	"myrtale": [1.12, 1.02, true], "lydia": [1.02, 0.95, true], "nikandros": [0.95, 0.95, false],
 	"hephaistion": [0.74, 0.94, false],
+	"gladiator_a": [0.7, 0.95, false], "gladiator_b": [0.86, 1.02, false], "gladiator_c": [0.78, 0.98, false],
+	"gladiator_d": [0.95, 1.06, false], "hero": [0.9, 1.04, false],
 }
 
 var _speaking := {} # anahtar -> {"p": oynatıcı, "q": [AudioStream]}
 var _cache := {}
 ## Telefon TTS
 var tts_voices: Array = [] # Türkçe motor sesleri [{name, id}]
-var _tts_owner := "" # şu an TTS ile konuşanın anahtarı
 var _tts_id := 0
-var _tts_live := {} # konuşma kimliği -> anahtar
-## TTS repliği cümle cümle okunur; her cümlenin sesi o anki uzaklığa göre yeniden hesaplanır
-## (konuşan uzaklaşınca sesi de uzaktan gelir). anahtar -> {voice, at, loud, q, id}
-var _tts_rest := {}
+## Şu an TTS ile okunan söz: {key, voice, at, has_at, loud, q: [cümle], id, narr, deadline}.
+## Telefonun konuşma motoru tek kanaldır: aynı anda tek söz okunur.
+var _tts_cur := {}
+## Anlatıcının (sunucu) sözü sürerken bağıran NPC'nin sözü: anlatım bitince okunur (tek yer).
+var _tts_after := {}
+
+## Anlatım kuyruğu: sunucu anonsları, Doktore'nin ipuçları gibi konumsuz sözler. Bir söz asla
+## yarıda kesilmez; yenisi öncekinin bitmesini bekler. Altyazı, söz başlarken gösterilir.
+const NARR_MAX := 4 # bekleyen en çok söz (fazlası en eskiden düşer)
+const NARR_STALE := 20.0 # bundan uzun beklemiş söz artık güncel değil: atlanır
+var _narr_q: Array = [] # [{voice, text, on_start, born}]
+var _narr_hold := 0.0 # sesi olmayan sözün altyazısı için anlatım bu ana dek meşgul sayılır
+## Söz sırası ayırtanlar (örn. açılış lafını bekleyen arena rakibi): {kimlik: son geçerlilik anı}.
+## Ayırtma sürerken kuyruktaki yeni anlatım başlamaz; o an konuşan sözünü bitirir.
+var _narr_claims := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_tts_init()
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func _process(_delta: float) -> void:
+	# TTS bekçisi: bazı motorlar "bitti" bildirmez; tahmini süre aşılınca sıradakine geç
+	if not _tts_cur.is_empty() and _now() > float(_tts_cur["deadline"]):
+		_tts_advance()
+	if not _narr_q.is_empty() and not _narr_busy() and not _claimed():
+		_narr_start(_narr_q.pop_front())
+	elif not _tts_after.is_empty() and _tts_cur.is_empty() and _narr_q.is_empty():
+		var a := _tts_after
+		_tts_after = {}
+		if _now() - float(a["born"]) < 6.0:
+			_tts_begin(a)
 
 func _tts_init() -> void:
 	if not ProjectSettings.get_setting("audio/general/text_to_speech", false):
@@ -72,30 +99,35 @@ func _tts_engine_voice(female: bool) -> String:
 	return String(tts_voices[clampi(i, 0, tts_voices.size() - 1)]["id"])
 
 func _on_tts_end(id: int) -> void:
-	call_deferred("_tts_finished", id, true)
+	call_deferred("_tts_finished", id)
 
-func _on_tts_cancel(id: int) -> void:
-	call_deferred("_tts_finished", id, false)
+func _on_tts_cancel(_id: int) -> void:
+	pass # iptali yalnız biz yaparız (yerine yenisi geçtiğinde); sıradaki zaten başlatıldı
 
-## Bir cümle bitti: aynı konuşmacının sırada cümlesi varsa onu (güncel uzaklıkla) okut.
-func _tts_finished(id: int, ended: bool) -> void:
-	var k: String = _tts_live.get(id, "")
-	_tts_live.erase(id)
-	if k == "" or k != _tts_owner:
+## Bir cümle bitti: sözün kalan cümlesi varsa onu (güncel uzaklıkla) okut, yoksa söz biter.
+func _tts_finished(id: int) -> void:
+	if _tts_cur.is_empty() or int(_tts_cur["id"]) != id:
 		return
-	var d: Dictionary = _tts_rest.get(k, {})
-	if ended and not d.is_empty() and int(d["id"]) == id and not (d["q"] as Array).is_empty():
-		_tts_next(k)
-	elif not _tts_live.values().has(k):
-		_tts_rest.erase(k)
-		_tts_owner = ""
+	_tts_advance()
 
+func _tts_advance() -> void:
+	if _tts_cur.is_empty():
+		return
+	if (_tts_cur["q"] as Array).is_empty():
+		_tts_cur = {}
+		return
+	_tts_say_next(false)
+
+## Tahmini okunuş süresi (saniye): altyazı süresi ve TTS bekçisi için.
+static func est_duration(text: String) -> float:
+	return maxf(1.2, text.length() * 0.068)
+
+## Tamamı büyük harfle yazılmış kelimeler ("İÇTİMA", "EFES HALKI") telefon sesinde harf harf
+## kısaltma gibi okunur; ilk harf büyük kalacak şekilde küçültülür ("İçtima").
 ## Türkçe küçük harf (I -> ı, İ -> i).
 static func tr_lower(t: String) -> String:
 	return t.replace("I", "ı").replace("İ", "i").to_lower()
 
-## Tamamı büyük harfle yazılmış kelimeler ("İÇTİMA", "EFES HALKI") telefon sesinde harf harf
-## kısaltma gibi okunur; ilk harf büyük kalacak şekilde küçültülür ("İçtima").
 static func _decaps(t: String) -> String:
 	var out := ""
 	var word := ""
@@ -137,44 +169,49 @@ func _tts_volume(at: Node3D, loud: float, has_at: bool) -> float:
 	v *= clampf((far - d) / (far * 0.25), 0.0, 1.0)
 	return v if v >= 0.03 else -1.0
 
-func _tts_speak(voice: String, text: String, at: Node3D, loud: float, key: String) -> bool:
+## Konumlu söz TTS'e: anlatım sürüyorsa onu kesmez (bağırıyorsa ardından okunur); başka bir NPC
+## konuşurken sıradan bir söz araya girmez; bağırma/diyalog öbür NPC'yi keser.
+func _tts_speak(voice: String, text: String, at: Node3D, loud: float, key: String) -> void:
 	var has_at := at != null
 	if _tts_volume(at, loud, has_at) < 0.0:
-		return true # duyulmayacak kadar uzak
-	# başka biri konuşurken uzaktaki sıradan bir söz araya girmesin; diyalog/anons her zaman keser
-	var interrupt := key == "ui" or loud > 0.0 or _tts_owner == "" or _tts_owner == key
-	if not interrupt:
-		return true
+		return # duyulmayacak kadar uzak
 	var q: Array = Array(split(text))
 	if q.is_empty():
 		q = [text]
-	_tts_rest.clear() # yeni konuşma öncekini keser: onun kalan cümleleri de düşer
-	_tts_rest[key] = {"voice": voice, "at": at, "has_at": has_at, "loud": loud, "q": q, "id": 0}
-	_tts_next(key)
-	return true
+	var item := {"key": key, "voice": voice, "at": at, "has_at": has_at, "loud": loud, "q": q, "narr": false, "born": _now()}
+	if _tts_cur.is_empty():
+		_tts_begin(item)
+	elif bool(_tts_cur["narr"]) or (_narr_busy() and key != "ui"):
+		if loud > 0.0:
+			_tts_after = item
+	elif String(_tts_cur["key"]) == key or loud > 0.0 or key == "ui":
+		_tts_begin(item)
 
-func _tts_next(key: String) -> void:
-	var d: Dictionary = _tts_rest.get(key, {})
-	if d.is_empty() or (d["q"] as Array).is_empty():
-		_tts_rest.erase(key)
-		return
+func _tts_begin(item: Dictionary) -> void:
+	var replacing := not _tts_cur.is_empty()
+	_tts_cur = item
+	_tts_cur["id"] = 0
+	_tts_cur["deadline"] = _now() + 30.0
+	_tts_say_next(replacing)
+
+func _tts_say_next(interrupt: bool) -> void:
+	var d := _tts_cur
 	var at: Node3D = d["at"] if is_instance_valid(d["at"]) else null
 	var vol := _tts_volume(at, float(d["loud"]), bool(d["has_at"]))
 	if vol < 0.0:
-		# konuşan duyulmayacak kadar uzaklaştı: repliğin kalanı duyulmaz
-		_tts_rest.erase(key)
-		if _tts_owner == key:
-			_tts_owner = ""
+		# konuşan duyulmayacak kadar uzaklaştı: sözün kalanı duyulmaz
+		_tts_cur = {}
+		if interrupt:
+			DisplayServer.tts_stop()
 		return
 	vol *= float(Game.settings.get("voice", 1.0))
 	var st: Array = TTS_STYLE.get(String(d["voice"]), [1.0, 1.0, false])
 	var sentence: String = (d["q"] as Array).pop_front()
 	_tts_id += 1
-	_tts_live[_tts_id] = key
-	_tts_owner = key
 	d["id"] = _tts_id
+	d["deadline"] = _now() + est_duration(sentence) / maxf(0.5, float(st[1])) * 1.8 + 2.5
 	DisplayServer.tts_speak(_tts_text(sentence), _tts_engine_voice(bool(st[2])), clampi(int(round(vol * 100.0)), 1, 100),
-		float(st[0]), float(st[1]), _tts_id, true)
+		float(st[0]), float(st[1]), _tts_id, interrupt)
 
 ## "Brennus (Galyalı, Sv.3)" gibi başlıkları da tanır.
 func voice_for_name(n: String) -> String:
@@ -232,30 +269,43 @@ func has_voice(voice: String, text: String) -> bool:
 			return true
 	return false
 
-## Repliği seslendir. `at` verilirse ses o düğümün ağzından (3B) gelir; yoksa arayüz sesi.
-## `loud`: bağırma/anons için menzil artışı.
-func speak(voice: String, text: String, at: Node3D = null, loud: float = 0.0) -> void:
-	if voice == "" or float(Game.settings.get("voice", 1.0)) <= 0.001:
-		return
-	if use_tts():
-		var k := "ui"
-		if at and is_instance_valid(at) and at.is_inside_tree():
-			k = str(at.get_instance_id())
-		_tts_speak(voice, text, at if k != "ui" else null, loud, k)
-		return
+func _clips(voice: String, text: String) -> Array:
 	var q: Array = []
 	for s in split(text):
 		var c := _clip(voice, s)
 		if c:
 			q.append(c)
-	if q.is_empty():
+	return q
+
+## Sözün seslendirme süresi (hazır kayıtların toplamı; yoksa tahmin).
+func line_duration(voice: String, text: String) -> float:
+	if use_tts():
+		return est_duration(text)
+	var t := 0.0
+	for c in _clips(voice, text):
+		t += (c as AudioStream).get_length() + GAP
+	return t if t > 0.0 else est_duration(text)
+
+## Repliği seslendir. `at` verilirse ses o düğümün ağzından (3B) gelir; yoksa arayüz sesi
+## (diyalog penceresi: yeni söz öncekini keser). `loud`: bağırma/anons için menzil artışı.
+func speak(voice: String, text: String, at: Node3D = null, loud: float = 0.0) -> void:
+	if voice == "" or float(Game.settings.get("voice", 1.0)) <= 0.001:
 		return
 	var key := "ui"
 	if at and is_instance_valid(at) and at.is_inside_tree():
 		key = str(at.get_instance_id())
+	if use_tts():
+		_tts_speak(voice, text, at if key != "ui" else null, loud, key)
+		return
+	var q := _clips(voice, text)
+	if q.is_empty():
+		return
+	_play(key, q, at if key != "ui" else null, loud)
+
+func _play(key: String, q: Array, at: Node3D, loud: float) -> void:
 	stop(key)
 	var p: Node
-	if key != "ui":
+	if at != null:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.bus = "Voice"
 		# TTS ile aynı menzil: yakında tam ses, uzaklaştıkça ters-mesafe ile kısılır ve boğuklaşır
@@ -274,6 +324,90 @@ func speak(voice: String, text: String, at: Node3D = null, loud: float = 0.0) ->
 	_speaking[key] = {"p": p, "q": q}
 	_next(key)
 
+## Konumsuz anlatım (sunucu anonsu, ipucu): sırayla seslendirilir, hiçbiri öbürünü kesmez.
+## `on_start(süre)` söz başlarken çağrılır (altyazı o an gösterilsin); ses kapalıysa ya da
+## kaydı yoksa yine çağrılır. Sözün sesi olmasa da altyazısı okunsun diye anlatım bir süre
+## meşgul sayılır.
+func narrate(voice: String, text: String, on_start: Callable = Callable()) -> void:
+	var item := {"voice": voice, "text": text, "on_start": on_start, "born": _now()}
+	if not _narr_busy() and _narr_q.is_empty() and not _claimed():
+		_narr_start(item)
+		return
+	_narr_q.append(item)
+	while _narr_q.size() > NARR_MAX:
+		_narr_q.pop_front()
+
+func _narr_start(item: Dictionary) -> void:
+	if _now() - float(item["born"]) > NARR_STALE:
+		return # çok beklemiş: atla (sıradaki bir sonraki karede başlar)
+	var voice: String = item["voice"]
+	var text: String = item["text"]
+	var dur := est_duration(text)
+	var voiced := voice != "" and float(Game.settings.get("voice", 1.0)) > 0.001
+	if voiced and use_tts():
+		var q: Array = Array(split(text))
+		if q.is_empty():
+			q = [text]
+		if not _tts_cur.is_empty():
+			DisplayServer.tts_stop() # konuşan bir NPC olabilir: anlatım önceliklidir
+			_tts_cur = {}
+		_tts_begin({"key": "ui", "voice": voice, "at": null, "has_at": false, "loud": 0.0, "q": q, "narr": true, "born": _now()})
+	elif voiced:
+		var q := _clips(voice, text)
+		if not q.is_empty():
+			var t := 0.0
+			for c in q:
+				t += (c as AudioStream).get_length() + GAP
+			dur = t
+			_play("ui", q, null, 0.0)
+	# sesi olmayan (ya da kısmen olan) söz: altyazısı okunana dek sıradaki beklesin
+	_narr_hold = _now() + minf(dur, est_duration(text)) * 0.85
+	var cb: Callable = item["on_start"]
+	if cb.is_valid():
+		cb.call(dur)
+
+func _narr_busy() -> bool:
+	if _now() < _narr_hold:
+		return true
+	if _speaking.has("ui"):
+		return true
+	return not _tts_cur.is_empty() and bool(_tts_cur["narr"])
+
+## Anlatım sürüyor ya da sırada söz var.
+func narrating() -> bool:
+	return _narr_busy() or not _narr_q.is_empty()
+
+## Şu an bir anlatım sözü okunuyor mu (sıradakiler sayılmaz).
+func narration_playing() -> bool:
+	return _narr_busy()
+
+## Söz sırası ayırt: o an okunan anlatım bitince sıradaki anlatım `id` konuşana dek bekler
+## (en çok `max_wait` saniye).
+func claim_gap(id: int, max_wait: float = 12.0) -> void:
+	_narr_claims[id] = _now() + max_wait
+
+## Ayırtmayı bırak; `hold` > 0 ise anlatım o kadar daha bekler (konuşanın sözü bitsin).
+func release_gap(id: int, hold: float = 0.0) -> void:
+	_narr_claims.erase(id)
+	if hold > 0.0:
+		_narr_hold = maxf(_narr_hold, _now() + hold)
+
+func _claimed() -> bool:
+	if _narr_claims.is_empty():
+		return false
+	var t := _now()
+	for k in _narr_claims.keys():
+		if float(_narr_claims[k]) < t:
+			_narr_claims.erase(k)
+	return not _narr_claims.is_empty()
+
+## Anlatım kuyruğunu boşalt (sahne değişirken: eski sahnenin anonsları yenisinde okunmasın).
+func clear_narration() -> void:
+	_narr_q.clear()
+	_narr_claims.clear()
+	_narr_hold = 0.0
+	stop("ui")
+
 func _next(key: String) -> void:
 	var d: Dictionary = _speaking.get(key, {})
 	if d.is_empty():
@@ -291,14 +425,15 @@ func _next(key: String) -> void:
 	p.play()
 	p.finished.connect(func():
 		if _speaking.get(key, {}).get("p") == p:
-			get_tree().create_timer(GAP).timeout.connect(_next.bind(key)), CONNECT_ONE_SHOT)
+			get_tree().create_timer(GAP, true).timeout.connect(_next.bind(key)), CONNECT_ONE_SHOT)
 
 ## Konuşmacıyı sustur (anahtar: "ui" ya da düğüm kimliği).
 func stop(key: String) -> void:
-	_tts_rest.erase(key)
-	if _tts_owner != "" and _tts_owner == key:
+	if not _tts_cur.is_empty() and String(_tts_cur["key"]) == key:
 		DisplayServer.tts_stop()
-		_tts_owner = ""
+		_tts_cur = {}
+	if not _tts_after.is_empty() and String(_tts_after["key"]) == key:
+		_tts_after = {}
 	var d: Dictionary = _speaking.get(key, {})
 	if d.is_empty():
 		return
@@ -312,6 +447,9 @@ func stop_node(n: Node) -> void:
 	if n:
 		stop(str(n.get_instance_id()))
 
+## n verilmezse: anlatıcı (konumsuz ses) konuşuyor mu / sırada sözü var mı.
 func is_speaking(n: Node = null) -> bool:
-	var k := "ui" if n == null else str(n.get_instance_id())
-	return _speaking.has(k) or (_tts_owner != "" and _tts_owner == k)
+	if n == null:
+		return narrating()
+	var k := str(n.get_instance_id())
+	return _speaking.has(k) or (not _tts_cur.is_empty() and String(_tts_cur["key"]) == k)

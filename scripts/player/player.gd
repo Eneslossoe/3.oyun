@@ -79,6 +79,7 @@ const ZONE_MULT := {"head": 1.45, "torso": 1.0, "legs": 0.8}
 const HELMETED := ["murmillo", "hoplo", "guard"]
 var _net_t := 0.0
 var _interact_t := 0.0
+var _taunt_t := 0.0 # meydan okuma bekleme süresi
 var _interact_target: Interactable
 var _was_on_floor := true
 var _anim_state := "idle"
@@ -364,6 +365,7 @@ func _physics_process(delta: float) -> void:
 
 	# --- etkileşim
 	_interact_t -= delta
+	_taunt_t -= delta
 	if _interact_t <= 0.0:
 		_interact_t = 0.12
 		_find_interactable()
@@ -375,6 +377,8 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("effort", -10.0, 0.2)
 		elif _interact_target:
 			_interact_target.use(self)
+		elif _can_taunt():
+			_do_taunt()
 
 	_process_activity(delta)
 
@@ -1171,8 +1175,27 @@ func _find_interactable() -> void:
 			hud.set_prompt("İNFAZ ET")
 		elif best and not downed:
 			hud.set_prompt(best.prompt)
+		elif _can_taunt():
+			hud.set_prompt("MEYDAN OKU")
 		else:
 			hud.set_prompt("")
+
+## Arenada dövüşürken rakibe laf atılabilir mi?
+func _can_taunt() -> bool:
+	if downed or _finishing or _taunt_t > 0.0 or not _activity.is_empty() or Voice.narrating():
+		return false
+	if world == null or not world.has_method("on_player_taunt") or String(world.get("state")) != "fight":
+		return false
+	var f := focus_enemy()
+	return f != null and f.get("team") == "enemy"
+
+## Rakibe bağır: alt yazı + kahramanın sesi; halk coşar, rakip öfkelenip cevap verir.
+func _do_taunt() -> void:
+	_taunt_t = 8.0
+	var line: String = Lines.PLAYER_TAUNTS[randi() % Lines.PLAYER_TAUNTS.size()]
+	Game.say("Sen", line, maxf(2.4, Voice.line_duration("hero", line) + 0.6), false)
+	Voice.speak("hero", line, self, 0.0)
+	world.on_player_taunt(self)
 
 ## İnfaz edilebilecek rakip: bana karşı dövüşen, sersemlemiş (canı az) ve önümde, yakında.
 func _finisher_target() -> Node3D:
