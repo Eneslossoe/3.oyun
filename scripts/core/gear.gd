@@ -42,6 +42,8 @@ static func shield(id: String, fp: bool = false, paint: Color = Color.WHITE) -> 
 	match id:
 		"scutum":
 			var v := B.prop_visual("scutum", 1.0)
+			# modelde arma +Z'de; kalkanlarda ön yüz -Z (tutuş ve birinci şahıs bu kurala göre)
+			v.rotation.y = PI
 			if paint != Color.WHITE:
 				B.tint_tree(v, paint.lightened(0.35))
 			root.add_child(v)

@@ -41,7 +41,18 @@ static func mat(name: String, uv: float = 0.25, tint: Color = Color.WHITE, rough
 	if n and Game.quality() >= 1:
 		m.normal_enabled = true
 		m.normal_texture = n
-		m.normal_scale = 0.7
+		m.normal_scale = 0.85
+	# fotoğraf taramalı dokularda ARM haritası: R ortam kapanması (derz/oyuk kararır), G pürüzlülük
+	var arm := tex(name + "_arm")
+	if arm:
+		m.roughness_texture = arm
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.roughness = clampf(rough + 0.08, 0.0, 1.0)
+		if Game.quality() >= 1:
+			m.ao_enabled = true
+			m.ao_texture = arm
+			m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			m.ao_light_affect = 0.35
 	_mats[key] = m
 	return m
 
@@ -65,6 +76,12 @@ static func terrain_mat() -> ShaderMaterial:
 	m.set_shader_parameter("dirt", tex("dirt"))
 	m.set_shader_parameter("rock", tex("rock") if tex("rock") else tex("sandstone"))
 	m.set_shader_parameter("hq", Game.quality() >= 1)
+	if tex("dry_grass_n") and tex("dirt_n") and tex("dry_grass_arm") and tex("dirt_arm"):
+		m.set_shader_parameter("grass_n", tex("dry_grass_n"))
+		m.set_shader_parameter("dirt_n", tex("dirt_n"))
+		m.set_shader_parameter("grass_arm", tex("dry_grass_arm"))
+		m.set_shader_parameter("dirt_arm", tex("dirt_arm"))
+		m.set_shader_parameter("has_pbr", true)
 	_terrain = m
 	return m
 

@@ -20,6 +20,8 @@ func _initialize() -> void:
 	game.settings["touch"] = a.size() > 1 and a[1] == "touch"
 	if OS.get_environment("LUDUS_CAMERA") != "":
 		game.settings["camera"] = OS.get_environment("LUDUS_CAMERA")
+	if OS.get_environment("LUDUS_LANG") != "":
+		root.get_node("I18n").set_lang(OS.get_environment("LUDUS_LANG"))
 	game.spawn_tag = "exhibition:"
 	change_scene_to_file("res://scenes/arena.tscn")
 

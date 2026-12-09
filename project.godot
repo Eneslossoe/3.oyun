@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Losso-i Ludus"
-config/version="0.7.0"
+config/version="0.7.1"
 config/description="Losso-i Ludus: Efes'teki gladyatör okulunda yetiş, arenada şöhret kazan."
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
@@ -67,3 +67,7 @@ general/text_to_speech=true
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/losso_services/plugin.cfg")
+
+[internationalization]
+
+locale/fallback="tr"

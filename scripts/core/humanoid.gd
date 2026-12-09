@@ -25,11 +25,8 @@ var lying := false
 var _feet: Array = []
 var _lift := 0.0
 ## Yumruk: Meshy iskeletinde parmak kemiği yok; el ağı yükleme sırasında bükülerek kapatılır.
-## Kenar başına el kemiği uzayında parametreler: {"Right": {"k","r","x"}, "Left": {...}}
+## Kenar başına el kemiği uzayında parametreler: {"Right": {"L","x","z"}, "Left": {...}}
 static var _fist_cache := {}
-const FIST_KNUCKLE := 0.46 # el uzunluğunun boğum çizgisine oranı
-const FIST_CURL := 3.3 # parmak ucunun toplam kıvrımı (radyan)
-static var fist_palm := -1.0 # avuç tarafı: el kemiği -Z (görsel testle doğrulandı)
 var _fist: Dictionary = {}
 var _fist_key := ""
 ## Boş el (silahsız/kalkansız) sıkı yumruk; dolu el kabzayı saracak kadar açık.
@@ -41,6 +38,22 @@ var gear_stowed := false
 var _props: Array[Node3D] = []
 ## Darbe sarsılması (iskelet düzenleyici) ve yaralar (ağın üstüne kan izi).
 var _flinch: Flinch
+## Silahsız dövüş: kollar kılıç animasyonu yerine yumruk gardı/yumruk pozuna çekilir.
+var _box: BoxGuard
+## Organik eller: Meshy elinde parmak kemiği yok (bükülünce pençe gibi duruyordu). Birinci şahıs
+## organik el ağları (tutuş/yumruk/kulp/açık) el kemiğine bağlanır; modelin kendi eli pişmiş ağda
+## bunların içine küçültülür. El kemiği uzayı: +Y parmaklar, +Z avuç içi, başparmak sağda +X,
+## solda -X (ağdan ölçüldü). FP el ağı: parmaklar -Z, başparmak +Y, avuç -X (sağ) / +X (sol).
+static var OHAND_B := {
+	"Right": Basis(Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, -1, 0)),
+	"Left": Basis(Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, -1, 0)),
+}
+const OHAND_LEN := 0.188 # FP el ağı: bilekten orta parmak ucuna (m)
+const SKIN_SHADER := preload("res://assets/shaders/skin.gdshader")
+var _ohand := {} # kenar -> MeshInstance3D
+var _ohand_pose := {}
+var _ohand_t := 0.0
+var _tint := Color.WHITE
 const WOUND_SHADER := preload("res://assets/shaders/wounds.gdshader")
 const WOUND_BONES := ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftUpperArm", "RightUpperArm",
 	"LeftLowerArm", "RightLowerArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"]
@@ -50,6 +63,7 @@ var _wound_t := 0.0
 
 func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> void:
 	model_id = id
+	_tint = tint
 	process_priority = 10 # animasyon bu karenin pozunu uyguladıktan sonra (ayak, kalkan)
 	var path := "res://assets/models/chars/%s.glb" % id
 	var ps: PackedScene = _scene_cache.get(path)
@@ -70,6 +84,8 @@ func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> vo
 	if h > 0.01:
 		var s: float = float(HEIGHTS.get(id, 1.8)) * height_mul / h
 		model.scale = Vector3.ONE * s
+	if Game.quality() >= 1:
+		_apply_detail_mats(id)
 	if tint != Color.WHITE:
 		for m in mesh_instances:
 			var mat := m.get_active_material(0)
@@ -92,6 +108,31 @@ func setup(id: String, tint: Color = Color.WHITE, height_mul: float = 1.0) -> vo
 		skel.add_child(left_hand)
 		_init_feet()
 	play("idle")
+
+static var _detail_cache := {}
+
+## Plastik görünümü kırmak için: dokudan türetilmiş ayrıntı normal haritası (gözenek,
+## kumaş dokusu, deri kırışığı) + mat yüzey. Model başına bir kez çoğaltılıp paylaşılır.
+func _apply_detail_mats(id: String) -> void:
+	var npath := "res://assets/models/chars/%s_n.png" % id
+	if not ResourceLoader.exists(npath):
+		return
+	for m in mesh_instances:
+		var base := m.get_active_material(0)
+		if not (base is StandardMaterial3D):
+			continue
+		var key := "%s/%s" % [id, m.name]
+		var dm: StandardMaterial3D = _detail_cache.get(key)
+		if dm == null:
+			dm = base.duplicate()
+			dm.normal_enabled = true
+			dm.normal_texture = load(npath)
+			dm.normal_scale = 0.6
+			dm.roughness = 0.86
+			dm.metallic_specular = 0.3
+			dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			_detail_cache[key] = dm
+		m.material_override = dm
 
 const FOOT_BONES := ["LeftFoot", "RightFoot", "LeftToes", "RightToes", "mixamorig_LeftToe_End", "mixamorig_RightToe_End"]
 
@@ -123,7 +164,32 @@ func sole_height() -> float:
 		low = minf(low, (rel * skel.get_bone_global_pose(f[0])).origin.y - f[1])
 	return low - model.position.y
 
+## Eli boşsa yumruk dövüşü düzenleyicisini kur/aç.
+func _set_boxing(on: bool) -> void:
+	if skel == null:
+		return
+	if on and _box == null:
+		_box = BoxGuard.new()
+		_box.name = "BoxGuard"
+		_box.body = self
+		_box.influence = 0.0
+		_box.left_free = _shield == null or not is_instance_valid(_shield)
+		skel.add_child(_box)
+		skel.move_child(_box, 0) # sarsılma (Flinch) yumruk pozunun üstüne binsin
+	if _box:
+		_box.active = on
+		if not on:
+			_box.influence = 0.0
+
 func _process(delta: float) -> void:
+	if not _ohand.is_empty():
+		_ohand_t -= delta
+		if _ohand_t <= 0.0:
+			_ohand_t = 0.12
+			_update_ohands()
+	if _box and _box.active:
+		var want := 1.0 if current in BoxGuard.FIGHT and not lying and not gear_stowed else 0.0
+		_box.influence = move_toward(_box.influence, want, delta * 5.0)
 	if _wound_mat:
 		_wound_t -= delta
 		if _wound_t <= 0.0:
@@ -266,10 +332,12 @@ func _lie(on: bool) -> void:
 	if on == lying:
 		return
 	lying = on
-	# uyurken silah/kalkan görünmesin
+	# uyurken silah/kalkan görünmesin (eller kalır)
 	for h in [right_hand, left_hand]:
 		if h:
-			h.visible = not on
+			for c in h.get_children():
+				if c is Node3D and not c.has_meta("ohand"):
+					(c as Node3D).visible = not on
 	if on:
 		set_foot_fix(false)
 		rotation.x = PI * 0.5
@@ -395,7 +463,7 @@ func stow_gear(v: bool) -> void:
 		if h == null:
 			continue
 		for c in h.get_children():
-			if c is Node3D and not c.has_meta("chore"):
+			if c is Node3D and not c.has_meta("chore") and not c.has_meta("ohand"):
 				(c as Node3D).visible = not v
 	if not v:
 		clear_props()
@@ -428,7 +496,8 @@ func clear_props() -> void:
 func attach_right(node: Node3D) -> void:
 	if right_hand:
 		for c in right_hand.get_children():
-			c.queue_free()
+			if not c.has_meta("ohand"):
+				c.queue_free()
 		right_hand.add_child(node)
 		if model:
 			node.scale = node.scale / model.scale.x
@@ -439,7 +508,8 @@ func attach_right(node: Node3D) -> void:
 func attach_left(node: Node3D) -> void:
 	if left_hand:
 		for c in left_hand.get_children():
-			c.queue_free()
+			if not c.has_meta("ohand"):
+				c.queue_free()
 		left_hand.add_child(node)
 		if model:
 			node.scale = node.scale / model.scale.x
@@ -447,15 +517,16 @@ func attach_left(node: Node3D) -> void:
 		add_child(node)
 		node.position = Vector3(-0.35, 1.0, -0.2)
 
-## Parmakları kıvrılmış el ağı (model başına bir kez; örnekler paylaşır).
-## Ağlar tools/bake_fists.gd ile önceden pişirilip assets/models/fists/ altına yazılır: telefonda
-## karakter ağını ekran kartından geri okumak (surface_get_arrays) gerekmesin. Pişmiş dosya yoksa
-## yalnız masaüstünde (geliştirme) çalışma anında üretilir; telefonda el olduğu gibi kalır.
-const FIST_DIR := "res://assets/models/fists/"
+## El ağı (model başına bir kez; örnekler paylaşır): kendi el köşeleri avucun içine küçültülür ve
+## organik el ağları bağlanır. Ağlar tools/bake_fists.gd ile önceden pişirilip assets/models/handless/
+## altına yazılır: telefonda karakter ağını ekran kartından geri okumak (surface_get_arrays) gerekmesin.
+## Pişmiş dosya yoksa yalnız masaüstünde (geliştirme) çalışma anında üretilir; telefonda el olduğu gibi kalır.
+const FIST_DIR := "res://assets/models/handless/"
 func make_fists() -> void:
 	if skel == null or _fist_key != "":
 		return
 	_fist_key = "done"
+	var tone := Color(0, 0, 0, 0)
 	for mi in mesh_instances:
 		var key := "%s/%s" % [model_id, mi.name]
 		var e = _fist_cache.get(key)
@@ -463,22 +534,86 @@ func make_fists() -> void:
 			var path := FIST_DIR + "%s_%s.res" % [model_id, mi.name]
 			if ResourceLoader.exists(path):
 				var fm: Mesh = load(path)
-				e = {"mesh": fm, "params": fm.get_meta("fist_params", {}) if fm else {}}
+				e = {"mesh": fm, "params": fm.get_meta("fist_params", {}) if fm else {}, "tone": fm.get_meta("skin_tone", Color(0, 0, 0, 0)) if fm else Color(0, 0, 0, 0)}
 			elif not OS.has_feature("mobile"):
 				e = _build_fist(mi, mi.mesh)
 			else:
-				e = {"mesh": null, "params": {}}
+				e = {"mesh": null, "params": {}, "tone": Color(0, 0, 0, 0)}
 			_fist_cache[key] = e
 		if e["mesh"] != null:
 			mi.mesh = e["mesh"]
 		if not e["params"].is_empty():
 			_fist = e["params"]
+			tone = e.get("tone", tone)
+	if not _fist.is_empty():
+		_make_ohands(tone)
+
+func _ohand_scale(side: String) -> float:
+	var pr: Dictionary = _fist.get(side, {})
+	return float(pr.get("L", 0.1)) / OHAND_LEN
+
+func _ohand_origin(side: String) -> Vector3:
+	var pr: Dictionary = _fist.get(side, {})
+	return Vector3(float(pr.get("x", 0.0)), 0.0, float(pr.get("z", 0.0)))
+
+func _make_ohands(tone: Color) -> void:
+	if tone.a <= 0.0:
+		tone = Color(0.6, 0.44, 0.34)
+	if _tint != Color.WHITE:
+		tone *= _tint
+	# dokudaki renk ışık/gölge içerir; şader köşe rengiyle ayrıca aydınlatır: biraz koyulaştır,
+	# doygunluğu koru ki ön koldaki tenle aynı dursun
+	tone = Color.from_hsv(tone.h, clampf(tone.s * 1.12, 0.0, 1.0), tone.v * 0.74)
+	var mat := ShaderMaterial.new()
+	mat.shader = SKIN_SHADER
+	mat.set_shader_parameter("tone", Color(tone.r, tone.g, tone.b))
+	mat.set_shader_parameter("spec", 0.08)
+	mat.set_shader_parameter("rim", 0.08)
+	for side in ["Right", "Left"]:
+		var att: BoneAttachment3D = right_hand if side == "Right" else left_hand
+		if att == null or not _fist.has(side):
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "OHand" + side
+		mi.set_meta("ohand", true)
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 45.0
+		mi.transform = Transform3D((OHAND_B[side] as Basis).scaled(Vector3.ONE * _ohand_scale(side)), _ohand_origin(side))
+		att.add_child(mi)
+		_ohand[side] = mi
+		_ohand_pose[side] = ""
+	_update_ohands()
+
+## Elin pozu elindekine göre: silah/alet -> kabzayı sarar, kalkan -> kulp, dövüşte boş el -> yumruk,
+## yoksa gevşek açık el.
+func _update_ohands() -> void:
+	for side in _ohand:
+		var mi: MeshInstance3D = _ohand[side]
+		if not is_instance_valid(mi):
+			continue
+		var att: Node3D = right_hand if side == "Right" else left_hand
+		var holding := false
+		for c in att.get_children():
+			if c != mi and c is Node3D and (c as Node3D).visible and c.get_child_count() > 0:
+				holding = true
+		var pose := "open"
+		if side == "Left" and _shield and is_instance_valid(_shield) and _shield.visible:
+			pose = "handle"
+		elif holding:
+			pose = "grip"
+		elif current in BoxGuard.FIGHT:
+			pose = "fist"
+		if pose != String(_ohand_pose[side]):
+			_ohand_pose[side] = pose
+			mi.mesh = FPHand.organic_mesh("hand_%s_%s" % [pose, "r" if side == "Right" else "l"])
 
 func _build_fist(mi: MeshInstance3D, src_mesh: Mesh) -> Dictionary:
 	var src := src_mesh as ArrayMesh
 	var skin := mi.skin
+	var none := {"mesh": null, "params": {}, "tone": Color(0, 0, 0, 0)}
 	if src == null or skin == null:
-		return {"mesh": null, "params": {}}
+		return none
 	var params := {}
 	var binds := {} # bind index -> [kenar, bind pose]
 	for side in ["Right", "Left"]:
@@ -491,16 +626,19 @@ func _build_fist(mi: MeshInstance3D, src_mesh: Mesh) -> Dictionary:
 			if bi == hb:
 				binds[b] = [side, skin.get_bind_pose(b)]
 	if binds.is_empty():
-		return {"mesh": null, "params": {}}
+		return none
 	var surfs: Array = []
 	for si in src.get_surface_count():
 		surfs.append(src.surface_get_arrays(si))
-	# 1) el uzunluğu ve parmakların yan ortası (el kemiği uzayında)
-	var stats := {}
-	for arr in surfs:
+	# 1) el köşeleri (el kemiği uzayında) ve ten rengi için UV'ler
+	var pts := {} # kenar -> PackedVector3Array
+	var uvs := {} # kenar -> [[yüzey, uv, y]]
+	for si in surfs.size():
+		var arr: Array = surfs[si]
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 		var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var tuv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
 		if bones.is_empty():
 			continue
 		var kk := bones.size() / vs.size()
@@ -509,25 +647,64 @@ func _build_fist(mi: MeshInstance3D, src_mesh: Mesh) -> Dictionary:
 				var b := bones[i * kk + j]
 				if ws[i * kk + j] > 0.5 and binds.has(b):
 					var side: String = binds[b][0]
-					var pt: Vector3 = binds[b][1] * vs[i]
-					var st: Dictionary = stats.get(side, {"ymax": 0.0, "xs": 0.0, "n": 0})
-					st["ymax"] = maxf(st["ymax"], pt.y)
-					if pt.y > st["ymax"] * 0.75:
-						st["xs"] += pt.x
-						st["n"] += 1
-					stats[side] = st
-	for side in stats:
-		var st: Dictionary = stats[side]
-		var L: float = st["ymax"]
-		var k := L * FIST_KNUCKLE
-		params[side] = {"k": k, "r": (L - k) / FIST_CURL, "x": float(st["xs"]) / maxf(1, st["n"]), "L": L}
-	# 2) bükme: boğumun ötesindeki köşeler avuç yönüne, X ekseni çevresinde
+					var pt: Vector3 = (binds[b][1] as Transform3D) * vs[i]
+					if not pts.has(side):
+						pts[side] = PackedVector3Array()
+						uvs[side] = []
+					pts[side].append(pt)
+					if i < tuv.size():
+						uvs[side].append([si, tuv[i], pt.y])
+	for side in pts:
+		var P: PackedVector3Array = pts[side]
+		var L := 0.0
+		for pt in P:
+			L = maxf(L, pt.y)
+		var xs := 0.0
+		var nx := 0
+		var zs := 0.0
+		var nz := 0
+		for pt in P:
+			if pt.y > L * 0.75:
+				xs += pt.x
+				nx += 1
+			if pt.y > L * 0.1 and pt.y < L * 0.6:
+				zs += pt.z
+				nz += 1
+		params[side] = {"L": L, "x": xs / maxf(1, nx), "z": zs / maxf(1, nz)}
+	# 2) ten rengi: el sırtı/parmak köşelerinin dokudaki ortalama rengi
+	var tone := Color(0, 0, 0, 0)
+	var acc := Vector3.ZERO
+	var na := 0
+	var imgs := {}
+	for side in uvs:
+		var L2: float = float((params[side] as Dictionary)["L"])
+		for u in uvs[side]:
+			if float(u[2]) < L2 * 0.3:
+				continue
+			var si2: int = u[0]
+			if not imgs.has(si2):
+				var mat := mi.get_active_material(si2)
+				var img: Image = null
+				if mat is StandardMaterial3D and (mat as StandardMaterial3D).albedo_texture:
+					img = (mat as StandardMaterial3D).albedo_texture.get_image()
+					if img and img.is_compressed():
+						img.decompress()
+				imgs[si2] = img
+			var im: Image = imgs[si2]
+			if im == null:
+				continue
+			var uv: Vector2 = u[1]
+			var c := im.get_pixel(clampi(int(fposmod(uv.x, 1.0) * im.get_width()), 0, im.get_width() - 1), clampi(int(fposmod(uv.y, 1.0) * im.get_height()), 0, im.get_height() - 1))
+			acc += Vector3(c.r, c.g, c.b)
+			na += 1
+	if na > 0:
+		acc /= float(na)
+		tone = Color(acc.x, acc.y, acc.z, 1.0)
+	# 3) kendi eli organik elin içine küçült (avuç ortasına doğru)
 	var out := ArrayMesh.new()
 	for si in surfs.size():
 		var arr: Array = surfs[si]
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-		var ts: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT] if arr[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
 		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 		var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		if not bones.is_empty():
@@ -546,47 +723,26 @@ func _build_fist(mi: MeshInstance3D, src_mesh: Mesh) -> Dictionary:
 				var bind: Transform3D = binds[bsel][1]
 				var pr: Dictionary = params[side]
 				var pt: Vector3 = bind * vs[i]
-				var k: float = pr["k"]
-				if pt.y <= k:
+				if pt.y <= 0.0:
 					continue
-				var R: float = pr["r"]
-				var z := pt.z * fist_palm
-				var phi := (pt.y - k) / R
-				var rr := maxf(R - z, R * 0.3)
-				var np := Vector3(pt.x, k + rr * sin(phi), (R - rr * cos(phi)) * fist_palm)
-				var inv := bind.affine_inverse()
-				vs[i] = inv * np
-				var c := cos(phi)
-				var sn := sin(phi)
-				if not ns.is_empty():
-					var n: Vector3 = bind.basis * ns[i]
-					var nz := n.z * fist_palm
-					n = Vector3(n.x, n.y * c - nz * sn, (n.y * sn + nz * c) * fist_palm)
-					ns[i] = (inv.basis * n).normalized()
-				if ts.size() >= (i + 1) * 4:
-					var tv: Vector3 = bind.basis * Vector3(ts[i * 4], ts[i * 4 + 1], ts[i * 4 + 2])
-					var tz := tv.z * fist_palm
-					tv = inv.basis * Vector3(tv.x, tv.y * c - tz * sn, (tv.y * sn + tz * c) * fist_palm)
-					tv = tv.normalized()
-					ts[i * 4] = tv.x
-					ts[i * 4 + 1] = tv.y
-					ts[i * 4 + 2] = tv.z
+				var c0 := Vector3(float(pr["x"]), float(pr["L"]) * 0.3, float(pr["z"]))
+				vs[i] = bind.affine_inverse() * (c0 + (pt - c0) * 0.22)
 			arr[Mesh.ARRAY_VERTEX] = vs
-			if not ns.is_empty():
-				arr[Mesh.ARRAY_NORMAL] = ns
-			if not ts.is_empty():
-				arr[Mesh.ARRAY_TANGENT] = ts
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		out.surface_set_material(si, src.surface_get_material(si))
 		out.surface_set_name(si, src.surface_get_name(si))
-	return {"mesh": out, "params": params}
+	return {"mesh": out, "params": params, "tone": tone}
 
 ## Yumruğun içindeki kabza ekseninin el kemiği uzayındaki noktası (iskelet birimi); yoksa INF.
 func fist_center(side: String) -> Vector3:
 	var pr: Dictionary = _fist.get(side, {})
 	if pr.is_empty():
 		return Vector3.INF
-	return Vector3(pr["x"], pr["k"], pr["r"] * fist_palm)
+	# organik el: kabza ekseni avuç tarafında, kıvrık parmakların içinden geçer
+	var gc := FPHand.GRIP_CENTER
+	if side == "Left":
+		gc.x = -gc.x
+	return _ohand_origin(side) + (OHAND_B[side] as Basis) * gc * _ohand_scale(side)
 
 ## Tutuş dönüşümleri (el kemiği uzayında, metre). Kemik ekseni: +Y parmaklara doğru,
 ## +X başparmak tarafı, +Z avuç içi tarafı (sağ el). Kılıç: namlu (-Z) başparmak tarafına,
@@ -597,6 +753,7 @@ static var GRIP_L := Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vect
 
 func hold_weapon(node: Node3D) -> void:
 	make_fists()
+	_set_boxing(node.get_child_count() == 0)
 	attach_right(node)
 	_apply_grip(node, GRIP_R)
 	# kabza yumruğun içinden geçsin
@@ -606,6 +763,8 @@ func hold_weapon(node: Node3D) -> void:
 
 func hold_shield(node: Node3D) -> void:
 	make_fists()
+	if _box:
+		_box.left_free = node.get_child_count() == 0
 	if _shield and is_instance_valid(_shield):
 		_shield.queue_free()
 	_shield = null
@@ -615,7 +774,8 @@ func hold_shield(node: Node3D) -> void:
 		_apply_grip(node, GRIP_L)
 		return
 	for c in left_hand.get_children():
-		c.queue_free()
+		if not c.has_meta("ohand"):
+			c.queue_free()
 	add_child(node)
 	_shield = node
 	_guard = -1.0

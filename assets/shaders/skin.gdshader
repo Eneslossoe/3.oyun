@@ -4,6 +4,9 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec3 tone : source_color = vec3(0.62, 0.43, 0.31);
 uniform float pore_scale = 900.0;
+// parlaklık: plastik görünmesin diye düşük yansıma, yumuşak kenar ışığı
+uniform float spec = 0.18;
+uniform float rim = 0.16;
 varying vec3 lpos;
 
 float hash(vec3 p) {
@@ -37,11 +40,11 @@ void fragment() {
 	ALBEDO = c;
 	// tırnaklar (açık renkli köşeler) daha parlak
 	float nail = smoothstep(0.86, 0.95, tint.g * 0.8 + tint.b * 0.2);
-	ROUGHNESS = mix(0.66 + 0.12 * pores, 0.3, nail);
-	SPECULAR = mix(0.22, 0.45, nail);
+	ROUGHNESS = mix(0.72 + 0.12 * pores, 0.35, nail);
+	SPECULAR = mix(spec, 0.42, nail);
 	// ince pürüz (görünüm uzayı normaline küçük sapma)
 	vec3 b = vec3(vnoise(lpos * 1500.0), vnoise(lpos * 1500.0 + 7.1), vnoise(lpos * 1500.0 + 3.7)) - 0.5;
 	NORMAL = normalize(NORMAL + b * 0.06);
-	RIM = 0.3;
+	RIM = rim;
 	RIM_TINT = 0.7;
 }

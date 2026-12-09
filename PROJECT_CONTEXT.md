@@ -6,7 +6,7 @@ yükseldiğin, **telefon öncelikli** bir 3B gladyatör oyunu. Godot 4.7, GL Com
 (OpenGL ES 3) işleyicisi, yatay ekran, 1280×720 taban çözünürlük (`canvas_items`, `expand`).
 
 - **Ad:** Losso-i Ludus (eski çalışma adı: Ludus Ephesius — Efes Gladyatörleri)
-- **Sürüm:** 0.7.0 (Android sürüm kodu 10)
+- **Sürüm:** 0.7.1 (Android sürüm kodu 11)
 - **Paket kimliği:** `com.lossoiludus.game` (`export_presets.cfg` → `package/unique_name`; yayından
   önce değiştirilebilir, yayından sonra değiştirilemez)
 - **Kaynak dil:** Türkçe. İngilizce çeviri `assets/i18n/en_*.tsv` (Türkçe⇥İngilizce, biçim kalıpları desteklenir).

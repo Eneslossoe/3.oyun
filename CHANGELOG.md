@@ -1,5 +1,22 @@
 # Değişiklik Günlüğü
 
+## 0.7.1 — Görsel ve dil düzeltmeleri
+- **Dil:** Oyun Türkçeyken arayüzün bir kısmı İngilizce görünüyordu (çeviri motoru eksik
+  çevirilerde İngilizceye düşüyordu). Artık İngilizce tablo yalnızca İngilizce seçiliyken
+  yüklenir ve yedek dil Türkçedir.
+- **Lobi:** Tribündeki gladyatör artık koşup durmuyor; sabit, nefes alan bir duruşla bekliyor.
+  Scutum kalkan modelinin ön yüzü ters dönüktü; amblem artık dışarı bakıyor (her yerde).
+- **Silahsız NPC'ler:** Elinde kılıç olmayan dövüşçüler kılıç animasyonu yerine yumruk
+  gardı, cep (jab), kroşe ve düz yumruk ile dövüşüyor (iki kemikli ters kinematik).
+- **Eller:** NPC'lerin yamuk/çarpık parmakları kaldırıldı; yerine organik, gerçekçi el modeli
+  (yumruk, kabza kavrama, kalkan kulpu, açık el pozları) kemiğe takılıyor. Ten rengi modelin
+  kendi dokusundan alınıyor.
+- **Gerçekçi dokular:** Kum, toprak, çim, kaya, sıva, kiremit, arnavut kaldırımı, ahşap, kumtaşı,
+  mermer ve deri için Poly Haven'ın fotoğraf taramalı CC0 PBR dokuları (renk + normal +
+  AO/pürüzlülük haritaları). Arazi artık gerçek yüzey kabartması ve gölgelenmesi kullanıyor.
+- **Karakterler:** Her modele ayrıntı normal haritası (gözenek, kumaş, deri dokusu) ve mat yüzey;
+  plastik parlaklık giderildi. Birinci şahıs kollar karakter tenine uygun, daha az parlak.
+
 ## 0.7.0 — Losso-i Ludus
 **Yeni ad ve kimlik**
 - Oyunun adı **Losso-i Ludus** oldu; yeni uygulama simgesi (uyarlanabilir, tek renkli tema simgesi

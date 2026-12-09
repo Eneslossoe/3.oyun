@@ -5,6 +5,12 @@ shader_type spatial;
 uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D dirt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// fotoğraf taramalı dokuların normal ve ARM (R: oyuk gölgesi, G: pürüzlülük) haritaları
+uniform sampler2D grass_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D dirt_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_pbr = false;
 uniform vec2 center = vec2(0.0);
 uniform float r0 = -1.0; // < 0: kent merkezi yok
 uniform float r1 = 0.0;
@@ -62,7 +68,18 @@ void fragment() {
 		r *= vec3(0.74, 0.69, 0.6) * mix(1.0, 0.8, hk);
 		col = mix(col, r, rk * 0.85);
 	}
+	float rough = 0.96;
+	if (has_pbr && hq) {
+		// kabartma: dünya-hizalı izdüşümde teğet uzayı = (x, z) düzlemi; yüzey normaline eklenir
+		float dk = patch * 0.55;
+		vec3 tn = mix(texture(grass_n, uv).xyz, texture(dirt_n, uv * 1.3).xyz, dk) * 2.0 - 1.0;
+		vec3 nw = normalize(wnrm + vec3(tn.x, 0.0, -tn.y) * 0.9 * (1.0 - rk));
+		NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+		vec2 arm = mix(texture(grass_arm, uv).rg, texture(dirt_arm, uv * 1.3).rg, dk);
+		col *= mix(1.0, arm.r, 0.6);
+		rough = mix(0.8, 1.0, arm.g);
+	}
 	ALBEDO = col;
-	ROUGHNESS = 0.96;
+	ROUGHNESS = rough;
 	SPECULAR = 0.12;
 }

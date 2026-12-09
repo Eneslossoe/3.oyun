@@ -11,7 +11,6 @@ func _ready() -> void:
 	_tr = PatternTranslation.new()
 	_tr.locale = "en"
 	_tr.load_dir("res://assets/i18n")
-	TranslationServer.add_translation(_tr)
 	var lang := String(Game.settings.get("lang", ""))
 	if lang == "":
 		lang = "tr" if OS.get_locale_language() == "tr" else "en"
@@ -20,6 +19,13 @@ func _ready() -> void:
 
 func set_lang(lang: String) -> void:
 	Game.settings["lang"] = lang
+	# İngilizce tablo yalnız İngilizce seçiliyken sunucuda dursun: Godot, karşılığı olmayan dilde
+	# yedek dile (varsayılan "en") düşer; tablo kayıtlı kalırsa Türkçe seçiliyken arayüz İngilizce çıkar.
+	var has := TranslationServer.get_translation_object("en") == _tr
+	if lang == "en" and not has:
+		TranslationServer.add_translation(_tr)
+	elif lang != "en" and has:
+		TranslationServer.remove_translation(_tr)
 	TranslationServer.set_locale(lang)
 
 func lang() -> String:

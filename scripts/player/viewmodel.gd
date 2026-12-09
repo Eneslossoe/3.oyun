@@ -4,7 +4,7 @@ extends Node3D
 ## Eller eklemlidir (FPHand): kılıç kabzasını parmaklar sarar, kalkan kulpunu kavrar; silahsızken
 ## yumruk yapılır ve boks gardı alınır. Animasyonlar tween ile.
 
-const SKIN := Color(0.6, 0.44, 0.34)
+const SKIN := Color(0.54, 0.37, 0.26) # karakterin güneşte yanmış teni (pembe/plastik görünmesin)
 const HAND_SCALE := 1.08
 const FL := 0.27 # ön kol uzunluğu (görünür metre; görünüm 0.25 ölçekli olduğundan oranlar gerçek)
 
@@ -91,13 +91,16 @@ func _ready() -> void:
 	scale = Vector3.ONE * 0.25
 	_skin = StandardMaterial3D.new()
 	_skin.albedo_color = SKIN
-	_skin.roughness = 0.6
+	_skin.roughness = 0.82
+	_skin.metallic_specular = 0.28
 	_skin.rim_enabled = true
-	_skin.rim = 0.35
-	_skin.rim_tint = 0.6
+	_skin.rim = 0.12
+	_skin.rim_tint = 0.7
 	_skin_organic = ShaderMaterial.new()
 	_skin_organic.shader = load("res://assets/shaders/skin.gdshader")
 	_skin_organic.set_shader_parameter("tone", SKIN)
+	_skin_organic.set_shader_parameter("spec", 0.12)
+	_skin_organic.set_shader_parameter("rim", 0.1)
 	_leather = StandardMaterial3D.new()
 	_leather.albedo_color = Color(0.36, 0.22, 0.12)
 	_leather.roughness = 0.75

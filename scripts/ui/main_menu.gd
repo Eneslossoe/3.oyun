@@ -246,7 +246,7 @@ func _refresh_hero() -> void:
 		hero.hold_weapon(Gear.weapon(w, Game.look_color("weapon_finish") if Game.has_save() else Color.WHITE))
 	if s != "" and s != "none":
 		hero.hold_shield(Gear.shield(s, false, Game.look_color("shield_paint") if Game.has_save() else Color.WHITE))
-	hero.play("breath" if _cam_mode == "lobby" else "idle")
+	hero.play("idle", 0.2, 0.85 if _cam_mode == "lobby" else 1.0)
 	_position_hero()
 
 
